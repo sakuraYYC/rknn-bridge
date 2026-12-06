@@ -1,0 +1,171 @@
+# RKNN Bridge
+
+给定一个 ONNX 模型和一块目标板，用一条命令生成对应的 `.rknn`。程序读取图的输入、输出和 opset，根据目标 SoC 选择固定版本的瑞芯微编译器，并在独立的 Linux 容器中运行。开发机可以使用 Windows 或 Linux。
+
+## 第一次转换
+
+在仓库根目录执行以下命令。宿主机需要 Python 3.10 或以上。生成和检查模型只用 Python，最后一步需要正在运行的本地 Linux Docker 引擎，以及首次构建镜像所需的网络和磁盘空间。
+
+```console
+python -m pip install .
+python examples/make_demo.py demo.onnx
+rknn-bridge inspect demo.onnx
+rknn-bridge convert demo.onnx --target rk3588
+```
+
+示例会生成一个输入名为 `image`、形状为 `[1,3,32,32]` 的小卷积模型，默认输出为模型同目录下的 `demo.rk3588.rknn`。换成自己的模型时，从 inspect 或 convert 开始即可。用 `-o other.rknn` 指定新路径。首次转换自动构建所选 SDK 镜像，以后复用本地镜像。每次转换会打印 SDK 版本以及 config、load_onnx、build、export_rknn 的日志。已有输出会得到报错，编译中断后可以重试。
+
+固定使用一块板时，可以在当前 PowerShell 会话中设置一次芯片型号。之后每次转换只需提供模型。
+
+```powershell
+$env:RKNN_TARGET = "rk3588"
+rknn-bridge convert model.onnx
+```
+
+Linux shell 使用 `export RKNN_TARGET=rk3588`。命令行的 `--target` 优先。调用 `rknn-bridge targets` 可以查看此版本内置的完整映射。
+
+## 同一个模型，换一块板
+
+| 目标 | 编译环境 |
+| --- | --- |
+| RV1126、RK1808、RK3399Pro 等一代平台 | RKNN-Toolkit 1.7.5 |
+| RV1126B、RK3568、RK3576、RK3588 等二代平台 | RKNN-Toolkit2 2.5.0 |
+| RK1820、RK1828、RK3572 | 需要独立的 RKNN3 工具链，当前入口暂未接入 |
+
+比如运行下面两条命令，可以比较同一张图的两份编译计划。每份计划给出输入形状、布局依据、SDK 版本、镜像、目标和量化选项。查看计划无需安装 Docker。板端还需要与编译产物兼容的 runtime 和驱动。[一代 SDK](https://github.com/rockchip-linux/rknn-toolkit) · [二代 SDK](https://github.com/airockchip/rknn-toolkit2) · [三代 SDK](https://github.com/airockchip/rknn3-toolkit)
+
+```console
+rknn-bridge plan model.onnx --target rv1126
+rknn-bridge plan model.onnx --target rv1126b
+```
+
+## 模型信息如何影响转换
+
+- **输入布局**。四维张量直接进入标准 ONNX Conv 的数据输入时，记录为 NCHW。若输入先经过 `Transpose([0,3,1,2])` 再进入 Conv，记录为 NHWC。证据不足时报告 `unknown`，编译器仍按原图读取输入。形状为 `[1,3,224,224]` 本身不足以决定轴语义。此处展示的是源模型布局，部署时还要查询 RKNN runtime 的输入属性。
+- **动态尺寸**。Toolkit2 可在转换时为动态输入指定一组固定尺寸。按原始 ONNX 轴顺序填写，有多个动态输入就重复传入 `--shape`。程序检查静态轴和共享的符号维度。一代路径需要从训练框架导出静态 ONNX。
+- **预处理**。默认保留原图，只在显式传参时向 SDK 设置均值和标准差。它们应与训练时的预处理一致。已经在图里完成的归一化无需再传。RGB/BGR、resize 和 letterbox 由数据准备及部署程序负责。
+- **输入格式与算子**。首版转换支持权重内嵌的 ONNX、多输入和多输出。可检查外置权重 ONNX 的元信息。算子、opset、输入类型和具体形状能否在该芯片编译，最终以真实 SDK 的 build 结果为准。
+
+```console
+rknn-bridge plan detector.onnx --target rk3588 --shape images=1,3,640,640
+```
+
+### NHWC 源模型的一个实测例子
+
+用 `[1,5,7,3] → Transpose → Conv → ReLU` 检查了源模型和模拟器的输入约定。Bridge 识别出 NHWC 并保留了原始轴序。用 Toolkit2 2.5.0 的 RK3588 模拟器调用 `inference(inputs=[原始数组], data_format=["nchw"])`，全部 70 个输出数值与 ONNX 参考实现一致。这个例子中，SDK 将轴 1 当作自己的通道轴；传 `data_format=["nhwc"]` 会触发额外的转置并报形状错误。这个调用参数描述的是 SDK 如何接收数组。板端请读取编译产物的输入属性，按所用 runtime 的要求传入数据。
+
+同一模型在 SDK 接收三个通道的均值时也报错，期望长度为 5。程序会提前识别这样的 NHWC 输入并提示把逐通道归一化放进图或放在校准与部署的数据预处理中。使用 `.npy` 校准时，原始形状 `[1,5,7,3]` 通过真实编译，另外两种转置顺序均被量化器拒绝。
+
+## 量化校准
+
+如果手上有模型和一批部署场景的图片，可以直接启动向导：
+
+```console
+rknn-bridge quantize detector.onnx --target rk3588
+```
+
+1. **准备校准样本。** 在系统文件选择器中批量选图，或输入图片目录。程序递归读取 JPEG、PNG 和 BMP，检查图片能否解码，按文件内容去重，将原始图片和 `dataset.txt` 保存到新目录。下次可以直接复用这份清单。多输入模型使用已有清单，每行按输入顺序配对样本。
+2. **选择量化方式。** 全模型训练后量化（PTQ）使用统一的基础量化设置。混合量化允许为不同层请求不同精度。向导根据芯片显示可用的数据类型、校准算法和量化粒度，回车使用 SDK 默认值。
+3. **选择分支。** 在混合量化模式下，SDK 先校准并列出编译器能设置精度的层。可选择“这些层用基础量化”或“这些层用高精度”。单层输入编号，多层可输入 `1,3-5`。若分类头各层的名称都以 `/head/cls/` 开头，一次输入 `/head/cls/*` 即可选中该前缀下的候选层。程序会列出选中的层名。SDK 优化、融合会改变层名；日志中的最终算子表可用于核对实际精度。
+
+### 单独制作数据集
+
+```console
+rknn-bridge dataset -o calibration
+rknn-bridge dataset "车间图片/白天" "车间图片/夜间" -o calibration-v2 --limit 200 --seed 42
+```
+
+第一条命令打开多选窗口。第二条从两个目录最多抽取 200 张内容不同的图片；输入相同、种子相同，结果可复现。生成目录中包含 `images/00000001.jpg` 等样本和相对路径清单，整个目录可一起移动。图片保留原始像素和编码；应使用能代表部署场景、且预处理约定与部署一致的样本。自行选择的样本数量与覆盖范围会影响量化精度。
+
+### 用脚本指定量化方式与分支
+
+以仓库内可以生成的双输出模型为例，先创建模型，并将 RGB 校准图制作成上述 `calibration` 目录：
+
+```console
+python examples/make_demo.py branches.onnx --branched
+rknn-bridge convert branches.onnx --target rk3588 --dataset calibration/dataset.txt --quant-mode ptq --algorithm normal --granularity channel
+rknn-bridge layers branches.onnx --target rk3588 --dataset calibration/dataset.txt --algorithm normal --granularity channel
+rknn-bridge convert branches.onnx --target rk3588 --dataset calibration/dataset.txt --quant-mode hybrid --algorithm normal --granularity channel --quantize-layer edges_int8 -o edges-int8.rknn
+```
+
+在这个示例中，Toolkit2 2.5.0 给出的候选名是 `edges_int8`、`luma/gray`、`luma/result_int8`。最后一条命令选择边缘分支使用 INT8；也可以用 `--keep-layer "luma/*"` 为整个灰度分支保留 FP16。实测编译报告中的边缘卷积是 INT8，灰度分支融合后的 ConvRelu 是 FP16。反过来用 `--keep-layer edges_int8`，两个分支的精度也会互换。两个选项均可重复，单次转换选用其中一个。对自己的模型，请使用 `layers` 列出的名称；请给前缀加引号，避免 shell 展开星号。匹配不到层会报错。
+
+| 目标环境 | 基础量化 | 混合量化的可选高精度 |
+| --- | --- | --- |
+| Toolkit2，RK3562 / RK3566 / RK3568 / RK3576 / RK3588 / RV1126B | W8A8，可选逐通道或逐层 | FP16 |
+| Toolkit1，一代芯片 | 可选非对称 UINT8 或有符号 INT8 | INT16 |
+| RV1103 / RV1106 及其 B 型、RK2118 | 本版本提供 PTQ | 当前不提供逐层选择 |
+
+Toolkit2 的 W8A8 校准提供 `normal`、`mmse`、`kl_divergence`。Toolkit1 另有 `moving_average`；有符号 INT8 路径排除 `mmse`。向导会过滤不兼容的组合。列层和导出是两个可独立运行的步骤，导出时按照本次模型和校准清单重新生成候选并核对名称。固定模型、目标和校准清单，用不同的 `-o` 可保留多个方案进行板端比较。[官方 Toolkit2 混合量化示例](https://github.com/airockchip/rknn-toolkit2/tree/master/rknn-toolkit2/examples/functions/hybrid_quant) · [Toolkit1 混合量化示例](https://github.com/rockchip-linux/rknn-toolkit/tree/master/examples/common_function_demos/accuracy_analysis)
+
+### 已有校准清单
+
+传入 `--dataset` 会启用 SDK 的校准量化。清单采用 UTF-8，每行一组代表性样本，每个模型输入对应一个文件，顺序与 `inspect` 的 `inputs` 一致。相对路径从清单所在目录解析，清单内使用不含空白字符的路径。对于 RV1103、RV1106 及其 B 型，该转换入口要求校准集。样本的数值范围、形状和通道顺序应满足模型及 SDK 的要求。[芯片量化约束参考](https://github.com/ultralytics/ultralytics/blob/main/ultralytics/utils/export/rknn.py)
+
+单输入清单 `calibration.txt` 的例子：
+
+```text
+samples/frame001.jpg
+samples/frame002.jpg
+```
+
+若模型训练时将各 RGB 通道除以 255，且图中保留了外部预处理的输入约定，可以显式传入：
+
+```console
+rknn-bridge convert detector.onnx --target rv1106 --dataset calibration.txt --mean "[[0,0,0]]" --std "[[255,255,255]]"
+```
+
+## 比较两套量化方案
+
+当你想知道“给某个检测头保留 FP16 有没有帮助”时，可以把两套配置分别与原始 ONNX 对照。首次准备图片时，给校准集留出一批独立的验证图：
+
+```console
+rknn-bridge dataset photos -o images --limit 200 --validation-count 32 --seed 42
+```
+
+`dataset.txt` 包含最多 200 张校准图，`validation.txt` 另含 32 张验证图。两份清单按原文件字节去重并拆分，也可以直接使用已有的独立验证清单。以下命令使用仓库的双输出示例，图片尺寸为 32×32：
+
+```console
+python examples/make_demo.py heads.onnx --branched
+rknn-bridge plan heads.onnx --target rk3588 --dataset images/dataset.txt --quant-mode ptq --save-recipe ptq.json
+rknn-bridge plan heads.onnx --target rk3588 --dataset images/dataset.txt --quant-mode hybrid --keep-layer "luma/*" --save-recipe hybrid.json
+rknn-bridge evaluate hybrid.json --against ptq.json --validation images/validation.txt -o comparison.json
+rknn-bridge replay hybrid.json -o heads.rk3588.rknn
+```
+
+**看报告。** 每个 ONNX 输出都有平均绝对误差（MAE）、均方根误差（RMSE）、最大绝对误差、余弦相似度，以及单样本 MAE 最差的样本编号和文件路径。给出 `--against` 时，程序对两套配置复用同一批输入张量，报告中 `rmse_delta` 是当前方案减去基线的 RMSE，负数表示该输出更接近 ONNX。误差按输出统计，每个输出保留原有数值单位。报告还记录模型、校准数据、验证张量的 SHA-256，并统计校准与验证中整组输入字节相同的样本数。
+
+**准备输入。** 单张图片可用于布局已知、batch 为 1、通道数为 1 或 3 的四维输入。默认要求图片尺寸与输入一致；`--resize` 允许双线性拉伸。需要 letterbox、特殊通道顺序、特征向量或多输入配对时，用按原始 ONNX 轴序、类型准备的 `.npy`，每组一行。验证数据应处在配置的 mean/std **之前**的数值域，评估器会在 ONNX 参考端计入同一项外部归一化。提供给程序的图像或数组应与实际部署的前处理一致。
+
+**复用设置。** `plan`、`convert`、`quantize` 都接受 `--save-recipe 文件.json`。可随项目移动的配置保存了模型与数据集路径、芯片、动态输入尺寸、预处理、量化方式和选层规则。`replay` 重新读取这些文件并校验当前模型，再生成 RKNN。只评估一种配置时，省略 `--against` 即可。
+
+**验证范围。** `evaluate` 使用固定版本 Toolkit2 2.5.0 按配置重新编译，在内存中运行 PC 模拟器，与 ONNX Runtime CPU 按输出名称对齐。它衡量张量误差。检测 mAP、板端时延和板端实际输出需要对应数据标签和设备。Toolkit 1.7.5 仍支持保存、重放和转换；该版本已禁用 PC 模拟器。[Toolkit2 精度分析示例](https://github.com/airockchip/rknn-toolkit2/tree/master/rknn-toolkit2/examples/functions/accuracy_analysis) · [Model Zoo 一代模拟器说明](https://github.com/airockchip/rknn_model_zoo/blob/main/examples/mobilenet/python/mobilenet.py)
+
+## 参考过的转换工具
+
+| 项目 | 已有能力 | 在本项目中的取舍 |
+| --- | --- | --- |
+| [瑞芯微 rknn_convert](https://lo01.g77k.com/aeb/docs/en/Common/NPU/rknpu2/02_Rockchip_RKNPU_User_Guide_RKNN_SDK_V2.0.0beta0_EN.pdf#page=31) | 读取模型 YAML，调用 Toolkit2 完成转换，也支持评估 | 基础编译仍交给官方 SDK，常见静态图可以省去逐模型配置 |
+| [RKNN Model Zoo](https://github.com/airockchip/rknn_model_zoo) | 提供按模型组织的转换、预处理、后处理及板端示例 | 模型专用的部署细节可以继续参考官方示例 |
+| [boundarybitlabs/rknn-convert](https://github.com/boundarybitlabs/rknn-convert) | 用 TOML 描述并解释 Toolkit2 转换配置 | 将选择一代或二代 SDK 的步骤移到宿主机，省去手工切环境 |
+| [RomanVPX/onnx-to-rknn](https://github.com/RomanVPX/onnx-to-rknn) | 使用 Docker 和 GitHub Actions 转换 ONNX，尤其面向 ESRGAN | 采用容器隔离思路，把布局证据、多个输入和芯片选择放在同一个入口 |
+
+## 开发和验证
+
+```console
+python -m pip install ".[test]"
+python -m pytest -q
+```
+
+宿主机测试覆盖图解析、计划生成和命令行。后端单测使用模拟 SDK 核对两代 API 调用和失败处理。真实编译需要对应版本的 SDK，板端数值验证还需要实际目标设备和一组已知输入输出。[镜像与依赖说明](docs/environments.md)
+
+同一个 `Conv → ReLU` 示例通过了以下真实编译。每次均通过命令行从 ONNX 生成了对应的 RKNN 文件。
+
+| 目标 | 实际 SDK | 验证路径 |
+| --- | --- | --- |
+| RV1126 | RKNN-Toolkit 1.7.5 | 静态模型、关闭量化 |
+| RV1126B | RKNN-Toolkit2 2.5.0 | 静态模型、关闭量化 |
+| RK3588 | RKNN-Toolkit2 2.5.0 | 静态模型、关闭量化 |
+| RV1106 | RKNN-Toolkit2 2.5.0 | 静态模型、校准量化 |
+
+在 RK3588 上还验证了动态高宽固定为 16×16 和校准量化。量化测试使用合成样本，检查清单读取、校准和产物导出。上述测试均在开发机上执行。发布后可在 GitHub Actions 手动触发双代编译测试，下载同一个示例分别面向 RK3588 和 RV1126 的产物。[真实 SDK 测试工作流](.github/workflows/sdk-smoke.yml)

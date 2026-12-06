@@ -1,0 +1,47 @@
+name: Rockchip compiler smoke test
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [rk3588, rv1126]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install host CLI
+        run: python -m pip install .
+      - name: Generate example model
+        run: python examples/make_demo.py demo.onnx
+      - name: Compile with the target SDK
+        run: |
+          rknn-bridge convert demo.onnx --target ${{ matrix.target }} --output demo.${{ matrix.target }}.rknn
+          test -s demo.${{ matrix.target }}.rknn
+      - name: Run the PTQ wizard with image calibration samples
+        run: |
+          if [ "${{ matrix.target }}" = "rk3588" ]; then
+            python examples/make_demo.py branches.onnx --branched
+            python tests/sdk_wizard.py demo.onnx rk3588 --branched branches.onnx
+          else
+            python tests/sdk_wizard.py demo.onnx ${{ matrix.target }}
+          fi
+      - name: Check NHWC model with the Toolkit2 simulator
+        if: matrix.target == 'rk3588'
+        run: |
+          docker run --rm --network none --platform linux/amd64 \
+            --volume "$PWD/tests/sdk_nhwc.py:/check.py:ro" --workdir /tmp \
+            --entrypoint python3 rknn-bridge/toolkit2:2.5.0 /check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-${{ matrix.target }}
+          path: demo.${{ matrix.target }}.rknn
+          if-no-files-found: error

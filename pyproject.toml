@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rknn-bridge"
+version = "0.3.0"
+description = "Inspect ONNX inputs and select an isolated Rockchip compiler for the target SoC."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["onnx>=1.16,<2", "Pillow>=10"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10", "ruamel.yaml>=0.17,<0.19"]
+
+[project.scripts]
+rknn-bridge = "rknn_bridge.cli:main"
+
+[tool.setuptools]
+packages = ["rknn_bridge"]
+
+[tool.setuptools.package-data]
+rknn_bridge = ["environments/*/*"]

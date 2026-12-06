@@ -1,0 +1,90 @@
+import math
+import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import numpy as np
+import pytest
+
+from rknn_bridge.sdk_evaluate import OutputErrors, evaluate, reference_input, simulator_order
+
+
+def test_metrics_use_all_elements_and_earliest_worst_row():
+    acc = OutputErrors("prediction")
+    acc.add([0, 2], [1, 1], 1)
+    acc.add([3], [4], 2)
+    result = acc.report()
+    assert result["elements"] == 3 and result["worst_sample"] == 1
+    assert result["mae"] == result["rmse"] == result["worst_sample_mae"] == result["max_abs"] == 1
+    assert result["cosine"] == pytest.approx(14 / math.sqrt(13 * 18))
+
+
+@pytest.mark.parametrize("values,cosine", [(([0], [0]), 1), (([0, 0], [1, 1]), 0), (([1], [-5]), -1)])
+def test_cosine_zero_and_signed_cases(values, cosine):
+    acc = OutputErrors("x")
+    acc.add(*values, sample=1)
+    assert acc.report()["cosine"] == cosine
+
+
+@pytest.mark.parametrize("values", [([np.inf], [2.]), ([0.5], [1]), ([100], [[100]]), ([], []),
+                                    ([np.uint64(2 ** 53 + 1)], [0])])
+def test_metrics_reject_incomparable_outputs(values):
+    with pytest.raises(ValueError):
+        OutputErrors("x").add(*values, sample=3)
+
+
+def test_per_channel_preprocessing_matches_rounded_sdk_metadata():
+    raw = np.array([[[[0.71]], [[0.89]], [[0.17]]]], dtype=np.float32)
+    mean = [0.485, 0.456, 0.406]
+    std = [0.229, 0.224, 0.225]
+    info = {"name": "x", "layout": "NCHW", "dtype": "float32", "shape": list(raw.shape)}
+    attrs = dict(mean=np.float32(mean).tolist(), std=np.float32(std).tolist(),
+                 layout_ori="nchw", shape=list(raw.shape))
+    expected = (raw.ravel() - mean) / std
+    np.testing.assert_allclose(reference_input(raw, info, attrs, mean, std).ravel(), expected)
+    with pytest.raises(ValueError, match="axis"):
+        reference_input(raw, dict(info, layout="unknown"), attrs, mean, std)
+    with pytest.raises(ValueError, match="differs"):
+        reference_input(raw, info, dict(attrs, mean=[0, 0, 0]), mean, std)
+    with pytest.raises(ValueError, match="expects"):
+        reference_input(raw.astype("float16"), info, attrs, mean, std)
+
+
+def test_simulator_metadata_disagreement_aborts_even_if_shapes_could_match():
+    sim = SimpleNamespace(ir=SimpleNamespace(outputs=["first", "second"]))
+    attrs = {"first": {"idx": 1, "is_output": True}, "second": {"idx": 0, "is_output": True}}
+    with pytest.raises(ValueError, match="exact ONNX name"):
+        simulator_order(sim, attrs, ["first", "second"], True)
+
+
+def test_maps_each_input_and_output_by_verified_name(tmp_path, monkeypatch):
+    in_names, out_names = ["a", "b"], ["one", "two"]
+    session = Mock()
+    session.get_inputs.return_value = [SimpleNamespace(name=n) for n in in_names]
+    session.get_outputs.return_value = [SimpleNamespace(name=n) for n in out_names]
+    session.run.side_effect = lambda names, raw: [raw["a"], raw["b"]]
+    monkeypatch.setitem(sys.modules, "onnxruntime", SimpleNamespace(InferenceSession=lambda *a, **kw: session))
+    sdk = Mock()
+    sdk.init_runtime.return_value = 0
+    sim = sdk.rknn_base.simulator
+    sim.ir.inputs = ["b", "a"]
+    sim.ir.outputs = ["two", "one"]
+    attrs = {}
+    for is_output, names in [(False, sim.ir.inputs), (True, sim.ir.outputs)]:
+        for i, name in enumerate(names):
+            attrs[name] = {"idx": i, "is_output": is_output, "shape": [1], "mean": [0], "std": [1]}
+    sim.inputs_meta = {"attrs": attrs}
+    sdk.inference.side_effect = lambda inputs, data_format: inputs
+    for i, name in enumerate(in_names):
+        np.save(tmp_path / (name + ".npy"), np.array([i + 1.25], dtype="float32"))
+    # Real host mount paths are portable /validation/... and contain no spaces.
+    monkeypatch.chdir(tmp_path)
+    manifest = tmp_path / "list"
+    manifest.write_text("a.npy b.npy\na.npy b.npy\n", encoding="utf-8")
+    job = {"family": "toolkit2", "model": "test.onnx", "validation_dataset": str(manifest),
+           "inputs": [{"name": n, "dtype": "float32", "shape": [1]} for n in in_names],
+           "outputs": [{"name": n} for n in out_names]}
+    report = evaluate(sdk, job)
+    assert report["samples"] == 2
+    assert [r["name"] for r in report["outputs"]] == out_names
+    assert all(r["elements"] == 2 and r["mae"] == 0 for r in report["outputs"])
