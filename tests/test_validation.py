@@ -37,6 +37,45 @@ def test_grayscale_resize_is_explicit(tmp_path):
     assert np.all(result == image.convert("L").getpixel((0, 0)))
 
 
+def test_16bit_sensor_image_requires_raw_npy(tmp_path):
+    pixels = np.array([[0, 255, 256, 4095]], dtype=np.uint16)
+    png, npy = tmp_path / "depth.png", tmp_path / "depth.npy"
+    Image.fromarray(pixels).save(png)
+    raw = pixels.reshape(1, 1, 1, 4)
+    np.save(npy, raw)
+    plan = {"inputs": [input_info(list(raw.shape), "NCHW", "uint16")]}
+    with pytest.raises(ValueError, match=r"16 位 PNG.*\.npy"):
+        prepare_validation(plan, [[png]], tmp_path / "stage")
+    row, = prepare_validation(plan, [[npy]], tmp_path / "stage")
+    recovered = np.load(row[0])
+    assert recovered.dtype == np.uint16
+    np.testing.assert_array_equal(recovered, raw)
+
+
+def test_16bit_color_png_is_detected_even_when_pillow_reports_rgb(tmp_path):
+    # 1x1, RGB16 with channel values (256, 4095, 65535).
+    path = tmp_path / "rgb16.png"
+    path.write_bytes(bytes.fromhex(
+        "89504e470d0a1a0a 0000000d49484452 0000000100000001 1002000000c0e78f "
+        "9d0000000f494441 54789c636064e0ff ffff3f000643030e e7b7b41700000000 49454e44ae426082"
+    ))
+    with Image.open(path) as image:
+        assert image.mode == "RGB"
+    plan = {"inputs": [input_info([1, 3, 1, 1], "NCHW")]}
+    with pytest.raises(ValueError, match="16 位 PNG"):
+        prepare_validation(plan, [[path]], tmp_path / "stage")
+
+
+@pytest.mark.parametrize("mode", ["1", "L", "P", "RGBA"])
+def test_common_png_modes_keep_normal_rgb_conversion(tmp_path, mode):
+    path = tmp_path / "image.png"
+    image = Image.new("RGB", (3, 2), (11, 28, 215)).convert(mode)
+    image.save(path)
+    plan = {"inputs": [input_info([1, 2, 3, 3], "NHWC", "uint8")]}
+    row, = prepare_validation(plan, [[path]], tmp_path / "stage")
+    np.testing.assert_array_equal(np.load(row[0]), np.asarray(image.convert("RGB"))[None])
+
+
 @pytest.mark.parametrize("tensor", [
     input_info([1, 3, 2, 2]), input_info([2, 3, 2, 2], "NCHW"),
     input_info([1, 2, 2, 2], "NHWC"), input_info([1, 3, 2, 2], "NCHW", "int8"),

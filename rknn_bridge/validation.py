@@ -16,9 +16,18 @@ def _image_tensor(path, tensor, dtype, resize):
     channels, height, width = shape[1:] if layout == "NCHW" else (shape[3], shape[1], shape[2])
     if channels not in (1, 3):
         raise ValueError(f"图片输入只支持 1 或 3 个通道；当前为 {channels}。请提供 .npy。")
-    with Image.open(path) as source:
+    with path.open("rb") as stream, Image.open(stream) as source:
         if source.format not in {"JPEG", "PNG", "BMP"}:
             raise ValueError(f"验证图片需要 JPEG、PNG 或 BMP；当前为 {source.format}。")
+        if source.format == "PNG":
+            # IHDR records bit depth at byte 24. Pillow reports RGB mode even for
+            # 16-bit truecolor PNGs, whose decoded RGB samples are only 8-bit.
+            position = stream.tell()
+            stream.seek(24)
+            bit_depth = stream.read(1)
+            stream.seek(position)
+            if bit_depth == b"\x10":
+                raise ValueError("16 位 PNG 会在图像转换中丢失精度。请按模型轴序提供保留原始数值的 .npy。")
         if source.size != (width, height) and not resize:
             raise ValueError(f"图片宽高为 {source.size}，模型需要 {(width, height)}。"
                              "请按部署流程准备图片，或显式选择拉伸缩放。")

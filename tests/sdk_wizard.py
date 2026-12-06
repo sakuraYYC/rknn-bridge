@@ -62,6 +62,8 @@ def main():
             assert mixed.read_bytes()[:4] == b"RKNN"
             run_cli("evaluate", candidate, "--against", baseline, "--validation", holdout / "validation.txt",
                     "-o", base / "metrics.json")
+            run_cli("check-report", base / "metrics.json", "--require-disjoint",
+                    "--max-rmse-delta", "luma/result=0")
             report = json.loads((base / "metrics.json").read_text(encoding="utf-8"))
             assert report["candidate"]["samples"] == 2
             assert report["candidate"]["validation_rows_matching_calibration_content"] == 0

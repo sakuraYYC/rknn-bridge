@@ -36,6 +36,12 @@ def main(argv=None):
     ev.add_argument("--against", type=Path, help="在同一批输入上额外评估一份基线配置")
     ev.add_argument("--resize", action="store_true", help="允许按模型尺寸对验证图片做双线性拉伸")
     ev.add_argument("-o", "--output", type=Path, help="保存 JSON 报告，默认将 JSON 写到标准输出")
+    check = sub.add_parser("check-report", help="离线检查评估报告，超出指定误差时返回退出码 3")
+    check.add_argument("report", type=Path)
+    check.add_argument("--max-rmse", action="append", default=[], metavar="OUTPUT=LIMIT", help="逐输出绝对 RMSE 上限")
+    check.add_argument("--max-rmse-delta", action="append", default=[], metavar="OUTPUT=LIMIT",
+                       help="当前 RMSE 减去基线 RMSE 的上限")
+    check.add_argument("--require-disjoint", action="store_true", help="要求校准集与验证集整组样本按内容无重叠")
     for name, help_text in [("plan", "检查参数并打印转换计划"), ("convert", "编译并写入 RKNN 文件"),
                             ("layers", "用实际 SDK 列出可选择精度的层"),
                             ("quantize", "交互式选图、选择量化方式和模型分支")]:
@@ -65,6 +71,11 @@ def main(argv=None):
             p.add_argument("--save-recipe", type=Path, metavar="FILE.json", help="保存可编辑、可复用的转换设置")
     args = parser.parse_args(argv)
     try:
+        if args.command == "check-report":
+            from .report_checks import check_report
+            checked = check_report(args.report, args.max_rmse, args.max_rmse_delta, args.require_disjoint)
+            print(json.dumps(checked, indent=2, ensure_ascii=False, allow_nan=False))
+            return 0 if checked["passed"] else 3
         if args.command == "dataset":
             paths = args.sources or choose_images()
             if not paths:

@@ -1,0 +1,94 @@
+name: Build release wheel
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check release version and build wheel
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match project version $version"
+            exit 1
+          fi
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
+          assets="$RUNNER_TEMP/release-assets"
+          mkdir "$assets"
+          python -m pip wheel --no-deps --wheel-dir "$assets" .
+          cd "$assets"
+          sha256sum *.whl > SHA256SUMS
+      - name: Install and check the wheel outside the checkout
+        run: |
+          cd "$RUNNER_TEMP/release-assets"
+          sha256sum --check SHA256SUMS
+          wheels=("$PWD"/*.whl)
+          test "${#wheels[@]}" -eq 1
+          venv="$RUNNER_TEMP/release-venv"
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install "${wheels[0]}"
+          "$venv/bin/python" -m pip check
+          "$venv/bin/rknn-bridge" targets > "$RUNNER_TEMP/targets.json"
+          "$venv/bin/python" -I - <<'PY'
+          import json
+          import os
+          import tomllib
+          from importlib.metadata import version
+          from importlib.resources import files
+          from pathlib import Path
+
+          project = Path(os.environ["GITHUB_WORKSPACE"]) / "pyproject.toml"
+          assert version("rknn-bridge") == tomllib.loads(project.read_text())["project"]["version"]
+          targets = json.loads((Path(os.environ["RUNNER_TEMP"]) / "targets.json").read_text())
+          for chip, family in (("rv1126", "toolkit1"), ("rk3588", "toolkit2")):
+              assert targets[chip].split()[0] == family
+              assert files("rknn_bridge").joinpath("environments", family, "Dockerfile").is_file()
+          PY
+          "$venv/bin/python" -m pip install "${wheels[0]}[test]"
+          cd "$GITHUB_WORKSPACE"
+          "$venv/bin/python" -m pytest -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-wheel
+          path: ${{ runner.temp }}/release-assets
+          if-no-files-found: error
+
+  draft:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: draft-release-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-wheel
+          path: dist
+      - name: Create a draft for a new tag
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq -- "$GITHUB_REF_NAME" <<< "$tags"; then
+            echo "Release $GITHUB_REF_NAME already exists."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" *.whl SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes

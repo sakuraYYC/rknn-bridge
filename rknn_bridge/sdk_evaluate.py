@@ -6,12 +6,21 @@ from pathlib import Path
 import numpy as np
 
 
+def _scale_chunk(values, previous_scale):
+    """Normalize before squaring, and return the factor for older accumulators."""
+    scale = max(previous_scale, float(np.max(np.abs(values))))
+    if scale == 0.0:
+        return values, 1.0, scale
+    return values / scale, previous_scale / scale, scale
+
+
 class OutputErrors:
     def __init__(self, name):
         self.name = name
         self.elements = 0
         self.abs_sum = self.squared_error = self.max_abs = 0.0
         self.ref_squared = self.actual_squared = self.dot = 0.0
+        self.ref_scale = self.actual_scale = 0.0
         self.worst_sample = None
         self.worst_sample_mae = -1.0
 
@@ -35,17 +44,25 @@ class OutputErrors:
             a, b = (arr.astype(np.float64, copy=False) for arr in pair)
             if not np.isfinite(a).all() or not np.isfinite(b).all():
                 raise ValueError("Non-finite output {} at sample {}".format(self.name, sample))
-            delta = a - b
-            absolute = np.abs(delta)
-            sample_abs += float(absolute.sum())
-            self.max_abs = max(self.max_abs, float(absolute.max()))
-            self.squared_error += float(np.dot(delta, delta))
-            self.dot += float(np.dot(a, b))
-            self.ref_squared += float(np.dot(a, a))
-            self.actual_squared += float(np.dot(b, b))
+            with np.errstate(over="ignore"):
+                delta = a - b
+            if not np.isfinite(delta).all():
+                raise ValueError("Output {} exceeded float64 absolute error range".format(self.name))
+            delta, error_ratio, self.max_abs = _scale_chunk(delta, self.max_abs)
+            a, ref_ratio, self.ref_scale = _scale_chunk(a, self.ref_scale)
+            b, actual_ratio, self.actual_scale = _scale_chunk(b, self.actual_scale)
+            # Each sum stays in units of its own running maximum. The separate
+            # reference and actual scales cancel in cosine even for very
+            # different magnitudes. No squared physical scale is formed.
+            abs_chunk = float(np.abs(delta).sum())
+            self.abs_sum = self.abs_sum * error_ratio + abs_chunk
+            sample_abs = sample_abs * error_ratio + abs_chunk
+            self.squared_error = self.squared_error * error_ratio ** 2 + float(np.dot(delta, delta))
+            self.dot = self.dot * ref_ratio * actual_ratio + float(np.dot(a, b))
+            self.ref_squared = self.ref_squared * ref_ratio ** 2 + float(np.dot(a, a))
+            self.actual_squared = self.actual_squared * actual_ratio ** 2 + float(np.dot(b, b))
         self.elements += reference.size
-        self.abs_sum += sample_abs
-        sample_mae = sample_abs / reference.size
+        sample_mae = self.max_abs * (sample_abs / reference.size)
         if sample_mae > self.worst_sample_mae:
             self.worst_sample, self.worst_sample_mae = sample, sample_mae
 
@@ -58,8 +75,8 @@ class OutputErrors:
             cosine = min(1.0, max(-1.0, cosine))
         else:
             cosine = float(self.ref_squared == self.actual_squared)
-        return {"name": self.name, "elements": self.elements, "mae": self.abs_sum / self.elements,
-                "rmse": math.sqrt(self.squared_error / self.elements), "max_abs": self.max_abs,
+        return {"name": self.name, "elements": self.elements, "mae": self.max_abs * (self.abs_sum / self.elements),
+                "rmse": self.max_abs * math.sqrt(self.squared_error / self.elements), "max_abs": self.max_abs,
                 "cosine": cosine, "worst_sample": self.worst_sample,
                 "worst_sample_mae": self.worst_sample_mae}
 

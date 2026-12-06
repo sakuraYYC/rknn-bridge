@@ -81,6 +81,19 @@ def _publish(staging, destination):
         raise
 
 
+def _staging_path(parent):
+    path = parent / (".rknn-dataset-" + uuid.uuid4().hex)
+    if os.name != "nt":
+        return path
+    # The temporary name can exceed MAX_PATH even when all published paths fit.
+    absolute = os.path.abspath(path)
+    if absolute.startswith(("\\\\?\\", "\\\\.\\")):
+        return Path(absolute)
+    if absolute.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + absolute[2:])
+    return Path("\\\\?\\" + absolute)
+
+
 def create_dataset(sources, output_dir, *, limit=None, seed=0, validation_count=0):
     """Return dataset.txt and optionally write a disjoint validation.txt beside it."""
     if limit is not None and (type(limit) is not int or limit < 1):
@@ -97,7 +110,7 @@ def create_dataset(sources, output_dir, *, limit=None, seed=0, validation_count=
         random.Random(seed).shuffle(paths)
 
     destination.parent.mkdir(parents=True, exist_ok=True)
-    staging = destination.parent / (".rknn-dataset-" + uuid.uuid4().hex)
+    staging = _staging_path(destination.parent)
     staging.mkdir()
     try:
         (staging / "images").mkdir()

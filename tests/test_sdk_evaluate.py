@@ -26,6 +26,37 @@ def test_cosine_zero_and_signed_cases(values, cosine):
     assert acc.report()["cosine"] == cosine
 
 
+@pytest.mark.parametrize("scale", [1e-200, 1e200])
+def test_finite_errors_do_not_become_zero_or_overflow_when_squared(scale):
+    acc = OutputErrors("scores")
+    acc.add([scale], [-scale], 1)
+    acc.add([2 * scale], [-2 * scale], 2)
+    result = acc.report()
+    # Normalize the assertions too: a default absolute tolerance would allow
+    # zero to pass the tiny-value RMSE regression.
+    assert result["rmse"] / scale == pytest.approx(math.sqrt(10))
+    assert result["mae"] / scale == pytest.approx(3)
+    assert result["cosine"] == pytest.approx(-1)
+    assert result["worst_sample"] == 2
+    assert result["worst_sample_mae"] / scale == pytest.approx(4)
+
+
+def test_cosine_preserves_direction_across_different_output_magnitudes():
+    acc = OutputErrors("scores")
+    acc.add([1e-200, -1e-200], [1e200, -1e200], 1)
+    assert acc.report()["cosine"] == pytest.approx(1)
+
+
+def test_error_scale_updates_within_one_sample():
+    ref = np.full(65537, 1e-200)
+    ref[-1] *= 4
+    acc = OutputErrors("scores")
+    acc.add(ref, np.zeros_like(ref), 1)
+    result = acc.report()
+    assert result["rmse"] / 1e-200 == pytest.approx(math.sqrt((65536 + 16) / ref.size))
+    assert result["worst_sample_mae"] / 1e-200 == pytest.approx((65536 + 4) / ref.size)
+
+
 @pytest.mark.parametrize("values", [([np.inf], [2.]), ([0.5], [1]), ([100], [[100]]), ([], []),
                                     ([np.uint64(2 ** 53 + 1)], [0])])
 def test_metrics_reject_incomparable_outputs(values):

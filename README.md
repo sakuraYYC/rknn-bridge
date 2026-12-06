@@ -4,7 +4,15 @@
 
 ## 第一次转换
 
-在仓库根目录执行以下命令。宿主机需要 Python 3.10 或以上。生成和检查模型只用 Python，最后一步需要正在运行的本地 Linux Docker 引擎，以及首次构建镜像所需的网络和磁盘空间。
+宿主机需要 Python 3.10 或以上。如果手头已经有 ONNX 模型，可以从 [GitHub Releases](https://github.com/sakuraYYC/rknn-bridge/releases/latest) 的 Assets 下载 `.whl`。在下载目录安装对应文件，下面以 0.4.0 为例。
+
+```console
+python -m pip install ./rknn_bridge-0.4.0-py3-none-any.whl
+rknn-bridge inspect model.onnx
+rknn-bridge convert model.onnx --target rk3588
+```
+
+若想从示例开始，克隆仓库后在仓库根目录运行下面四条命令。生成和检查模型只用 Python，转换需要正在运行的本地 Linux Docker 引擎，以及首次构建镜像所需的网络和磁盘空间。
 
 ```console
 python -m pip install .
@@ -135,7 +143,17 @@ rknn-bridge replay hybrid.json -o heads.rk3588.rknn
 
 **看报告。** 每个 ONNX 输出都有平均绝对误差（MAE）、均方根误差（RMSE）、最大绝对误差、余弦相似度，以及单样本 MAE 最差的样本编号和文件路径。给出 `--against` 时，程序对两套配置复用同一批输入张量，报告中 `rmse_delta` 是当前方案减去基线的 RMSE，负数表示该输出更接近 ONNX。误差按输出统计，每个输出保留原有数值单位。报告还记录模型、校准数据、验证张量的 SHA-256，并统计校准与验证中整组输入字节相同的样本数。
 
+从 0.4.0 起，可以在开发机或 CI 中对已有报告执行 `check-report`，包括 0.3.0 生成的报告。这个例子要求灰度头的 RMSE 不超过 0.05、边缘头的 RMSE 不高于基线，并检查两种配置的校准集与验证集是否存在整行内容相同的样本。
+
+```console
+rknn-bridge check-report comparison.json --max-rmse "luma/result=0.05" --max-rmse-delta "edges=0" --require-disjoint
+```
+
+每个输出可用各自的上限。请按模型的输出单位和业务容忍度设定阈值。命令将实际值、上限和判定写成 JSON。全部通过返回 0，超限返回 3，报告或规则无效返回错误。检查已有报告无需 Docker。
+
 **准备输入。** 单张图片可用于布局已知、batch 为 1、通道数为 1 或 3 的四维输入。默认要求图片尺寸与输入一致；`--resize` 允许双线性拉伸。需要 letterbox、特殊通道顺序、特征向量或多输入配对时，用按原始 ONNX 轴序、类型准备的 `.npy`，每组一行。验证数据应处在配置的 mean/std **之前**的数值域，评估器会在 ONNX 参考端计入同一项外部归一化。提供给程序的图像或数组应与实际部署的前处理一致。
+
+深度图等 16 位 PNG 应先用保留原始位深的解码器读取，再按模型的布局和数据类型保存为 `.npy`。直接把这类 PNG 放入验证清单，评估器会提示更换输入，以免像素值在转灰度或 RGB 时丢失精度。
 
 **复用设置。** `plan`、`convert`、`quantize` 都接受 `--save-recipe 文件.json`。可随项目移动的配置保存了模型与数据集路径、芯片、动态输入尺寸、预处理、量化方式和选层规则。`replay` 重新读取这些文件并校验当前模型，再生成 RKNN。只评估一种配置时，省略 `--against` 即可。
 
@@ -169,3 +187,9 @@ python -m pytest -q
 | RV1106 | RKNN-Toolkit2 2.5.0 | 静态模型、校准量化 |
 
 在 RK3588 上还验证了动态高宽固定为 16×16 和校准量化。量化测试使用合成样本，检查清单读取、校准和产物导出。上述测试均在开发机上执行。发布后可在 GitHub Actions 手动触发双代编译测试，下载同一个示例分别面向 RK3588 和 RV1126 的产物。[真实 SDK 测试工作流](.github/workflows/sdk-smoke.yml)
+
+维护者可在 GitHub Actions 中手动构建并检查 wheel。推送与包版本一致的 `vX.Y.Z` 标签时，发布工作流会测试、构建并校验安装包，再将 wheel 和 SHA256SUMS 附在 Release 草稿中，供维护者检查后发布。[发布工作流](.github/workflows/release.yml)
+
+## 许可证
+
+RKNN Bridge 项目代码采用 MIT 许可证。瑞芯微 SDK、运行时和其他第三方依赖遵循各自的许可证。[MIT 许可证全文](LICENSE)

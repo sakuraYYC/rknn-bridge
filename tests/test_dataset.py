@@ -1,3 +1,4 @@
+import os
 import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -65,6 +66,22 @@ def test_existing_or_bad_input_leaves_no_partial_dataset(tmp_path):
     with pytest.raises(FileExistsError):
         create_dataset([good], output)
     assert list(output.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows MAX_PATH regression")
+def test_staging_longer_than_windows_path_limit(tmp_path):
+    # The final calibration image fits in MAX_PATH, but the staging UUID does not.
+    if len(str(tmp_path)) > 230:
+        pytest.skip("The test needs a parent short enough for ordinary published paths")
+    padding = 224 - len(str(tmp_path)) - 1
+    folder = tmp_path / ("p" * padding) if padding > 0 else tmp_path
+    folder.mkdir(exist_ok=True)
+    image = image_file(folder / "a.png")
+    dataset = create_dataset(image, folder / "out")
+    copied, = manifest_images(dataset)
+    assert len(str(copied)) < 260
+    assert copied.read_bytes() == image.read_bytes()
+    assert not list(folder.glob(".rknn-dataset-*"))
 
 
 def test_empty_and_missing_sources(tmp_path):
