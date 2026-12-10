@@ -18,6 +18,19 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="rknn-bridge", description="读取 ONNX 并按目标芯片选择 RKNN 编译器。")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("targets", help="显示芯片、SDK 和版本")
+    lab = sub.add_parser("voice-lab", help="启动本地语音输入诊断网页和 HTTP API")
+    lab.add_argument("--port", type=int, default=8765, help="本机监听端口，0 表示自动分配")
+    lab.add_argument("--model", help="问答使用的本地 Ollama 模型名，默认取 RKNN_LAB_OLLAMA_MODEL")
+    tool = lab.add_mutually_exclusive_group()
+    tool.add_argument("--probe", type=Path, help="已编译的 rknn-audio-probe 路径")
+    tool.add_argument("--build", action="store_true", help="启动前用 CMake 构建 C++ 探针")
+    lab.add_argument("--build-dir", type=Path, default=Path("build/voice"), help="CMake 构建目录")
+    demo = sub.add_parser("voice-demo", help="生成帧能量 ONNX、WAV、校准集与独立验证集")
+    demo.add_argument("-o", "--output", type=Path, required=True, help="新的演示目录")
+    tensor = sub.add_parser("voice-tensor", help="取一秒 PCM16 录音，生成帧能量模型所需 NPY")
+    tensor.add_argument("wav", type=Path)
+    tensor.add_argument("-o", "--output", type=Path, required=True)
+    tensor.add_argument("--start-sample", type=int, default=0, help="从 0 起算的起始样点")
     inspect = sub.add_parser("inspect", help="查看模型输入、输出、维度和布局依据")
     inspect.add_argument("model", type=Path)
     ds = sub.add_parser("dataset", help="从图片或目录创建可复用的单输入校准集")
@@ -71,6 +84,30 @@ def main(argv=None):
             p.add_argument("--save-recipe", type=Path, metavar="FILE.json", help="保存可编辑、可复用的转换设置")
     args = parser.parse_args(argv)
     try:
+        if args.command == "voice-lab":
+            from .lab_server import serve
+            if not 0 <= args.port <= 65535:
+                raise ValueError("端口须在 0 到 65535 之间。")
+            probe = args.probe
+            if args.build:
+                source = Path(__file__).with_name("native_audio")
+                subprocess.run(["cmake", "-S", str(source), "-B", str(args.build_dir),
+                                "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=OFF"], check=True)
+                subprocess.run(["cmake", "--build", str(args.build_dir), "--config", "Release"], check=True)
+            if probe is None:
+                name = "rknn-audio-probe.exe" if os.name == "nt" else "rknn-audio-probe"
+                probe = next((p for p in (args.build_dir / "Release" / name, args.build_dir / name)
+                              if p.is_file()), None)
+            serve(port=args.port, probe=probe, model=args.model)
+            return 0
+        if args.command == "voice-demo":
+            from .voice_demo import create_voice_demo
+            print(create_voice_demo(args.output))
+            return 0
+        if args.command == "voice-tensor":
+            from .voice_demo import voice_tensor
+            print(voice_tensor(args.wav, args.output, args.start_sample))
+            return 0
         if args.command == "check-report":
             from .report_checks import check_report
             checked = check_report(args.report, args.max_rmse, args.max_rmse_delta, args.require_disjoint)

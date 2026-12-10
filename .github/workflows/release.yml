@@ -65,9 +65,59 @@ jobs:
           path: ${{ runner.temp }}/release-assets
           if-no-files-found: error
 
+  windows-demo:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-wheel
+          path: release-assets
+      - name: Verify and install the Linux-built wheel
+        shell: bash
+        working-directory: release-assets
+        run: |
+          sha256sum --check SHA256SUMS
+          python -m pip install ./*.whl
+      - run: cmake -S rknn_bridge/native_audio -B build/voice -A x64
+      - run: cmake --build build/voice --config Release
+      - run: ctest --test-dir build/voice -C Release --output-on-failure
+      - run: python -I tests/voice_smoke.py build/voice
+      - name: Package the Windows demo and checksum both assets
+        shell: bash
+        run: |
+          python -I - <<'PY'
+          from hashlib import sha256
+          from importlib.metadata import version
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+
+          assets = Path("release-assets")
+          release = version("rknn-bridge")
+          wheel = assets / f"rknn_bridge-{release}-py3-none-any.whl"
+          bundle = assets / f"rknn-voice-lab-{release}-windows-x64.zip"
+          with ZipFile(bundle, "x", compression=ZIP_DEFLATED) as archive:
+              archive.write(wheel, wheel.name)
+              archive.write("build/voice/Release/rknn-audio-probe.exe", "rknn-audio-probe.exe")
+              archive.write("LICENSE", "LICENSE")
+              archive.write("docs/windows-demo.md", "README.md")
+          sums = "".join(f"{sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
+                         for path in (wheel, bundle))
+          (assets / "SHA256SUMS").write_text(sums, encoding="ascii", newline="\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: release-assets
+          if-no-files-found: error
+
   draft:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: build
+    needs: windows-demo
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -77,7 +127,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: release-wheel
+          name: release-assets
           path: dist
       - name: Create a draft for a new tag
         working-directory: dist
@@ -90,5 +140,5 @@ jobs:
             echo "Release $GITHUB_REF_NAME already exists."
             exit 0
           fi
-          gh release create "$GITHUB_REF_NAME" *.whl SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" *.whl *.zip SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes

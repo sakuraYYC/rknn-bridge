@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>语音输入诊断台 · RKNN Bridge</title>
+<style>
+  :root {
+    --ink:#172b26; --sub:#53655e; --muted:#687971; --line:#d4ded6;
+    --paper:#f3f6f2; --card:#fbfcf9; --accent:#d2f980; --dark:#132a24;
+    font-family:Inter,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    color:var(--ink); background:var(--paper); font-synthesis:none;
+  }
+  * {box-sizing:border-box}
+  body {margin:0}
+  button,input {font:inherit}
+  button,a {touch-action:manipulation}
+  a {color:inherit;text-underline-offset:.2em}
+  button {cursor:pointer}
+  button:disabled {cursor:default;opacity:.55}
+  :focus-visible {outline:3px solid #327b68;outline-offset:4px}
+  [hidden] {display:none!important}
+  .wrap {width:min(1176px,calc(100% - 80px));margin:auto}
+  .bar {border-bottom:1px solid var(--line);background:var(--card)}
+  .bar .wrap {display:flex;align-items:center;min-height:66px;gap:40px}
+  .brand {display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-size:20px;font-weight:700;letter-spacing:-.6px}
+  .brand span:last-child {font-weight:430}
+  .brand b {font-weight:750}
+  .logo {display:inline-flex;align-items:center;justify-content:center;gap:3px;width:34px;height:34px;border-radius:8px;background:var(--ink)}
+  .logo i {width:3px;border-radius:3px;background:var(--accent);height:10px}
+  .logo i:nth-child(2) {height:19px}
+  .logo i:nth-child(3) {height:14px}
+  nav {display:flex;gap:23px;align-items:center}
+  nav a {font-size:13px;font-weight:600;color:var(--sub);text-decoration:none}
+  nav a:hover {color:#0c5844;text-decoration:underline}
+  .health {margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:12px;white-space:nowrap;color:var(--sub)}
+  .health::before {content:"";width:8px;height:8px;border-radius:50%;background:#bc9356}
+  .health.ready::before {background:#43976a}
+  main {padding:35px 0 52px}
+  h1,h2,h3,p,figure,dl,dd {margin:0}
+  h1 {font-size:clamp(30px,3.3vw,45px);font-weight:710;letter-spacing:-.055em;line-height:1.3}
+  .intro {margin:10px 0 26px;color:var(--sub);font-size:15px;line-height:1.65}
+  .workbench {display:grid;grid-template-columns:minmax(0,1.92fr) minmax(246px,1fr);gap:16px;align-items:stretch}
+  .scope {background:var(--dark);color:#e9f0e8;border:1px solid #1b352c;border-radius:16px;padding:22px 24px 15px;min-width:0;position:relative;overflow:hidden}
+  .card {border:1px solid var(--line);border-radius:16px;background:var(--card);padding:22px 24px;min-width:0}
+  .sectionline {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  h2 {font-size:19px;line-height:1.4;letter-spacing:-.035em}
+  .mono,.scope-meta,dd {font-family:"IBM Plex Mono",Consolas,"Courier New",monospace;font-variant-numeric:tabular-nums}
+  .scope-meta {font-size:11px;color:#b5c9b9;text-align:right}
+  .plot {position:relative;margin-top:24px;padding-left:29px}
+  .scale {position:absolute;left:0;top:-5px;bottom:18px;display:flex;flex-direction:column;justify-content:space-between;color:#abbdaf;font-size:10px}
+  canvas {display:block;width:100%;height:156px;min-width:0}
+  .ticks {display:flex;justify-content:space-between;padding-top:8px;font-size:10px;color:#aec1b3}
+  .scope-foot {border-top:1px solid #395044;margin-top:19px;padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:#c4d5c9}
+  .signal-key {display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  .signal-key::before {content:"";width:18px;height:2px;background:var(--accent)}
+  #fileName {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .source {display:flex;flex-direction:column}
+  .drop {cursor:pointer;position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;flex:1;min-height:92px;background:#f3f6ee;border:1px dashed #9cae9d;border-radius:9px;margin:15px 0 10px;padding:12px;text-align:center;gap:4px}
+  .drop:hover,.drop.over,.drop:focus-within {border-color:#3f7855;background:#ecf4df}
+  .drop input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .drop strong {font-size:14px}
+  .drop small,.hint {font-size:12px;line-height:1.55;color:var(--sub)}
+  .source-links {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .text-button {padding:4px 0;border:none;background:transparent;color:#2b6245;font-size:13px;font-weight:620;text-align:left}
+  .text-button:hover {text-decoration:underline}
+  .text-button:disabled {opacity:.5}
+  .primary,.secondary {border:1px solid transparent;border-radius:7px;font-weight:650;padding:10px 16px}
+  .primary {background:#214b38;color:white;text-align:center}
+  .primary:hover:enabled {background:#193e2d}
+  .primary:disabled {background:#ced8ce;color:#3b5143;opacity:1}
+  #inputNote:not(:empty) {display:block;margin-top:8px;font-size:12px}
+  .error {color:#a13c2b!important}
+  .results {margin-top:16px}
+  .results .sectionline {gap:6px 18px}
+  .result-state,.mode {font-size:12px;color:var(--sub)}
+  .metrics {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin:18px 0 16px}
+  .metrics div {padding-left:16px;border-left:1px solid var(--line)}
+  .metrics div:first-child {padding-left:0;border:0}
+  dt {color:var(--sub);font-size:12px}
+  dd {font-size:clamp(18px,2vw,26px);font-weight:620;line-height:1.5;letter-spacing:-.05em}
+  dd small {font-size:11px;font-weight:500;letter-spacing:0;color:var(--sub);margin-left:4px}
+  .findings {border-top:1px solid var(--line);padding-top:12px;font-size:13px;line-height:1.65;color:var(--sub)}
+  .findings ul {margin:0;padding-left:20px}
+  .help {margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:28px}
+  .help header p {font-size:13px;line-height:1.65;margin-top:7px;color:var(--sub)}
+  .ask-row {display:flex;gap:8px}
+  #question {flex:1;min-width:0;border:1px solid #afbeb0;border-radius:7px;background:white;padding:10px 12px;font-size:14px;color:var(--ink)}
+  .secondary {background:var(--accent);color:#19371f}
+  .secondary:hover:enabled {background:#bfe85e}
+  .preset {margin-top:6px}
+  .preset button {font-size:12px;font-weight:450}
+  .answer {margin-top:11px;color:var(--ink);font-size:14px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+  .sources {color:var(--sub);font-size:12px;line-height:1.6}
+  .sources details {margin-top:7px}
+  .sources summary {cursor:pointer;color:#2b6245}
+  .sources p {margin-top:4px;padding-left:12px;border-left:2px solid var(--line)}
+  .sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  @media (max-width:850px) {
+    .wrap {width:calc(100% - 40px)}
+    .workbench {grid-template-columns:minmax(0,1.5fr) minmax(225px,1fr)}
+    .metrics {grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}
+    .metrics div:nth-child(4) {padding-left:0;border:0}
+  }
+  @media (max-width:640px) {
+    .wrap {width:calc(100% - 28px)}
+    .bar .wrap {min-height:56px;gap:12px}
+    nav {display:none}
+    main {padding-top:21px}
+    .intro {font-size:13px;margin-bottom:17px}
+    .workbench,.help {grid-template-columns:1fr}
+    .help {gap:13px}
+    .card,.scope {padding:17px}
+    .plot {margin-top:16px}
+    canvas {height:124px}
+    .metrics div {padding-left:9px}
+    .metrics {row-gap:12px}
+    .scope-foot {margin-top:12px}
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#lab" aria-label="RKNN Bridge 语音输入诊断台">
+      <span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span><b>RKNN</b> Bridge</span>
+    </a>
+    <nav aria-label="页面导航"><a href="#lab">信号诊断</a><a href="#help">项目问答</a></nav>
+    <span id="health" class="health" role="status">检测探针中</span>
+  </div>
+</header>
+<main id="lab" class="wrap">
+  <h1>语音输入诊断台</h1>
+  <p class="intro">在音频进入识别模型前，检查采样率、输入电平与削波。</p>
+  <div class="workbench">
+    <figure class="scope" aria-labelledby="waveTitle">
+      <div class="sectionline"><h2 id="waveTitle">输入波形</h2><span id="waveMeta" class="scope-meta">—</span></div>
+      <div class="plot">
+        <div class="scale mono" aria-hidden="true"><span>+1</span><span>0</span><span>−1</span></div>
+        <canvas id="wave" role="img" aria-label="尚未选择音频">输入波形预览</canvas>
+        <div class="ticks mono" id="ticks" aria-hidden="true"></div>
+      </div>
+      <figcaption class="scope-foot"><span class="signal-key">时域振幅</span><span id="fileName" class="mono">—</span></figcaption>
+    </figure>
+    <section class="card source" aria-labelledby="sampleTitle">
+      <h2 id="sampleTitle">输入样本</h2>
+      <label class="drop" id="drop">
+        <strong>选择或拖入 WAV 文件</strong><small>PCM 16 位 · 单声道 · 最大 8 MiB</small>
+        <input type="file" accept=".wav,audio/wav,audio/x-wav" id="file" aria-label="选择单声道 PCM16 WAV 文件">
+      </label>
+      <div class="source-links"><button type="button" class="text-button" id="demo">载入削波示例</button><a class="text-button" id="download" hidden>下载示例 WAV</a></div>
+      <button class="primary" type="button" id="analyze" disabled>运行诊断</button>
+      <p id="inputNote" class="hint" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+  <section class="card results" aria-labelledby="resultTitle">
+    <div class="sectionline"><h2 id="resultTitle">诊断结果</h2><span id="resultState" class="result-state" role="status">等待分析</span></div>
+    <dl id="metrics" class="metrics"></dl>
+    <div id="findings" class="findings" aria-live="polite">运行诊断后查看探针实测值。</div>
+  </section>
+  <section class="card help" id="help" aria-labelledby="helpTitle">
+    <header><h2 id="helpTitle">项目文档问答</h2><p>从项目资料中查找量化、评估和语音输入的操作依据。</p></header>
+    <div>
+      <form id="ask" class="ask-row">
+        <label class="sr" for="question">项目问题</label>
+        <input id="question" name="question" required maxlength="1000" placeholder="例如，如何检查量化误差？">
+        <button type="submit" class="secondary" id="askButton">查询</button>
+      </form>
+      <div class="preset"><button type="button" class="text-button" id="exampleQuestion">试问：如何选择混合精度量化分支？</button></div>
+      <p id="answerMode" class="mode" role="status"></p>
+      <div id="answer" class="answer" aria-live="polite"></div><div id="sources" class="sources"></div>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const maxSize = 8 * 1024 * 1024;
+let selected = null, revision = 0, ready = false, checkedHealth = false, analyzing = false;
+let sampleURL = null;
+const metricFields = [
+  ['采样率','sample_rate_hz','Hz',1,0], ['时长','duration_ms','s',0.001,2],
+  ['均方根电平','rms_dbfs','dBFS',1,1], ['峰值电平','peak_dbfs','dBFS',1,1],
+  ['削波占比','clipped_fraction','%',100,2], ['活跃帧占比','active_frame_fraction','%',100,1]
+];
+function showMetrics(values = {}) {
+  const list = byId('metrics');
+  list.replaceChildren();
+  for (const [label,key,unit,factor,digits] of metricFields) {
+    const row = document.createElement('div'), title = document.createElement('dt');
+    const number = document.createElement('dd'), suffix = document.createElement('small');
+    title.textContent = label;
+    number.textContent = Number.isFinite(values[key]) ? (values[key]*factor).toFixed(digits) : '—';
+    suffix.textContent = unit;
+    number.append(suffix); row.append(title,number); list.append(row);
+  }
+}
+function makeDemo() {
+  const rate = 16000, count = 4 * rate;
+  const data = new ArrayBuffer(44 + 2*count), view = new DataView(data);
+  const four = (offset,text) => [...text].forEach((c,i) => view.setUint8(offset+i,c.charCodeAt(0)));
+  four(0,'RIFF'); view.setUint32(4,36+2*count,true); four(8,'WAVE');
+  four(12,'fmt '); view.setUint32(16,16,true); view.setUint16(20,1,true);
+  view.setUint16(22,1,true); view.setUint32(24,rate,true); view.setUint32(28,2*rate,true);
+  view.setUint16(32,2,true); view.setUint16(34,16,true); four(36,'data'); view.setUint32(40,2*count,true);
+  for (let i=0; i<count; i++) {
+    const t = i/rate;
+    const pulse = (center,width) => Math.exp(-Math.pow((t-center)/width,2)*2);
+    let amp = 0.46*pulse(0.76,0.27)+0.73*pulse(1.23,0.31)+1.65*pulse(2.18,0.44)+0.54*pulse(3.04,0.29);
+    if (amp < 0.009) amp = 0;
+    const signal = amp * Math.sin(2*Math.PI*(138*t+17*t*t));
+    view.setInt16(44+2*i,Math.min(32767,Math.max(-32768,Math.round(signal*32768))),true);
+  }
+  return new File([data],'demo-clipping-16k.wav',{type:'audio/wav'});
+}
+function decodePreview(buffer) {
+  const d = new DataView(buffer);
+  const tag = i => String.fromCharCode(...new Uint8Array(buffer,i,4));
+  if (d.byteLength<12 || tag(0)!=='RIFF' || tag(8)!=='WAVE') throw Error('文件不是有效的 RIFF/WAVE 音频。');
+  const limit = 8+d.getUint32(4,true);
+  if (limit>d.byteLength) throw Error('WAV 文件内容不完整。');
+  let fmt, pcm;
+  for (let i=12; i+8<=limit;) {
+    const size=d.getUint32(i+4,true), start=i+8, end=start+size;
+    if (end>limit) throw Error('WAV 数据块超出文件范围。');
+    if (tag(i)==='fmt ' && size>=16 && !fmt) {
+      fmt = {code:d.getUint16(start,true),channels:d.getUint16(start+2,true),rate:d.getUint32(start+4,true),bits:d.getUint16(start+14,true)};
+    }
+    if (tag(i)==='data' && !pcm) pcm={start,size};
+    i=end+(size%2);
+  }
+  if (!fmt || fmt.code!==1 || fmt.channels!==1 || fmt.bits!==16 || !fmt.rate) throw Error('请选择 PCM 16 位、单声道的 WAV 文件。');
+  if (!pcm || !pcm.size || pcm.size%2!==0) throw Error('WAV 缺少完整的 PCM 采样。');
+  return {view:d,offset:pcm.start,count:pcm.size/2,rate:fmt.rate};
+}
+function drawWave() {
+  const cv=byId('wave'), context=cv.getContext('2d');
+  if (!context) return;
+  const w=cv.clientWidth, h=cv.clientHeight, pixel=Math.min(window.devicePixelRatio||1,2);
+  if (!w || !h) return;
+  cv.width=Math.round(w*pixel); cv.height=Math.round(h*pixel);
+  context.setTransform(pixel,0,0,pixel,0,0);
+  context.strokeStyle='#34483c'; context.lineWidth=1; context.beginPath();
+  for(let i=0;i<=16;i++) {const x=.5+Math.floor((w-1)*i/16);context.moveTo(x,0);context.lineTo(x,h);}
+  for(let i=0;i<=4;i++) {const y=.5+Math.floor((h-1)*i/4);context.moveTo(0,y);context.lineTo(w,y);}
+  context.stroke();
+  const ticks=byId('ticks'); ticks.replaceChildren();
+  if (!selected) return;
+  const {view,offset,count,rate}=selected.preview;
+  const seconds=count/rate;
+  for(let i=0;i<=4;i++) {const el=document.createElement('span');el.textContent=(seconds*i/4).toFixed(2)+' s';ticks.append(el);}
+  context.strokeStyle='#c9f885'; context.beginPath();
+  for (let x=0;x<w;x++) {
+    const first=Math.floor(x*count/w), stop=Math.min(count,Math.max(first+1,Math.floor((x+1)*count/w)));
+    let min=32767,max=-32768;
+    for(let j=first;j<stop;j++) {const v=view.getInt16(offset+j*2,true);min=Math.min(min,v);max=Math.max(max,v);}
+    const y1=h/2-max/32768*(h/2-2), y2=h/2-min/32768*(h/2-2);
+    context.moveTo(x+.5,y1);context.lineTo(x+.5,Math.max(y2,y1+1));
+  }
+  context.stroke();
+}
+function updateButton() {byId('analyze').disabled = !selected || !ready || analyzing;}
+function note(text,problem=false) {
+  byId('inputNote').textContent=text; byId('inputNote').classList.toggle('error',problem);
+}
+function waitingMessage() {
+  return checkedHealth && !ready ? '请构建 C++ 探针并在启动服务时通过 --probe 指定可执行文件。当前可预览波形、查询项目文档。' : '运行诊断后查看探针实测值。';
+}
+async function selectFile(file, demo=false) {
+  const current=++revision;
+  selected=null; analyzing=false; updateButton(); note('');
+  byId('download').hidden=true; byId('fileName').textContent='—'; byId('waveMeta').textContent='—';
+  byId('wave').setAttribute('aria-label','尚未选择音频');
+  byId('resultState').textContent='等待分析'; showMetrics(); drawWave();
+  byId('findings').textContent=waitingMessage();
+  if (sampleURL) {URL.revokeObjectURL(sampleURL);sampleURL=null;}
+  try {
+    if (!file || file.size>maxSize) throw Error('请选择一个不超过 8 MiB 的 WAV 文件。');
+    const preview=decodePreview(await file.arrayBuffer());
+    if (current!==revision) return;
+    selected={file,preview};
+    byId('fileName').textContent=file.name;
+    byId('waveMeta').textContent=(preview.rate/1000)+' kHz · PCM16 · MONO';
+    byId('wave').setAttribute('aria-label',file.name+' 的归一化时域波形，时长 '+(preview.count/preview.rate).toFixed(2)+' 秒');
+    if (demo) {
+      sampleURL=URL.createObjectURL(file);
+      const link=byId('download');link.href=sampleURL;link.download=file.name; link.hidden=false;
+    }
+    drawWave();
+  } catch(e) {if (current===revision) note(e.message,true);}
+  updateButton();
+}
+async function callApi(url,options) {
+  const response=await fetch(url, options);
+  const data=await response.json().catch(()=>({}));
+  if (!response.ok) throw Error(typeof data.error==='string' ? data.error : '请求失败（HTTP '+response.status+'）');
+  return data;
+}
+async function health() {
+  const el=byId('health');
+  try {
+    const data=await callApi('/api/health');
+    ready=data.probe_available===true;
+    checkedHealth=true;
+    el.textContent=ready?'C++ 探针已就绪':'C++ 探针未就绪';
+    if (!ready) byId('findings').textContent=waitingMessage();
+  } catch(e) {ready=false;el.textContent='本地服务不可用';note('请通过本地实验室服务打开此页面。',true);}
+  el.classList.toggle('ready',ready);updateButton();
+}
+byId('file').addEventListener('change',e=>{const f=e.target.files[0];if(f) selectFile(f);e.target.value='';});
+byId('demo').addEventListener('click',()=>selectFile(makeDemo(),true));
+const drop=byId('drop');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');selectFile(e.dataTransfer.files[0]);});
+byId('analyze').addEventListener('click',async()=>{
+  if (!selected || !ready || analyzing) return;
+  const current=revision; analyzing=true;updateButton();note('');
+  byId('resultState').textContent='探针分析中…';
+  try {
+    const data=await callApi('/api/analyze',{method:'POST',headers:{'Content-Type':'audio/wav'},body:selected.file});
+    if (current!==revision) return;
+    showMetrics(data.metrics);byId('resultState').textContent='分析完成';
+    const out=byId('findings');out.replaceChildren();
+    if (data.findings?.length) {
+      const list=document.createElement('ul');
+      for (const item of data.findings) {const li=document.createElement('li');li.textContent=item;list.append(li);}
+      out.append(list);
+    } else {out.textContent='本次规则检查通过。';}
+  } catch(e) {
+    if(current===revision){byId('resultState').textContent='分析失败';showMetrics();byId('findings').textContent=e.message;}
+  } finally {if(current===revision){analyzing=false;updateButton();}}
+});
+byId('ask').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const question=byId('question').value.trim();
+  if (!question || byId('askButton').disabled) return;
+  byId('askButton').disabled=true;byId('exampleQuestion').disabled=true;
+  byId('answerMode').textContent='正在查询手册，请稍候。启用本地模型时，首次加载可能需要一分钟。';byId('answer').textContent='';byId('sources').textContent='';
+  try {
+    const data=await callApi('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});
+    byId('answerMode').textContent=data.mode==='llm'
+      ? '本地模型 · '+data.model+' · '+(data.elapsed_ms/1000).toFixed(1)+' 秒'
+      : ['本地文档检索',data.fallback_reason].filter(Boolean).join(' · ');
+    byId('answer').textContent=data.answer;
+    for (const source of data.sources||[]) {
+      const evidence=document.createElement('details'),label=document.createElement('summary'),excerpt=document.createElement('p');
+      label.textContent='参考资料 · '+source.title;
+      excerpt.textContent=source.excerpt||'';
+      evidence.append(label,excerpt);byId('sources').append(evidence);
+    }
+  } catch(e) {byId('answerMode').textContent='查询失败';byId('answer').textContent=e.message;}
+  finally {byId('askButton').disabled=false;byId('exampleQuestion').disabled=false;}
+});
+byId('exampleQuestion').addEventListener('click',()=>{byId('question').value='如何选择混合精度量化分支？';byId('ask').requestSubmit();});
+if ('ResizeObserver' in window) new ResizeObserver(drawWave).observe(byId('wave'));
+else window.addEventListener('resize',drawWave);
+selectFile(makeDemo(),true).then(health);
+</script>
+</body>
+</html>

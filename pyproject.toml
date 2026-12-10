@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rknn-bridge"
-version = "0.4.0"
+version = "0.5.0"
 description = "Inspect ONNX inputs and select an isolated Rockchip compiler for the target SoC."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,4 +26,4 @@ rknn-bridge = "rknn_bridge.cli:main"
 packages = ["rknn_bridge"]
 
 [tool.setuptools.package-data]
-rknn_bridge = ["environments/*/*"]
+rknn_bridge = ["environments/*/*", "lab_ui/*.html", "lab_guide.md", "native_audio/CMakeLists.txt", "native_audio/*.cpp", "native_audio/probe_contract.py"]

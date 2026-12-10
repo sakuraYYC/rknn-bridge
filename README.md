@@ -2,12 +2,27 @@
 
 给定一个 ONNX 模型和一块目标板，用一条命令生成对应的 `.rknn`。程序读取图的输入、输出和 opset，根据目标 SoC 选择固定版本的瑞芯微编译器，并在独立的 Linux 容器中运行。开发机可以使用 Windows 或 Linux。
 
-## 第一次转换
+## 语音输入诊断台（0.5.0）
 
-宿主机需要 Python 3.10 或以上。如果手头已经有 ONNX 模型，可以从 [GitHub Releases](https://github.com/sakuraYYC/rknn-bridge/releases/latest) 的 Assets 下载 `.whl`。在下载目录安装对应文件，下面以 0.4.0 为例。
+在仓库根目录运行下面的命令，然后打开终端显示的本机地址。首次构建需要 CMake 和支持 C++17 的编译器。网页自带一段有削波的测试音，也可选择自己的单声道 PCM16 WAV，查看波形、响度、削波比例和诊断依据。
 
 ```console
-python -m pip install ./rknn_bridge-0.4.0-py3-none-any.whl
+python -m pip install .
+rknn-bridge voice-lab --build
+```
+
+配套的 `voice-demo` 会生成可编译的帧能量 ONNX、校准集和独立验证集。示例覆盖从 WAV 到 RKNN 量化精度报告的完整步骤。[语音演示、API 和实测结果](docs/voice-lab.md)
+
+Windows x64 用户可从 v0.5.0 Release 下载演示 ZIP，解压后直接使用其中的 C++ 探针。需要生成式问答时，可用 `--model qwen2.5:3b` 连接使用者自己的 Ollama。录音诊断和手册检索均可单独运行。[Windows 演示包说明](docs/windows-demo.md)
+
+![实际运行的语音诊断台，4 秒合成音中有 5.18% 的样点达到满幅](docs/voice-lab.png)
+
+## 第一次转换
+
+宿主机需要 Python 3.10 或以上。如果手头已经有 ONNX 模型，可以从 [GitHub Releases](https://github.com/sakuraYYC/rknn-bridge/releases/latest) 的 Assets 下载 `.whl`。在下载目录安装对应文件，下面以 0.5.0 为例。
+
+```console
+python -m pip install ./rknn_bridge-0.5.0-py3-none-any.whl
 rknn-bridge inspect model.onnx
 rknn-bridge convert model.onnx --target rk3588
 ```
@@ -188,7 +203,7 @@ python -m pytest -q
 
 在 RK3588 上还验证了动态高宽固定为 16×16 和校准量化。量化测试使用合成样本，检查清单读取、校准和产物导出。上述测试均在开发机上执行。发布后可在 GitHub Actions 手动触发双代编译测试，下载同一个示例分别面向 RK3588 和 RV1126 的产物。[真实 SDK 测试工作流](.github/workflows/sdk-smoke.yml)
 
-维护者可在 GitHub Actions 中手动构建并检查 wheel。推送与包版本一致的 `vX.Y.Z` 标签时，发布工作流会测试、构建并校验安装包，再将 wheel 和 SHA256SUMS 附在 Release 草稿中，供维护者检查后发布。[发布工作流](.github/workflows/release.yml)
+维护者可在 GitHub Actions 中手动运行发布构建。推送与包版本一致的 `vX.Y.Z` 标签时，工作流会测试安装包与 Windows 探针，并将 wheel、Windows x64 演示 ZIP 和两份文件的 SHA256SUMS 校验清单附在 Release 草稿中。[发布工作流](.github/workflows/release.yml)
 
 ## 许可证
 

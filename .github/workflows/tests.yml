@@ -17,3 +17,26 @@ jobs:
       - run: python -m pip install ".[test]"
       - run: python -m pytest -q
       - run: rknn-bridge targets
+
+  voice:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install .
+      - run: cmake -S rknn_bridge/native_audio -B build/voice -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/voice --config Release
+      - run: ctest --test-dir build/voice -C Release --output-on-failure
+      - run: python tests/voice_smoke.py build/voice
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio-probe-${{ matrix.os }}
+          path: |
+            build/voice/rknn-audio-probe
+            build/voice/Release/rknn-audio-probe.exe
+          if-no-files-found: error

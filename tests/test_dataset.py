@@ -2,6 +2,7 @@ import os
 import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -91,6 +92,33 @@ def test_empty_and_missing_sources(tmp_path):
         create_dataset([tmp_path / "missing.png"], tmp_path / "out")
     with pytest.raises(ValueError, match="正整数"):
         create_dataset([], tmp_path / "out", limit=0)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows directory rename behavior")
+@pytest.mark.parametrize("sustained", [False, True])
+def test_publish_retries_transient_windows_lock(tmp_path, monkeypatch, sustained):
+    src = image_file(tmp_path / "source.png")
+    dest = tmp_path / "result"
+    original = Path.rename
+    attempts = []
+
+    def rename(path, target):
+        if target == dest:
+            attempts.append(path)
+            if sustained or len(attempts) == 1:
+                raise OSError(13, "access denied", str(path), 5)
+        return original(path, target)
+
+    monkeypatch.setattr(Path, "rename", rename)
+    monkeypatch.setattr("rknn_bridge.dataset.time.sleep", lambda _: None)
+    if sustained:
+        with pytest.raises(PermissionError):
+            create_dataset(src, dest)
+        assert not dest.exists() and not list(tmp_path.glob(".rknn-dataset-*"))
+        assert len(attempts) == 5
+    else:
+        assert create_dataset(src, dest).is_file()
+        assert len(attempts) == 2
 
 
 def test_concurrent_publish_only_one_wins(tmp_path):

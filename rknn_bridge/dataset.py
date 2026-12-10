@@ -4,6 +4,7 @@ import hashlib
 import os
 import random
 import shutil
+import time
 import uuid
 from pathlib import Path
 
@@ -70,8 +71,17 @@ def _check_image(path, source):
 
 def _publish(staging, destination):
     if os.name == "nt":
-        staging.rename(destination)  # Windows rename fails if the destination exists.
-        return
+        # An open handle to a newly written child can briefly block a directory rename.
+        for attempt in range(5):
+            try:
+                staging.rename(destination)
+                return
+            except PermissionError as exc:
+                if os.path.lexists(destination):
+                    raise FileExistsError(f"输出目录已存在：{destination}") from exc
+                if exc.winerror not in (5, 32, 33) or attempt == 4:
+                    raise
+                time.sleep(0.025 * 2 ** attempt)
     # POSIX rename can overwrite an existing empty directory. Reserve the name first.
     destination.mkdir()
     try:
