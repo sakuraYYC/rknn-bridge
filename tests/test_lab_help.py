@@ -34,6 +34,7 @@ def test_no_matches_and_model_failure(monkeypatch):
 
 @pytest.mark.parametrize("complete", [True, False])
 def test_local_chat_contract(monkeypatch, complete):
+    monkeypatch.delenv("RKNN_LAB_OLLAMA_PORT", raising=False)
     monkeypatch.setenv("RKNN_LAB_OLLAMA_MODEL", "local-test")
     class LocalChat:
         def __init__(self, host, port, timeout):
@@ -42,6 +43,7 @@ def test_local_chat_contract(monkeypatch, complete):
             data = json.loads(body)
             assert method == "POST" and path == "/api/chat" and data["stream"] is False
             assert data["model"] == "local-test" and "采样率" in data["messages"][1]["content"]
+            assert "think" not in data
         def getresponse(self):
             return self
         def read(self, size):
@@ -57,3 +59,27 @@ def test_local_chat_contract(monkeypatch, complete):
         return
     assert result["mode"] == "llm" and result["answer"] == "测试回答" and result["sources"]
     assert result["model"] == "local-test:latest" and result["elapsed_ms"] >= 0
+
+
+def test_qwen3_uses_separate_local_server_and_preserves_json_budget(monkeypatch):
+    from unittest.mock import MagicMock
+
+    monkeypatch.setenv("RKNN_LAB_OLLAMA_PORT", "11435")
+    factory = MagicMock()
+    conn = factory.return_value
+    response = conn.getresponse.return_value
+    response.status = 200
+    response.read.return_value = json.dumps({"model": "qwen3:8b", "message": {"content": "{}"}, "done": True})
+    monkeypatch.setattr(lab_help.http.client, "HTTPConnection", factory)
+    result = lab_help.chat("qwen3:8b", "instructions", "input", {"type": "object"})
+    factory.assert_called_once_with("127.0.0.1", 11435, timeout=120)
+    req = json.loads(conn.request.call_args.args[2])
+    assert req["think"] is False and req["format"] == {"type": "object"}
+    assert result["mode"] == "llm" and result["model"] == "qwen3:8b"
+
+
+@pytest.mark.parametrize("value", ["0", "65536", "-1", "host:123", "", "3" * 5000])
+def test_port_only_accepts_local_port_number(monkeypatch, value):
+    monkeypatch.setenv("RKNN_LAB_OLLAMA_PORT", value)
+    result = lab_help.answer("采样率", model="qwen3:8b")
+    assert result["mode"] == "extractive" and "RKNN_LAB_OLLAMA_PORT" in result["fallback_reason"]

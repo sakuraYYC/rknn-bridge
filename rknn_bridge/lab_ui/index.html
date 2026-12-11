@@ -5,173 +5,275 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>语音输入诊断台 · RKNN Bridge</title>
+<title>端侧诊断工作台 · RKNN Bridge</title>
 <style>
   :root {
-    --ink:#172b26; --sub:#53655e; --muted:#687971; --line:#d4ded6;
-    --paper:#f3f6f2; --card:#fbfcf9; --accent:#d2f980; --dark:#132a24;
+    --ink:#162c24; --sub:#52685f; --line:#d4dfd7; --muted:#708377;
+    --green:#20553f; --accent:#cdf783; --paper:#f2f5f1; --card:#fff;
     font-family:Inter,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
     color:var(--ink); background:var(--paper); font-synthesis:none;
   }
   * {box-sizing:border-box}
-  body {margin:0}
-  button,input {font:inherit}
-  button,a {touch-action:manipulation}
+  body,h1,h2,h3,p,figure,dl,dd,ul {margin:0}
+  button,input,select,textarea {font:inherit;color:inherit}
+  button,a,select {touch-action:manipulation}
+  button,select,summary {cursor:pointer}
+  button {border:0;padding:0;background:transparent;font-size:13px;font-weight:600}
+  button:disabled {cursor:default;opacity:.5}
   a {color:inherit;text-underline-offset:.2em}
-  button {cursor:pointer}
-  button:disabled {cursor:default;opacity:.55}
-  :focus-visible {outline:3px solid #327b68;outline-offset:4px}
   [hidden] {display:none!important}
-  .wrap {width:min(1176px,calc(100% - 80px));margin:auto}
-  .bar {border-bottom:1px solid var(--line);background:var(--card)}
-  .bar .wrap {display:flex;align-items:center;min-height:66px;gap:40px}
-  .brand {display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-size:20px;font-weight:700;letter-spacing:-.6px}
-  .brand span:last-child {font-weight:430}
-  .brand b {font-weight:750}
-  .logo {display:inline-flex;align-items:center;justify-content:center;gap:3px;width:34px;height:34px;border-radius:8px;background:var(--ink)}
+  :focus-visible {outline:3px solid #408364;outline-offset:4px}
+  .wrap {width:min(1232px,calc(100% - 80px));margin:auto}
+  .row {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .between {justify-content:space-between}
+  .bar {background:var(--card);border-bottom:1px solid var(--line)}
+  .bar .wrap {min-height:68px}
+  .brand {display:flex;align-items:center;gap:10px;font-size:20px;letter-spacing:-.7px}
+  .logo {display:inline-flex;align-items:center;justify-content:center;gap:3px;width:34px;height:34px;border-radius:9px;background:var(--ink)}
   .logo i {width:3px;border-radius:3px;background:var(--accent);height:10px}
   .logo i:nth-child(2) {height:19px}
   .logo i:nth-child(3) {height:14px}
-  nav {display:flex;gap:23px;align-items:center}
-  nav a {font-size:13px;font-weight:600;color:var(--sub);text-decoration:none}
-  nav a:hover {color:#0c5844;text-decoration:underline}
-  .health {margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:12px;white-space:nowrap;color:var(--sub)}
+  .health {display:flex;align-items:center;gap:7px;color:var(--sub);font-size:12px}
   .health::before {content:"";width:8px;height:8px;border-radius:50%;background:#bc9356}
-  .health.ready::before {background:#43976a}
-  main {padding:35px 0 52px}
-  h1,h2,h3,p,figure,dl,dd {margin:0}
-  h1 {font-size:clamp(30px,3.3vw,45px);font-weight:710;letter-spacing:-.055em;line-height:1.3}
-  .intro {margin:10px 0 26px;color:var(--sub);font-size:15px;line-height:1.65}
-  .workbench {display:grid;grid-template-columns:minmax(0,1.92fr) minmax(246px,1fr);gap:16px;align-items:stretch}
-  .scope {background:var(--dark);color:#e9f0e8;border:1px solid #1b352c;border-radius:16px;padding:22px 24px 15px;min-width:0;position:relative;overflow:hidden}
-  .card {border:1px solid var(--line);border-radius:16px;background:var(--card);padding:22px 24px;min-width:0}
-  .sectionline {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  h2 {font-size:19px;line-height:1.4;letter-spacing:-.035em}
-  .mono,.scope-meta,dd {font-family:"IBM Plex Mono",Consolas,"Courier New",monospace;font-variant-numeric:tabular-nums}
-  .scope-meta {font-size:11px;color:#b5c9b9;text-align:right}
-  .plot {position:relative;margin-top:24px;padding-left:29px}
+  .health.ready::before {background:#3c9764}
+  .head {padding:28px 0 22px}
+  .jump {display:none;color:var(--green);font-size:13px}
+  h1 {font-size:clamp(25px,2.7vw,36px);letter-spacing:-.045em;line-height:1.3}
+  h2 {font-size:18px;letter-spacing:-.03em;line-height:1.4}
+  h3 {font-size:14px;line-height:1.5}
+  .tabs {background:#e2eae2;gap:2px;padding:4px;border-radius:10px}
+  .tabs button {color:var(--sub);border-radius:7px;padding:8px 19px;white-space:nowrap}
+  .tabs button[aria-pressed=true] {background:#fff;color:var(--ink);box-shadow:0 1px 3px #15332018}
+  main {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(360px,1fr);align-items:start;gap:22px;padding-bottom:44px}
+  main>* {min-width:0}
+  .card {background:var(--card);border:1px solid var(--line);border-radius:15px;padding:22px}
+  .card+.card {margin-top:16px}
+  .mono,dd,td {font-family:"IBM Plex Mono",Consolas,"Courier New",monospace;font-variant-numeric:tabular-nums}
+  .scope {background:#122d24;color:#f4faf3;border-radius:13px;padding:19px 21px 14px;overflow:hidden}
+  .scope-meta {font-size:11px;color:#c5dac9}
+  .plot {position:relative;margin-top:20px;padding-left:27px}
   .scale {position:absolute;left:0;top:-5px;bottom:18px;display:flex;flex-direction:column;justify-content:space-between;color:#abbdaf;font-size:10px}
-  canvas {display:block;width:100%;height:156px;min-width:0}
+  canvas {display:block;width:100%;height:150px;min-width:0}
   .ticks {display:flex;justify-content:space-between;padding-top:8px;font-size:10px;color:#aec1b3}
-  .scope-foot {border-top:1px solid #395044;margin-top:19px;padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:#c4d5c9}
-  .signal-key {display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
-  .signal-key::before {content:"";width:18px;height:2px;background:var(--accent)}
+  .scope-foot {border-top:1px solid #395448;margin-top:16px;padding-top:12px;display:flex;align-items:center;gap:12px;font-size:12px;color:#c4d5c9}
   #fileName {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .source {display:flex;flex-direction:column}
-  .drop {cursor:pointer;position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;flex:1;min-height:92px;background:#f3f6ee;border:1px dashed #9cae9d;border-radius:9px;margin:15px 0 10px;padding:12px;text-align:center;gap:4px}
-  .drop:hover,.drop.over,.drop:focus-within {border-color:#3f7855;background:#ecf4df}
-  .drop input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-  .drop strong {font-size:14px}
-  .drop small,.hint {font-size:12px;line-height:1.55;color:var(--sub)}
-  .source-links {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-  .text-button {padding:4px 0;border:none;background:transparent;color:#2b6245;font-size:13px;font-weight:620;text-align:left}
-  .text-button:hover {text-decoration:underline}
-  .text-button:disabled {opacity:.5}
-  .primary,.secondary {border:1px solid transparent;border-radius:7px;font-weight:650;padding:10px 16px}
-  .primary {background:#214b38;color:white;text-align:center}
-  .primary:hover:enabled {background:#193e2d}
-  .primary:disabled {background:#ced8ce;color:#3b5143;opacity:1}
-  #inputNote:not(:empty) {display:block;margin-top:8px;font-size:12px}
+  #download {white-space:nowrap;color:var(--accent);margin-left:auto}
+  .scope.over {outline:3px dashed var(--green);outline-offset:3px}
+  .line,.primary,.secondary,.file {display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-weight:600;font-size:13px;line-height:1.45;padding:10px 15px;gap:8px}
+  .primary {background:var(--green);color:#fff}
+  .primary:hover:enabled {background:#153e2c}
+  .primary:disabled {background:#cfdbd0;color:#405a47;opacity:1}
+  .line,.file {background:var(--card);box-shadow:inset 0 0 0 1px #c6d5ca;color:#2b5541}
+  .line:hover:enabled,.file:hover {background:#edf3eb}
+  .file {cursor:pointer;position:relative;overflow:hidden}
+  .file input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .file:focus-within {outline:3px solid #408364;outline-offset:3px}
+  .secondary {color:#17351d;background:var(--accent);white-space:nowrap}
+  .secondary:hover:enabled {background:#b9e86b}
+  .text-button {color:#295f42;text-align:left;padding:4px 0}
+  .text-button:hover:enabled {text-decoration:underline}
+  .inputs {margin-top:16px;gap:10px}
+  .inputs .primary {margin-left:auto}
+  .hint,.status,.mode {font-size:12px;line-height:1.65;color:var(--sub);overflow-wrap:anywhere}
+  .hint,.status:not(:empty) {margin-top:9px}
   .error {color:#a13c2b!important}
-  .results {margin-top:16px}
-  .results .sectionline {gap:6px 18px}
-  .result-state,.mode {font-size:12px;color:var(--sub)}
-  .metrics {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin:18px 0 16px}
-  .metrics div {padding-left:16px;border-left:1px solid var(--line)}
-  .metrics div:first-child {padding-left:0;border:0}
+  .alert {color:#8e431d!important}
+  .metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:16px;margin:18px 0 15px}
+  .metrics div {padding-left:18px;border-left:1px solid var(--line)}
+  .metrics div:nth-child(3n+1) {padding-left:0;border-left:0}
   dt {color:var(--sub);font-size:12px}
-  dd {font-size:clamp(18px,2vw,26px);font-weight:620;line-height:1.5;letter-spacing:-.05em}
+  dd {font-size:clamp(18px,2vw,25px);font-weight:600;line-height:1.55;letter-spacing:-.04em}
   dd small {font-size:11px;font-weight:500;letter-spacing:0;color:var(--sub);margin-left:4px}
-  .findings {border-top:1px solid var(--line);padding-top:12px;font-size:13px;line-height:1.65;color:var(--sub)}
-  .findings ul {margin:0;padding-left:20px}
-  .help {margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:28px}
-  .help header p {font-size:13px;line-height:1.65;margin-top:7px;color:var(--sub)}
-  .ask-row {display:flex;gap:8px}
-  #question {flex:1;min-width:0;border:1px solid #afbeb0;border-radius:7px;background:white;padding:10px 12px;font-size:14px;color:var(--ink)}
-  .secondary {background:var(--accent);color:#19371f}
-  .secondary:hover:enabled {background:#bfe85e}
-  .preset {margin-top:6px}
-  .preset button {font-size:12px;font-weight:450}
-  .answer {margin-top:11px;color:var(--ink);font-size:14px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-  .sources {color:var(--sub);font-size:12px;line-height:1.6}
-  .sources details {margin-top:7px}
-  .sources summary {cursor:pointer;color:#2b6245}
+  .delta {font-size:12px;line-height:1.5;color:#426252;overflow-wrap:anywhere}
+  .findings {border-top:1px solid var(--line);padding-top:13px;font-size:13px;line-height:1.7;color:var(--sub)}
+  ul {padding-left:18px}
+  .baseline {margin-top:13px;padding:11px 14px;border-radius:9px;background:#edf4eb;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+  .baseline span {flex:1;min-width:0}
+  .baseline .row {flex-wrap:nowrap}
+  #comparison:not(:empty) {border-top:1px solid #d3e1d0;padding-top:7px;margin-top:6px}
+  .coach {border-top:3px solid var(--green);padding-top:19px}
+  .ai-mark {color:#337148;display:inline-flex;align-items:center;gap:6px;font-size:12px}
+  .ai-mark::before {content:"";width:7px;height:7px;border-radius:50%;background:#9cd860}
+  .source {margin:17px 0 13px;display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--sub)}
+  select {background:#f6f9f5;border:1px solid var(--line);border-radius:7px;padding:8px 9px;min-width:0;max-width:100%;flex:1;overflow:hidden;text-overflow:ellipsis}
+  .source select {font-size:13px;color:var(--ink)}
+  .limit {margin-bottom:13px;background:#f3f7f2;border-radius:8px;padding:10px 12px}
+  .limit .source {margin:0}
+  .limit input {width:8em;flex:1;min-width:0;border:1px solid #c8d6cc;background:white;border-radius:6px;padding:7px 9px}
+  #asked:not(:empty) {margin-top:12px;font-size:14px;font-weight:600;line-height:1.6;overflow-wrap:anywhere}
+  .question-box {border:1px solid #b7c9bc;padding:12px;border-radius:10px}
+  .question-box:focus-within {outline:2px solid #83a692}
+  textarea {padding:0;width:100%;border:0;font-size:14px;line-height:1.6;resize:vertical;min-height:62px;background:transparent}
+  textarea:focus-visible {outline:0}
+  .question-box .row {justify-content:flex-end;margin-top:6px}
+  .preset {display:flex;flex-wrap:wrap;gap:8px;margin:11px 0 16px}
+  .preset button {text-align:left;color:#366348;font-size:12px;font-weight:500;padding:7px 10px;border-radius:8px;background:#eff5ed}
+  .preset button:hover {background:#e2f0de}
+  .mode {overflow-wrap:anywhere}
+  .mode.busy::before {content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border:2px solid #bad2b9;border-top-color:#256644;border-radius:50%;animation:turn 1s linear infinite}
+  @keyframes turn {to {transform:rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){.mode.busy::before{animation:none}}
+  .answer {margin-top:10px;color:var(--ink);font-size:14px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+  .answer:not(:empty) {padding-top:13px;border-top:1px solid var(--line)}
+  .sources,.evidence,.actions {overflow-wrap:anywhere;color:#445e50;font-size:13px;line-height:1.65}
+  .sources details,.evidence .row {margin-top:7px}
+  .sources summary {color:#2b6245}
   .sources p {margin-top:4px;padding-left:12px;border-left:2px solid var(--line)}
+  .evidence:not(:empty),.actions:not(:empty) {margin:15px 0}
+  .evidence .row {font-size:12px;justify-content:space-between;gap:6px}
+  .actions {display:grid;gap:10px}
+  .actions div {border-left:3px solid #9cc575;padding-left:9px}
+  .report-start {border:1px dashed #afbeaf;margin-top:17px;border-radius:10px;padding:22px;background:#f6f9f5}
+  .report-start.over {background:#e4f2d6}
+  .report-meta {margin:15px 0 8px;font-size:13px;color:var(--sub)}
+  .report-table {overflow:auto;max-height:350px}
+  table {border-collapse:collapse;width:100%;font-size:13px}
+  th,td {padding:11px 7px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+  th {font-weight:500;font-size:12px;color:var(--sub);background:#f3f7f2;position:sticky;top:0}
+  th:first-child,td:first-child {text-align:left;white-space:normal;min-width:95px;overflow-wrap:anywhere}
+  .report-table tr.active {background:#f0f7e8}
+  td .text-button {font:inherit;color:#215e42;overflow-wrap:anywhere}
+  .measure {display:block;width:84px;height:4px;background:#e2eae2;margin:5px 0 0 auto;border-radius:2px;overflow:hidden}
+  .measure i {display:block;background:#779285;height:100%}
+  td:nth-child(3) .measure i {background:#318556}
+  .report-table .higher {color:#954420}
+  .report-table .lower {color:#236039}
+  .source-name {overflow-wrap:anywhere;color:var(--sub);font-size:12px}
   .sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  @media (max-width:850px) {
-    .wrap {width:calc(100% - 40px)}
-    .workbench {grid-template-columns:minmax(0,1.5fr) minmax(225px,1fr)}
-    .metrics {grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}
-    .metrics div:nth-child(4) {padding-left:0;border:0}
+  @media(max-width:1050px) {
+    .wrap {width:calc(100% - 48px)}
+    main {grid-template-columns:minmax(0,1.5fr) minmax(318px,1fr);gap:15px}
+    .card {padding:17px}
+    .line,.primary,.secondary,.file {padding:9px 12px}
   }
-  @media (max-width:640px) {
-    .wrap {width:calc(100% - 28px)}
-    .bar .wrap {min-height:56px;gap:12px}
-    nav {display:none}
-    main {padding-top:21px}
-    .intro {font-size:13px;margin-bottom:17px}
-    .workbench,.help {grid-template-columns:1fr}
-    .help {gap:13px}
-    .card,.scope {padding:17px}
-    .plot {margin-top:16px}
-    canvas {height:124px}
-    .metrics div {padding-left:9px}
-    .metrics {row-gap:12px}
+  @media(max-width:820px) {
+    .wrap {width:calc(100% - 32px)}
+    main {grid-template-columns:minmax(0,1fr)}
+    .head {padding:18px 0}
+    .jump {display:inline}
+    #help {scroll-margin-top:12px}
+  }
+  @media(max-width:540px) {
+    .bar .wrap {min-height:56px}
+    .brand {font-size:17px}
+    .health {font-size:11px}
+    .head .row {gap:7px}
+    .head .line {padding:9px}
+    .tabs button {padding:7px 11px}
+    .head>.row {width:100%;justify-content:space-between}
+    .card,.scope {padding:15px}
+    .plot {margin-top:16px;padding-left:20px}
+    canvas {height:120px}
+    .metrics div {padding-left:8px}
+    .metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .metrics div:nth-child(3n+1) {padding-left:8px;border-left:1px solid var(--line)}
+    .metrics div:nth-child(2n+1) {padding-left:0;border-left:0}
+    .inputs .primary {width:100%}
     .scope-foot {margin-top:12px}
+    .report-start {padding:15px}
+    .report-start .row {gap:8px}
+    .scope-meta {font-size:10px}
   }
 </style>
 </head>
 <body>
 <header class="bar">
-  <div class="wrap">
-    <a class="brand" href="#lab" aria-label="RKNN Bridge 语音输入诊断台">
-      <span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span><b>RKNN</b> Bridge</span>
-    </a>
-    <nav aria-label="页面导航"><a href="#lab">信号诊断</a><a href="#help">项目问答</a></nav>
+  <div class="wrap row between">
+    <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span><b>RKNN</b> Bridge</span></div>
     <span id="health" class="health" role="status">检测探针中</span>
   </div>
 </header>
-<main id="lab" class="wrap">
-  <h1>语音输入诊断台</h1>
-  <p class="intro">在音频进入识别模型前，检查采样率、输入电平与削波。</p>
-  <div class="workbench">
-    <figure class="scope" aria-labelledby="waveTitle">
-      <div class="sectionline"><h2 id="waveTitle">输入波形</h2><span id="waveMeta" class="scope-meta">—</span></div>
-      <div class="plot">
-        <div class="scale mono" aria-hidden="true"><span>+1</span><span>0</span><span>−1</span></div>
-        <canvas id="wave" role="img" aria-label="尚未选择音频">输入波形预览</canvas>
-        <div class="ticks mono" id="ticks" aria-hidden="true"></div>
+<div class="wrap head row between">
+  <h1>端侧诊断工作台</h1>
+  <a class="jump" href="#help">诊断助手 ↓</a>
+  <div class="row">
+    <div class="tabs row" role="group" aria-label="切换诊断任务">
+      <button type="button" id="audioTab" aria-pressed="true" aria-controls="audioPanel">录音对比</button>
+      <button type="button" id="reportTab" aria-pressed="false" aria-controls="reportPanel">量化报告</button>
+    </div>
+    <button type="button" id="export" class="line" disabled>导出记录</button>
+  </div>
+</div>
+<main class="wrap">
+  <div id="audioPanel">
+    <section class="card" aria-label="音频输入">
+      <figure class="scope" id="drop" aria-labelledby="waveTitle">
+        <div class="row between"><h2 id="waveTitle">输入波形</h2><span id="waveMeta" class="scope-meta mono">—</span></div>
+        <div class="plot">
+          <div class="scale mono" aria-hidden="true"><span>+1</span><span>0</span><span>−1</span></div>
+          <canvas id="wave" role="img" aria-label="尚未选择音频">输入波形预览</canvas>
+          <div class="ticks mono" id="ticks" aria-hidden="true"></div>
+        </div>
+        <figcaption class="scope-foot"><span id="fileName" class="mono">—</span><a id="download" hidden>下载示例 WAV</a></figcaption>
+      </figure>
+      <div class="row inputs">
+        <label class="file">选择 WAV<input type="file" accept=".wav,audio/wav,audio/x-wav" id="file" aria-label="选择单声道 PCM16 WAV"></label>
+        <button type="button" class="text-button" id="demo">载入削波示例</button>
+        <button class="primary" type="button" id="analyze" disabled>运行诊断</button>
       </div>
-      <figcaption class="scope-foot"><span class="signal-key">时域振幅</span><span id="fileName" class="mono">—</span></figcaption>
-    </figure>
-    <section class="card source" aria-labelledby="sampleTitle">
-      <h2 id="sampleTitle">输入样本</h2>
-      <label class="drop" id="drop">
-        <strong>选择或拖入 WAV 文件</strong><small>PCM 16 位 · 单声道 · 最大 8 MiB</small>
-        <input type="file" accept=".wav,audio/wav,audio/x-wav" id="file" aria-label="选择单声道 PCM16 WAV 文件">
-      </label>
-      <div class="source-links"><button type="button" class="text-button" id="demo">载入削波示例</button><a class="text-button" id="download" hidden>下载示例 WAV</a></div>
-      <button class="primary" type="button" id="analyze" disabled>运行诊断</button>
-      <p id="inputNote" class="hint" role="status" aria-live="polite"></p>
+      <p class="hint">可拖入单声道 PCM16 WAV，最大 8 MiB。</p>
+      <p id="inputNote" class="status" role="status"></p>
+    </section>
+    <section class="card" aria-labelledby="resultTitle">
+      <div class="row between"><h2 id="resultTitle">诊断结果</h2><span id="resultState" class="mode" role="status">等待分析</span></div>
+      <dl id="metrics" class="metrics"></dl>
+      <div id="findings" class="findings" aria-live="polite"></div>
+      <div class="baseline" id="baseline" hidden>
+        <div class="row between"><span id="baselineName"></span><button class="text-button" id="clearBase">清除基线</button></div>
+        <p id="comparison" role="status"></p>
+      </div>
+      <div class="row inputs">
+        <button class="line" id="saveBase" disabled>设为基线</button>
+        <button type="button" id="retest" class="text-button" hidden>模拟降低增益并复测</button>
+      </div>
     </section>
   </div>
-  <section class="card results" aria-labelledby="resultTitle">
-    <div class="sectionline"><h2 id="resultTitle">诊断结果</h2><span id="resultState" class="result-state" role="status">等待分析</span></div>
-    <dl id="metrics" class="metrics"></dl>
-    <div id="findings" class="findings" aria-live="polite">运行诊断后查看探针实测值。</div>
-  </section>
-  <section class="card help" id="help" aria-labelledby="helpTitle">
-    <header><h2 id="helpTitle">项目文档问答</h2><p>从项目资料中查找量化、评估和语音输入的操作依据。</p></header>
-    <div>
-      <form id="ask" class="ask-row">
-        <label class="sr" for="question">项目问题</label>
-        <input id="question" name="question" required maxlength="1000" placeholder="例如，如何检查量化误差？">
-        <button type="submit" class="secondary" id="askButton">查询</button>
-      </form>
-      <div class="preset"><button type="button" class="text-button" id="exampleQuestion">试问：如何选择混合精度量化分支？</button></div>
-      <p id="answerMode" class="mode" role="status"></p>
-      <div id="answer" class="answer" aria-live="polite"></div><div id="sources" class="sources"></div>
+  <div id="reportPanel" hidden>
+    <section class="card" aria-label="量化评估报告">
+      <div class="row between"><h2>量化评估报告</h2><span id="reportName" class="source-name"></span></div>
+      <div class="report-start" id="reportDrop">
+        <div class="row">
+          <label class="file">导入报告<input type="file" accept=".json,application/json" id="reportInput" aria-label="导入 evaluate 报告"></label>
+          <button class="primary" id="reportDemo">载入双输出示例</button>
+        </div>
+        <p class="hint">拖入或选择 evaluate 导出的 JSON 文件，最大 2 MiB。</p>
+        <p id="reportNote" class="status" role="status"></p>
+      </div>
+      <div id="summary" hidden>
+        <p id="reportMeta" class="report-meta"></p>
+        <div class="report-table" tabindex="0" aria-label="各输出 RMSE 对比">
+          <table><thead><tr><th>模型输出</th><th>基线 RMSE</th><th>当前 RMSE</th><th>变化</th><th>最差样本</th></tr></thead>
+          <tbody id="outputs"></tbody></table>
+        </div>
+        <p class="hint">变化 = 当前 RMSE − 基线 RMSE。最差样本按当前方案的单样本 MAE 排序，以 1 为起始编号。</p>
+        <p class="hint" id="barGuide">条形长度仅在同一行内比较。点击输出名可单独分析并设定上限。</p>
+        <p id="overlap" class="status"></p>
+      </div>
+    </section>
+  </div>
+  <section class="card coach" id="help" aria-labelledby="helpTitle">
+    <div class="row between"><h2 id="helpTitle">诊断助手</h2><span class="ai-mark" id="modelState">本地分析</span></div>
+    <label class="source">分析对象<select id="context" aria-label="分析对象"></select></label>
+    <label class="source" id="focusRow" hidden>模型输出<select id="focus" aria-label="选择模型输出"></select></label>
+    <div id="limitRow" class="limit" hidden>
+      <label class="source">RMSE 上限<input type="number" id="limit" min="0" step="any" inputmode="decimal" placeholder="可选" aria-describedby="limitInfo"></label>
+      <p class="status" id="limitInfo" role="status"></p>
     </div>
+    <form id="ask" class="question-box">
+      <label class="sr" for="question">诊断问题</label>
+      <textarea id="question" name="question" maxlength="1000" required rows="3" placeholder="想查什么？"></textarea>
+      <div class="row between">
+        <button type="button" class="text-button" id="reset" hidden>新问题</button>
+        <button type="submit" class="secondary" id="askButton">提问</button>
+      </div>
+    </form>
+    <div id="presets" class="preset" aria-label="建议问题"></div>
+    <p id="answerMode" class="mode" role="status"></p>
+    <p id="asked"></p>
+    <div id="answer" class="answer" aria-live="polite"></div>
+    <div id="evidence" class="evidence"></div>
+    <div id="actions" class="actions"></div>
+    <div id="sources" class="sources"></div>
   </section>
 </main>
 <script>
@@ -179,25 +281,39 @@
 const byId = id => document.getElementById(id);
 const maxSize = 8 * 1024 * 1024;
 let selected = null, revision = 0, ready = false, checkedHealth = false, analyzing = false;
-let sampleURL = null;
+let sampleURL = null, audio = null, baseline = null, comparison = null;
+let report = null, reportRevision = 0, tab = 'audio', contextRevision = 0, exchange = null;
 const metricFields = [
   ['采样率','sample_rate_hz','Hz',1,0], ['时长','duration_ms','s',0.001,2],
-  ['均方根电平','rms_dbfs','dBFS',1,1], ['峰值电平','peak_dbfs','dBFS',1,1],
-  ['削波占比','clipped_fraction','%',100,2], ['活跃帧占比','active_frame_fraction','%',100,1]
+  ['均方根电平','rms_dbfs','dBFS',1,1,'rms_delta_db','dB'], ['峰值电平','peak_dbfs','dBFS',1,1,'peak_delta_db','dB'],
+  ['削波占比','clipped_fraction','%',100,2,'clipped_delta_pp','百分点'], ['活跃帧占比','active_frame_fraction','%',100,1,'active_delta_pp','百分点']
 ];
-function showMetrics(values = {}) {
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+function describeDelta(value, digits, unit) {
+  return (value > 0 ? '+' : '') + value.toFixed(digits) + ' ' + unit;
+}
+function showMetrics() {
   const list = byId('metrics');
   list.replaceChildren();
-  for (const [label,key,unit,factor,digits] of metricFields) {
-    const row = document.createElement('div'), title = document.createElement('dt');
-    const number = document.createElement('dd'), suffix = document.createElement('small');
-    title.textContent = label;
-    number.textContent = Number.isFinite(values[key]) ? (values[key]*factor).toFixed(digits) : '—';
-    suffix.textContent = unit;
-    number.append(suffix); row.append(title,number); list.append(row);
+  for (const [label,key,unit,factor,digits,change,changeUnit] of metricFields) {
+    const row = el('div'), value = audio?.metrics[key];
+    const number = el('dd', Number.isFinite(value) ? (value*factor).toFixed(digits) : '—');
+    number.append(el('small',unit));
+    row.append(el('dt',label),number);
+    if (comparison && baseline) {
+      const prior = (baseline.metrics[key]*factor).toFixed(digits);
+      const delta = change ? describeDelta(comparison[change], digits, changeUnit) : '';
+      row.append(el('p','基线 '+prior+' '+unit+(delta?' · '+delta:''),'delta'));
+    }
+    list.append(row);
   }
 }
-function makeDemo() {
+function makeDemo(gain=1) {
   const rate = 16000, count = 4 * rate;
   const data = new ArrayBuffer(44 + 2*count), view = new DataView(data);
   const four = (offset,text) => [...text].forEach((c,i) => view.setUint8(offset+i,c.charCodeAt(0)));
@@ -210,10 +326,10 @@ function makeDemo() {
     const pulse = (center,width) => Math.exp(-Math.pow((t-center)/width,2)*2);
     let amp = 0.46*pulse(0.76,0.27)+0.73*pulse(1.23,0.31)+1.65*pulse(2.18,0.44)+0.54*pulse(3.04,0.29);
     if (amp < 0.009) amp = 0;
-    const signal = amp * Math.sin(2*Math.PI*(138*t+17*t*t));
+    const signal = gain * amp * Math.sin(2*Math.PI*(138*t+17*t*t));
     view.setInt16(44+2*i,Math.min(32767,Math.max(-32768,Math.round(signal*32768))),true);
   }
-  return new File([data],'demo-clipping-16k.wav',{type:'audio/wav'});
+  return new File([data],gain===1?'demo-clipping-16k.wav':'demo-lower-gain-16k.wav',{type:'audio/wav'});
 }
 function decodePreview(buffer) {
   const d = new DataView(buffer);
@@ -261,16 +377,31 @@ function drawWave() {
   }
   context.stroke();
 }
-function updateButton() {byId('analyze').disabled = !selected || !ready || analyzing;}
-function note(text,problem=false) {
-  byId('inputNote').textContent=text; byId('inputNote').classList.toggle('error',problem);
+function updateControls() {
+  byId('analyze').disabled = !selected || !ready || analyzing;
+  byId('saveBase').disabled = !audio || audio===baseline || analyzing;
+  byId('saveBase').textContent = baseline ? '更新基线' : '设为基线';
+  byId('retest').hidden = !audio || selected?.demo!=='clipped' || !!(baseline && baseline!==audio);
+  byId('retest').disabled = analyzing;
+  byId('baseline').hidden = !baseline;
+  byId('baselineName').textContent = baseline ? '基线 · '+baseline.name : '';
+  byId('export').disabled = !(tab==='audio' ? audio : report) && !exchange;
+}
+function status(id,text,problem=false) {
+  const node=byId(id);
+  node.textContent=text;
+  node.classList.toggle('error',problem);
 }
 function waitingMessage() {
-  return checkedHealth && !ready ? '请构建 C++ 探针并在启动服务时通过 --probe 指定可执行文件。当前可预览波形、查询项目文档。' : '运行诊断后查看探针实测值。';
+  return checkedHealth && !ready
+    ? '未找到音频探针。请使用 voice-lab --build 或 --probe 指定可执行文件。仍可导入量化报告、查阅手册。'
+    : '运行诊断后，可将实测结果设为基线，再对比另一段录音。';
 }
-async function selectFile(file, demo=false) {
+async function selectFile(file, demo='') {
   const current=++revision;
-  selected=null; analyzing=false; updateButton(); note('');
+  selected=null; analyzing=false; audio=null; comparison=null;
+  updateControls(); status('inputNote',''); status('comparison','');
+  if (tab==='audio') chooseContext();
   byId('download').hidden=true; byId('fileName').textContent='—'; byId('waveMeta').textContent='—';
   byId('wave').setAttribute('aria-label','尚未选择音频');
   byId('resultState').textContent='等待分析'; showMetrics(); drawWave();
@@ -280,84 +411,455 @@ async function selectFile(file, demo=false) {
     if (!file || file.size>maxSize) throw Error('请选择一个不超过 8 MiB 的 WAV 文件。');
     const preview=decodePreview(await file.arrayBuffer());
     if (current!==revision) return;
-    selected={file,preview};
+    selected={file,preview,demo};
     byId('fileName').textContent=file.name;
     byId('waveMeta').textContent=(preview.rate/1000)+' kHz · PCM16 · MONO';
-    byId('wave').setAttribute('aria-label',file.name+' 的归一化时域波形，时长 '+(preview.count/preview.rate).toFixed(2)+' 秒');
+    byId('wave').setAttribute('aria-label',file.name+' 的时域波形，时长 '+(preview.count/preview.rate).toFixed(2)+' 秒');
     if (demo) {
       sampleURL=URL.createObjectURL(file);
-      const link=byId('download');link.href=sampleURL;link.download=file.name; link.hidden=false;
+      const link=byId('download');link.href=sampleURL;link.download=file.name;link.hidden=false;
     }
     drawWave();
-  } catch(e) {if (current===revision) note(e.message,true);}
-  updateButton();
+    updateControls();
+    return true;
+  } catch(e) {
+    if (current===revision) status('inputNote',e.message,true);
+    return false;
+  }
 }
 async function callApi(url,options) {
-  const response=await fetch(url, options);
-  const data=await response.json().catch(()=>({}));
-  if (!response.ok) throw Error(typeof data.error==='string' ? data.error : '请求失败（HTTP '+response.status+'）');
+  const response=await fetch(url,options);
+  const data=await response.json().catch(()=>null);
+  if (!response.ok || !data) {
+    const error=new Error(data?.error || '请求失败（HTTP '+response.status+'）');
+    error.status=response.status;
+    throw error;
+  }
   return data;
 }
+function postJson(url,data) {
+  return callApi(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+}
 async function health() {
-  const el=byId('health');
+  const node=byId('health');
   try {
     const data=await callApi('/api/health');
     ready=data.probe_available===true;
-    checkedHealth=true;
-    el.textContent=ready?'C++ 探针已就绪':'C++ 探针未就绪';
-    if (!ready) byId('findings').textContent=waitingMessage();
-  } catch(e) {ready=false;el.textContent='本地服务不可用';note('请通过本地实验室服务打开此页面。',true);}
-  el.classList.toggle('ready',ready);updateButton();
+    node.textContent=ready?'C++ 探针已就绪':'C++ 探针未就绪';
+    byId('modelState').textContent=data.model?'已配置 '+data.model:'本地规则与检索';
+  } catch(e) {
+    ready=false;node.textContent='本地服务不可用';
+    status('inputNote','请通过本机工作台网址打开此页面。',true);
+  }
+  checkedHealth=true;
+  if (!audio) byId('findings').textContent=waitingMessage();
+  node.classList.toggle('ready',ready);updateControls();
 }
-byId('file').addEventListener('change',e=>{const f=e.target.files[0];if(f) selectFile(f);e.target.value='';});
-byId('demo').addEventListener('click',()=>selectFile(makeDemo(),true));
-const drop=byId('drop');
-drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});
-drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
-drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');selectFile(e.dataTransfer.files[0]);});
-byId('analyze').addEventListener('click',async()=>{
+function bindUpload(inputId,areaId,handler) {
+  const area=byId(areaId);
+  byId(inputId).addEventListener('change',e=>{
+    const file=e.target.files[0];
+    if (file) handler(file);
+    e.target.value='';
+  });
+  area.addEventListener('dragover',e=>{e.preventDefault();area.classList.add('over');});
+  area.addEventListener('dragleave',()=>area.classList.remove('over'));
+  area.addEventListener('drop',e=>{
+    e.preventDefault();
+    area.classList.remove('over');
+    const file=e.dataTransfer.files[0];
+    if (file) handler(file);
+  });
+}
+function clipRange(metrics) {
+  const {clip_start_ms:start,clip_end_ms:end}=metrics;
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return '';
+  const span=end-start<1 ? start+'–'+end+' 毫秒' : (start/1000).toFixed(3)+'–'+(end/1000).toFixed(3)+' 秒';
+  return '首个至最后一个满幅样点位于 '+span+' 之间，期间可能有间隔。';
+}
+async function analyze() {
   if (!selected || !ready || analyzing) return;
-  const current=revision; analyzing=true;updateButton();note('');
-  byId('resultState').textContent='探针分析中…';
+  const current=revision;
+  analyzing=true;audio=null;comparison=null;updateControls();showMetrics();
+  status('inputNote','');status('comparison','');
+  byId('resultState').textContent='探针分析中…';byId('findings').replaceChildren();
+  if (tab==='audio') chooseContext();
   try {
     const data=await callApi('/api/analyze',{method:'POST',headers:{'Content-Type':'audio/wav'},body:selected.file});
     if (current!==revision) return;
-    showMetrics(data.metrics);byId('resultState').textContent='分析完成';
-    const out=byId('findings');out.replaceChildren();
-    if (data.findings?.length) {
-      const list=document.createElement('ul');
-      for (const item of data.findings) {const li=document.createElement('li');li.textContent=item;list.append(li);}
-      out.append(list);
-    } else {out.textContent='本次规则检查通过。';}
+    audio={...data,name:selected.file.name};
+    byId('resultState').textContent='分析完成';
+    const findings=el('ul');
+    for (const line of [...data.findings,clipRange(data.metrics)]) {
+      if (line) findings.append(el('li',line));
+    }
+    byId('findings').replaceChildren(findings);
+    const ref=baseline;
+    if (ref) {
+      status('comparison','正在对比基线…');
+      try {
+        const result=await postJson('/api/compare',{audio_id:audio.audio_id,baseline_id:ref.audio_id});
+        if (current!==revision || baseline!==ref) return;
+        comparison=result;
+        status('comparison',result.summary);
+      } catch(error) {
+        if (current!==revision || baseline!==ref) return;
+        status('comparison',error.status===410?'数据已过期，请重新测量并设置基线。':error.message,true);
+      }
+    }
   } catch(e) {
-    if(current===revision){byId('resultState').textContent='分析失败';showMetrics();byId('findings').textContent=e.message;}
-  } finally {if(current===revision){analyzing=false;updateButton();}}
+    if (current!==revision) return;
+    byId('resultState').textContent='分析失败';
+    byId('findings').textContent=e.message;
+  } finally {
+    if (current===revision) {
+      analyzing=false;updateControls();showMetrics();
+      if (tab==='audio') chooseContext();
+    }
+  }
+}
+function setBaseline(value) {
+  baseline=value;comparison=null;
+  status('comparison',value?'选择另一份录音并运行诊断，即可查看相对基线的差值。':'');
+  updateControls();showMetrics();
+  if (tab==='audio') chooseContext();
+}
+bindUpload('file','drop',file=>selectFile(file));
+byId('demo').addEventListener('click',()=>selectFile(makeDemo(),'clipped'));
+byId('analyze').addEventListener('click',analyze);
+byId('saveBase').addEventListener('click',()=>setBaseline(audio));
+byId('clearBase').addEventListener('click',()=>setBaseline(null));
+byId('retest').addEventListener('click',async()=>{
+  if (selected?.demo!=='clipped' || !audio || analyzing) return;
+  if (!baseline) setBaseline(audio);
+  if (await selectFile(makeDemo(0.5),'lower')) {
+    await analyze();
+    if (selected?.demo==='lower' && audio) status('inputNote','用原始合成信号的一半增益重新生成，模拟调整麦克风后重录。');
+  }
 });
-byId('ask').addEventListener('submit',async e=>{
-  e.preventDefault();
+
+function numberText(value) {
+  if (value==null) return '—';
+  if (value===0) return '0';
+  return Number(value.toPrecision(6)).toString();
+}
+function reportCells(item) {
+  const delta=item.rmse_delta;
+  return [item.name,numberText(item.baseline_rmse),numberText(item.rmse),
+          (delta>0?'+':'')+numberText(delta),'#'+item.worst_sample];
+}
+function reportRow(item) {
+  const row=el('tr');
+  const peak=Math.max(item.rmse,item.baseline_rmse);
+  const name=el('button',item.name,'text-button');
+  name.addEventListener('click',()=>{
+    const changed=byId('focus').value!==item.name || byId('context').value!=='report';
+    byId('context').value='report';
+    byId('focus').value=item.name;
+    if (changed) byId('focus').dispatchEvent(new Event('change'));
+    byId('limit').focus();
+  });
+  const title=el('td');
+  title.append(name);row.append(title);
+  const values=reportCells(item);
+  for (const [index,value] of [[1,item.baseline_rmse],[2,item.rmse]]) {
+    const cell=el('td',values[index]);
+    if (value!=null) cell.title=String(value);
+    if (item.baseline_rmse!=null) {
+      const bar=el('span',null,'measure'),fill=el('i');
+      bar.setAttribute('aria-hidden','true');
+      fill.style.width=(peak?100*(value/peak):0)+'%';
+      bar.append(fill);cell.append(bar);
+    }
+    row.append(cell);
+  }
+  const change=item.rmse_delta;
+  row.append(el('td',values[3],change>0?'higher':change<0?'lower':''),el('td',values[4]));
+  return row;
+}
+async function importReport(file) {
+  const current=++reportRevision;
+  status('reportNote','正在读取评估报告…');
+  report=null;byId('summary').hidden=true;byId('reportName').textContent='';
+  if (tab==='report') chooseContext();
+  try {
+    if (file && file.size>2*1024*1024) throw Error('报告超过 2 MiB，请选择较小的 JSON。');
+    const data=file
+      ? await callApi('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:file})
+      : await callApi('/api/report/demo');
+    if (current!==reportRevision) return;
+    report=data;
+    byId('reportName').textContent=file?file.name:'双输出示例';
+    byId('reportMeta').textContent=data.samples+' 组验证输入 · '+data.outputs.length+' 个输出';
+    byId('outputs').replaceChildren();
+    byId('focus').replaceChildren();
+    byId('limit').value='';
+    if (data.outputs.length>1 && data.outputs.length<=6) byId('focus').add(new Option('全部输出',''));
+    for (const item of data.outputs) {
+      byId('outputs').append(reportRow(item));
+      byId('focus').add(new Option(item.name,item.name));
+    }
+    byId('barGuide').textContent=(data.baseline_overlap_rows==null?'':'条形长度仅在同一行内比较。')
+      +'点击输出名可单独分析并设定上限。';
+    const overlap='当前方案与校准集重复 '+data.overlap_rows+' 组'
+      +(data.baseline_overlap_rows==null?'':'，基线方案重复 '+data.baseline_overlap_rows+' 组')+'。';
+    byId('overlap').textContent=overlap;
+    byId('overlap').classList.toggle('alert',data.overlap_rows>0 || data.baseline_overlap_rows>0);
+    status('reportNote',data.outputs.length>6?'输出超过 6 个，请在诊断助手中选择一个输出进行分析。':'');
+    byId('summary').hidden=false;
+  } catch(error) {
+    if (current!==reportRevision) return;
+    status('reportNote',error.message,true);
+  }
+  if (tab==='report') chooseContext();
+}
+bindUpload('reportInput','reportDrop',importReport);
+byId('reportDemo').addEventListener('click',()=>importReport(null));
+
+function openTab(next) {
+  if (next===tab) return;
+  tab=next;
+  for (const type of ['audio','report']) {
+    byId(type+'Panel').hidden=type!==tab;
+    byId(type+'Tab').setAttribute('aria-pressed',String(type===tab));
+  }
+  if (tab==='audio') drawWave();
+  chooseContext();
+}
+byId('audioTab').addEventListener('click',()=>openTab('audio'));
+byId('reportTab').addEventListener('click',()=>openTab('report'));
+function chooseContext() {
+  const menu=byId('context');
+  menu.replaceChildren();
+  if (tab==='audio' && audio) menu.add(new Option(comparison?'本次录音与基线':'本次录音','audio'));
+  if (tab==='report' && report) menu.add(new Option('量化评估报告','report'));
+  menu.add(new Option('项目手册','manual'));
+  resetQuestion();
+}
+function selectedLimit() {
+  const input=byId('limit');
+  if (byId('limitRow').hidden || !input.validity.valid || input.value==='') return null;
+  return input.valueAsNumber;
+}
+function updateLimit(context) {
+  const name=byId('focus').value;
+  const visible=context==='report' && !!name;
+  byId('limitRow').hidden=!visible;
+  if (tab==='report' && report) {
+    report.outputs.forEach((r,i)=>byId('outputs').rows[i].classList.toggle('active',visible && r.name===name));
+  }
+  if (!visible) return;
+  const input=byId('limit'), max=selectedLimit();
+  if (!input.validity.valid) {
+    status('limitInfo','上限需要填写大于或等于 0 的数值。',true);
+    byId('askButton').disabled=true;
+    return;
+  }
+  const row=report.outputs.find(item=>item.name===name);
+  const overlap=report.overlap_rows>0 || report.baseline_overlap_rows>0;
+  const check=value=>{
+    const formatted=numberText(value);
+    const display=(Number(formatted)<=max)===(value<=max)?formatted:value;
+    return display+(value<=max?'，在限内':'，超限');
+  };
+  const verdict=max===null?'按任务容忍度设置，仅对所选输出生效。'
+    :'当前 '+check(row.rmse)+'。'
+      +(row.baseline_rmse===null?'没有基线。':'基线 '+check(row.baseline_rmse)+'。')
+      +(overlap?'校准与验证数据有重叠，请用独立验证集复核。':'校准与验证数据无重叠。');
+  status('limitInfo',verdict);
+  byId('limitInfo').classList.toggle('alert',max!==null && (overlap || row.rmse>max));
+}
+function resetQuestion() {
+  ++contextRevision;
+  exchange=null;
+  const context=byId('context').value;
+  const question=byId('question');
+  byId('focusRow').hidden=context!=='report';
+  byId('reset').hidden=true;
+  byId('askButton').disabled=false;byId('askButton').textContent='提问';
+  updateLimit(context);
+  question.value='';question.disabled=false;
+  byId('answerMode').classList.remove('busy');
+  for (const id of ['asked','answer','evidence','actions','sources','presets']) byId(id).replaceChildren();
+  const prompts={
+    manual:['削波后调低音量有用吗？','如何选择混合精度分支？'],
+    audio:comparison?['调整后哪些指标改善了？','两次录音可以直接比较吗？']:['这段录音的主要问题是什么？','下一次录音怎样验证改善？'],
+    report:[!byId('focus').value?'哪些输出相对基线改善了？':
+      selectedLimit()===null?'这个输出的量化误差如何？':'当前和基线是否满足 RMSE 上限？','应该优先复查哪个样本？']
+  };
+  question.placeholder=prompts[context][0];
+  for (const prompt of prompts[context]) {
+    const chip=el('button',prompt);
+    chip.type='button';
+    chip.disabled=byId('askButton').disabled;
+    chip.addEventListener('click',()=>{question.value=prompt;byId('ask').requestSubmit();});
+    byId('presets').append(chip);
+  }
+  const tips={
+    manual:tab==='audio'?'可先查询手册。运行诊断后，可结合本次录音的实测指标提问。':'导入报告后，可针对实际输出误差提问。',
+    audio:'提问时使用本次实测指标与项目手册，原始录音由本机探针处理。',
+    report:byId('focus').value?'可核对误差与最差样本，或设置上限后查询是否达标。':'逐项对比各自基线。选择单个输出后，可设置 RMSE 上限。'
+  };
+  status('answerMode',tips[context]);
+  updateControls();
+}
+byId('context').addEventListener('change',resetQuestion);
+byId('focus').addEventListener('change',()=>{
+  byId('limit').value='';
+  resetQuestion();
+});
+byId('limit').addEventListener('input',()=>{
+  const draft=byId('question').value;
+  resetQuestion();
+  byId('question').value=draft;
+});
+byId('reset').addEventListener('click',resetQuestion);
+
+function evidenceLabel(item) {
+  return item.label.startsWith('输出 '+item.id+' · ')?item.label:item.id+' · '+item.label;
+}
+function renderAnswer(data) {
+  status('answerMode',data.mode==='llm'
+    ? (data.control?'模型选择实验 · ':'本地模型 · ')+data.model+' · '+(data.elapsed_ms/1000).toFixed(1)+' 秒'
+    : [data.mode==='rules'?'本地规则分析':'本地文档检索',data.fallback_reason].filter(Boolean).join(' · '));
+  byId('asked').textContent=exchange.question;
+  const answer=byId('answer');
+  answer.replaceChildren();
+  if (data.verified) {
+    answer.append(el('strong',data.verified));
+    if (data.control) answer.append(el('h3','控制变量 · '+data.control));
+    answer.append(el('p',data.answer));
+  } else answer.textContent=data.answer;
+  for (const id of ['evidence','actions','sources']) byId(id).replaceChildren();
+  if (data.evidence?.length) {
+    const box=byId('evidence');
+    box.append(el('h3','分析依据'));
+    for (const item of data.evidence) {
+      const row=el('div',null,'row');
+      row.append(el('span',evidenceLabel(item)),el('b',item.value,'mono'));
+      box.append(row);
+    }
+  }
+  if (data.actions?.length) {
+    const box=byId('actions');
+    box.append(el('h3','下一步验证'));
+    for (const item of data.actions) {
+      const block=el('div');
+      block.append(el('strong',item.title),el('p',item.detail));box.append(block);
+    }
+  }
+  for (const source of data.sources||[]) {
+    const details=el('details');
+    details.append(el('summary','参考资料 · '+source.title),el('p',source.excerpt));
+    byId('sources').append(details);
+  }
+}
+byId('ask').addEventListener('submit', async event=>{
+  event.preventDefault();
   const question=byId('question').value.trim();
   if (!question || byId('askButton').disabled) return;
-  byId('askButton').disabled=true;byId('exampleQuestion').disabled=true;
-  byId('answerMode').textContent='正在查询手册，请稍候。启用本地模型时，首次加载可能需要一分钟。';byId('answer').textContent='';byId('sources').textContent='';
+  const current=contextRevision;
+  const body={question};
+  const type=byId('context').value;
+  if (type==='audio') {
+    body.audio_id=audio.audio_id;
+    if (comparison) body.baseline_id=baseline.audio_id;
+  }
+  if (type==='report') {
+    body.report_id=report.report_id;
+    if (byId('focus').value) body.output=byId('focus').value;
+    if (selectedLimit()!==null) body.max_rmse=selectedLimit();
+  }
+  if (type!=='manual' && exchange?.data.answer_id) body.previous_id=exchange.data.answer_id;
+  byId('question').disabled=true;
+  byId('askButton').disabled=true;
+  for (const chip of byId('presets').children) chip.disabled=true;
+  const start=performance.now();
+  const waiting=()=>{
+    const elapsed=Math.floor((performance.now()-start)/1000);
+    status('answerMode','正在分析 · '+elapsed+' 秒。首次加载本地模型可能需要一分钟。');
+  };
+  byId('answerMode').classList.add('busy');waiting();
+  const timer=setInterval(()=>{if(current===contextRevision) waiting();},1000);
   try {
-    const data=await callApi('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});
-    byId('answerMode').textContent=data.mode==='llm'
-      ? '本地模型 · '+data.model+' · '+(data.elapsed_ms/1000).toFixed(1)+' 秒'
-      : ['本地文档检索',data.fallback_reason].filter(Boolean).join(' · ');
-    byId('answer').textContent=data.answer;
-    for (const source of data.sources||[]) {
-      const evidence=document.createElement('details'),label=document.createElement('summary'),excerpt=document.createElement('p');
-      label.textContent='参考资料 · '+source.title;
-      excerpt.textContent=source.excerpt||'';
-      evidence.append(label,excerpt);byId('sources').append(evidence);
+    const data=await postJson('/api/ask',body);
+    if (current!==contextRevision) return;
+    exchange={question,data};
+    renderAnswer(data);
+    const follow=type!=='manual' && !!data.answer_id;
+    byId('reset').hidden=!follow;
+    byId('askButton').textContent=follow?'追问':'提问';
+    byId('question').value='';
+    byId('question').placeholder=follow?'继续追问本次分析…':'输入另一个问题…';
+    byId('presets').replaceChildren();
+  } catch(error) {
+    if (current!==contextRevision) return;
+    const expired=type==='report'?'报告已过期，请重新导入后再提问。':'数据已过期，请重新运行诊断并设置基线。';
+    status('answerMode',error.status===410?expired:error.message,true);
+  } finally {
+    clearInterval(timer);
+    if (current===contextRevision) {
+      byId('answerMode').classList.remove('busy');
+      byId('question').disabled=false;byId('askButton').disabled=false;
+      for (const chip of byId('presets').children) chip.disabled=false;
+      updateControls();
     }
-  } catch(e) {byId('answerMode').textContent='查询失败';byId('answer').textContent=e.message;}
-  finally {byId('askButton').disabled=false;byId('exampleQuestion').disabled=false;}
+  }
 });
-byId('exampleQuestion').addEventListener('click',()=>{byId('question').value='如何选择混合精度量化分支？';byId('ask').requestSubmit();});
+
+// Keep imported labels and generated text literal when a Markdown reader opens the file.
+function plain(value) {
+  return String(value).replace(/\s+/g,' ').trim()
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/[\\\x60*_{}[\]()#!|~:]/g,'\\$&');
+}
+function downloadRecord() {
+  const lines=['# RKNN Bridge 诊断记录',new Date().toISOString()];
+  if (tab==='audio' && audio) {
+    lines.push('## 录音实测');
+    for (const [label,key,unit,factor,digits,change,changeUnit] of metricFields) {
+      let value=(audio.metrics[key]*factor).toFixed(digits)+' '+unit;
+      if (comparison) {
+        value+='，基线 '+(baseline.metrics[key]*factor).toFixed(digits)+' '+unit;
+        if (change) value+='，变化 '+describeDelta(comparison[change],digits,changeUnit);
+      }
+      lines.push('- '+label+' '+value);
+    }
+    lines.push(...audio.findings.map(plain),plain(clipRange(audio.metrics)));
+    if (comparison) lines.push(plain(comparison.summary));
+  }
+  if (tab==='report' && report) {
+    lines.push('## 量化评估',byId('reportMeta').textContent,byId('overlap').textContent);
+    for (const item of report.outputs) {
+      const [name,prior,current,delta,worst]=reportCells(item);
+      lines.push('- '+plain(name)+' 的 RMSE 为 '+current+'，基线 '+prior+'，变化 '+delta+'，最差样本 '+worst);
+    }
+    if (selectedLimit()!==null) {
+      lines.push('## RMSE 上限核验',plain(byId('focus').value)+' 上限 '+selectedLimit(),plain(byId('limitInfo').textContent));
+    }
+  }
+  if (exchange) {
+    const {question,data}=exchange;
+    lines.push('## '+plain(question));
+    if (data.verified) lines.push('实测核验　'+plain(data.verified));
+    lines.push(data.mode==='llm'?'本地模型 '+plain(data.model):'本机检索与规则');
+    if (data.control) lines.push('模型选择的控制变量　'+plain(data.control));
+    lines.push(plain(data.answer));
+    for (const item of data.evidence||[]) lines.push('- '+plain(evidenceLabel(item))+' '+plain(item.value));
+    for (const item of data.actions||[]) lines.push('- '+plain(item.title)+'　'+plain(item.detail));
+    for (const item of data.sources||[]) lines.push('### '+plain(item.title),plain(item.excerpt));
+  }
+  const text=lines.filter(Boolean).join('\n\n');
+  const link=el('a');
+  link.href=URL.createObjectURL(new Blob([text],{type:'text/markdown;charset=utf-8'}));
+  link.download='rknn-diagnosis-'+Date.now()+'.md';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+}
+byId('export').addEventListener('click',downloadRecord);
 if ('ResizeObserver' in window) new ResizeObserver(drawWave).observe(byId('wave'));
 else window.addEventListener('resize',drawWave);
-selectFile(makeDemo(),true).then(health);
+selectFile(makeDemo(),'clipped').then(health);
 </script>
 </body>
 </html>

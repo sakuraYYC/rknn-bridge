@@ -2,20 +2,20 @@
 
 给定一个 ONNX 模型和一块目标板，用一条命令生成对应的 `.rknn`。程序读取图的输入、输出和 opset，根据目标 SoC 选择固定版本的瑞芯微编译器，并在独立的 Linux 容器中运行。开发机可以使用 Windows 或 Linux。
 
-## 语音输入诊断台（0.5.0）
+## 端侧诊断工作台（0.6.0）
 
-在仓库根目录运行下面的命令，然后打开终端显示的本机地址。首次构建需要 CMake 和支持 C++17 的编译器。网页自带一段有削波的测试音，也可选择自己的单声道 PCM16 WAV，查看波形、响度、削波比例和诊断依据。
+想知道保留某个分支的高精度是否值得？导入 `evaluate` 报告，选择输出并填写允许的 RMSE 上限。工作台按输出名对齐两套方案，重新计算差值，列出最差样本和校准集重叠情况。也可以直接载入双输出示例，试着将灰度分支的上限从 `0.05` 收紧到 `0.01`。
 
 ```console
 python -m pip install .
-rknn-bridge voice-lab --build
+rknn-bridge voice-lab
 ```
 
-配套的 `voice-demo` 会生成可编译的帧能量 ONNX、校准集和独立验证集。示例覆盖从 WAV 到 RKNN 量化精度报告的完整步骤。[语音演示、API 和实测结果](docs/voice-lab.md)
+在仓库根目录运行以上命令，打开终端显示的本机地址。需要分析录音时，加 `--build` 用 CMake 和 C++17 编译器构建探针，或用 `--probe` 指定现成的可执行文件。内置削波示例支持一键降低采集增益并复测。配套的 `voice-demo` 会生成帧能量 ONNX、校准集和独立验证集。
 
-Windows x64 用户可从 v0.5.0 Release 下载演示 ZIP，解压后直接使用其中的 C++ 探针。需要生成式问答时，可用 `--model qwen2.5:3b` 连接使用者自己的 Ollama。录音诊断和手册检索均可单独运行。[Windows 演示包说明](docs/windows-demo.md)
+本机 Ollama 已安装 Qwen3 8B 时，运行 `rknn-bridge voice-lab --model qwen3:8b`。也可以使用 `qwen2.5:3b`。程序负责测量和判定阈值，模型结合实测证据和手册解释取舍、选择复测方法与控制变量，并回答追问。模型不可用时仍可查看规则结论，导出带证据的 Markdown 记录。[演示、实测与 HTTP API](docs/voice-lab.md) · [Windows 演示包说明](docs/windows-demo.md)
 
-![实际运行的语音诊断台，4 秒合成音中有 5.18% 的样点达到满幅](docs/voice-lab.png)
+![工作台用四组验证输入比较两个输出，并按所选输出的 RMSE 上限核验结果](docs/lab-quantization.png)
 
 ## 第一次转换
 

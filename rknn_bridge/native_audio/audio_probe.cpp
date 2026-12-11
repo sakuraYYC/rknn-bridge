@@ -96,6 +96,7 @@ void analyze(const std::filesystem::path& path) {
     std::array<unsigned char, 8192> buffer{};
     double sum = 0, energy = 0, peak = 0, frame_energy = 0;
     unsigned clipped = 0, frames = 0, active = 0, frame_samples = 0;
+    std::uint32_t clip_start = 0, clip_end = 0;
     // Round boundaries from elapsed sample time so e.g. 11025 Hz never drifts.
     const auto frame_end = [&](unsigned frame) {
         return (std::uint64_t(frame) * data.rate + frames_per_second - 1) / frames_per_second;
@@ -111,7 +112,14 @@ void analyze(const std::filesystem::path& path) {
             sum += value;
             energy += value * value;
             peak = std::max(peak, std::abs(value));
-            clipped += pcm == -32768 || pcm == 32767;
+            if (pcm == -32768 || pcm == 32767) {
+                if (clipped == 0) {
+                    clip_start = first + i;
+                }
+                // This is the end of the last full-scale sample. Gaps may occur.
+                clip_end = first + i + 1;
+                ++clipped;
+            }
             frame_energy += value * value;
             ++frame_samples;
             const auto consumed = first + i + 1;
@@ -132,8 +140,14 @@ void analyze(const std::filesystem::path& path) {
               << ",\"rms_dbfs\":" << dbfs(std::sqrt(energy / samples))
               << ",\"peak_dbfs\":" << dbfs(peak)
               << ",\"dc_offset\":" << sum / samples
-              << ",\"clipped_fraction\":" << double(clipped) / samples
-              << ",\"frame_count\":" << frames
+              << ",\"clipped_fraction\":" << double(clipped) / samples;
+    if (clipped) {
+        std::cout << ",\"clip_start_ms\":" << 1000.0 * clip_start / data.rate
+                  << ",\"clip_end_ms\":" << 1000.0 * clip_end / data.rate;
+    } else {
+        std::cout << ",\"clip_start_ms\":null,\"clip_end_ms\":null";
+    }
+    std::cout << ",\"frame_count\":" << frames
               << ",\"active_frame_fraction\":" << double(active) / frames << "}\n";
 }
 

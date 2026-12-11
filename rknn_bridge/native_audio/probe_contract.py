@@ -50,16 +50,29 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(value["dc_offset"], 0)
         self.assertEqual(value["active_frame_fraction"], 0)
         self.assertEqual(value["clipped_fraction"], 0)
+        self.assertIsNone(value["clip_start_ms"])
+        self.assertIsNone(value["clip_end_ms"])
 
     def test_rails_and_partial_frame(self):
         value = self.measure([-32768, 32767, 0, 0])
         self.assertEqual(value["frame_count"], 1)
         self.assertEqual(value["active_frame_fraction"], 1)
         self.assertEqual(value["clipped_fraction"], 0.5)
+        self.assertEqual(value["clip_start_ms"], 0)
+        self.assertEqual(value["clip_end_ms"], 0.125)
         self.assertEqual(value["peak_dbfs"], 0)
         self.assertAlmostEqual(value["dc_offset"], -1 / (4 * 32768))
         expected = math.sqrt((1 + (32767 / 32768) ** 2) / 4)
         self.assertAlmostEqual(value["rms_dbfs"], 20 * math.log10(expected))
+
+    def test_disjoint_rails_across_read_buffers(self):
+        samples = [0] * 16000
+        samples[3200] = -32768
+        samples[-1] = 32767
+        value = self.measure(samples)
+        self.assertEqual(value["clip_start_ms"], 200)
+        self.assertEqual(value["clip_end_ms"], 1000)
+        self.assertEqual(value["clipped_fraction"], 2 / 16000)
 
     def test_fractional_frame_boundaries_and_multiple_buffers(self):
         samples = [0] * 11025

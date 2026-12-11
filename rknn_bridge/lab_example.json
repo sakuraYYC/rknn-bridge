@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "reference": "ONNX Runtime CPU",
+  "backend": "RKNN-Toolkit2 PC simulator",
+  "model_sha256": "80514902dabefa686305f8caadc0264408e387023721038136293fc6accbd5a9",
+  "validation_tensors_sha256": "678cf5d5291df0a975691414f7ff652f83b9ebf1aa7aede83091553082d85fa8",
+  "image_resize": "exact",
+  "candidate": {
+    "calibration_rows": 12,
+    "calibration_content_sha256": "6d99c21bd39bd96a07f59113e0e060b670fc268469d62d10dbf385faae6da6cf",
+    "validation_rows_matching_calibration_content": 0,
+    "samples": 4,
+    "outputs": [
+      {
+        "name": "luma/result",
+        "elements": 4096,
+        "mae": 0.023407255299389362,
+        "rmse": 0.029304787232654374,
+        "max_abs": 0.0770111083984375,
+        "cosine": 0.9999999769066317,
+        "worst_sample": 3,
+        "worst_sample_mae": 0.024085402488708496
+      },
+      {
+        "name": "edges",
+        "elements": 3600,
+        "mae": 3.5885944173071125,
+        "rmse": 4.120737418992293,
+        "max_abs": 7.0,
+        "cosine": 0.9999735102735519,
+        "worst_sample": 1,
+        "worst_sample_mae": 3.671394092771742
+      }
+    ]
+  },
+  "baseline": {
+    "calibration_rows": 12,
+    "calibration_content_sha256": "6d99c21bd39bd96a07f59113e0e060b670fc268469d62d10dbf385faae6da6cf",
+    "validation_rows_matching_calibration_content": 0,
+    "samples": 4,
+    "outputs": [
+      {
+        "name": "luma/result",
+        "elements": 4096,
+        "mae": 0.2815136138815433,
+        "rmse": 0.34098921729500575,
+        "max_abs": 0.8211517333984375,
+        "cosine": 0.9999976455194816,
+        "worst_sample": 1,
+        "worst_sample_mae": 0.28891075123101473
+      },
+      {
+        "name": "edges",
+        "elements": 3600,
+        "mae": 3.5885944173071125,
+        "rmse": 4.120737418992293,
+        "max_abs": 7.0,
+        "cosine": 0.9999735102735519,
+        "worst_sample": 1,
+        "worst_sample_mae": 3.671394092771742
+      }
+    ]
+  },
+  "candidate_minus_baseline": [
+    {
+      "name": "luma/result",
+      "mae_delta": -0.2581063585821539,
+      "rmse_delta": -0.31168443006235136
+    },
+    {
+      "name": "edges",
+      "mae_delta": 0.0,
+      "rmse_delta": 0.0
+    }
+  ]
+}

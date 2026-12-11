@@ -1,25 +1,58 @@
 """Local HTTP entry point for the voice input laboratory."""
 
 import json
-import math
 import os
+import secrets
 import shutil
 import subprocess
 import tempfile
 import threading
+import time
+from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+from .lab_audio import clean_metrics, compare_audio
+from .lab_report import summarize_report
+from .lab_review import audio_case, report_case, review
 
 
 MAX_WAV_BYTES = 8 * 1024 * 1024
 PROBE_TIMEOUT = 10
 INDEX = Path(__file__).with_name("lab_ui") / "index.html"
+EXAMPLE = Path(__file__).with_name("lab_example.json")
 
 
 class _Problem(Exception):
     def __init__(self, status, message):
         self.status = status
         super().__init__(message)
+
+
+class _Records:
+    """Bounded local snapshots. IDs expire after 30 minutes or a server restart."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.entries = OrderedDict()
+
+    def put(self, kind, data):
+        key = secrets.token_urlsafe(18)
+        with self.lock:
+            now = time.monotonic()
+            while self.entries and (len(self.entries) >= 96 or next(iter(self.entries.values()))[0] <= now):
+                self.entries.popitem(last=False)
+            self.entries[key] = (now + 1800, kind, data)
+        return key
+
+    def get(self, key, kind):
+        if not isinstance(key, str) or len(key) != 24:
+            raise _Problem(400, "无效的记录编号。")
+        with self.lock:
+            item = self.entries.get(key)
+            if item and item[0] > time.monotonic() and item[1] == kind:
+                return item[2]
+        raise _Problem(410, "记录已失效，请重新分析录音或导入报告。")
 
 
 def _findings(metrics):
@@ -52,10 +85,7 @@ def _analyze(probe, content):
         raise _Problem(422, f"WAV 分析失败：{detail or '请检查文件格式。'}")
     try:
         metrics = json.loads(run.stdout)
-        for key in ("duration_ms", "sample_rate_hz", "rms_dbfs", "peak_dbfs", "clipped_fraction",
-                    "active_frame_fraction"):
-            if type(metrics[key]) not in (float, int) or not math.isfinite(metrics[key]):
-                raise ValueError(key)
+        clean_metrics(metrics)
         json.dumps(metrics, allow_nan=False)
     except (KeyError, ValueError, TypeError, OverflowError) as exc:
         raise _Problem(502, "音频探针返回了无效指标，请核对探针版本。") from exc
@@ -116,15 +146,69 @@ class _Handler(BaseHTTPRequestHandler):
             raise _Problem(400, "未收到完整的请求体。")
         return content
 
+    def _read_json(self, limit=16384):
+        content = self._body(("application/json",), limit)
+        try:
+            data = json.loads(content.decode("utf-8-sig"))
+        except (ValueError, RecursionError) as exc:
+            raise _Problem(400, "请求需要是 UTF-8 JSON 对象。") from exc
+        if not isinstance(data, dict):
+            raise _Problem(400, "请求需要是 JSON 对象。")
+        return data
+
+    def _report(self, data):
+        try:
+            report = summarize_report(data)
+        except ValueError as exc:
+            raise _Problem(422, str(exc)) from exc
+        return {"report_id": self.server.records.put("report", report), **report}
+
+    def _audio_pair(self, data):
+        current = self.server.records.get(data.get("audio_id"), "audio")
+        if data.get("baseline_id") == data["audio_id"]:
+            raise _Problem(400, "请用另一条诊断结果作为基线。")
+        prior = self.server.records.get(data.get("baseline_id"), "audio")
+        return current, prior
+
+    def _review(self, data, question):
+        records = self.server.records
+        audio, baseline, report, output = (data.get(k) for k in ("audio_id", "baseline_id", "report_id", "output"))
+        limit = data.get("max_rmse")
+        if "max_rmse" in data and (report is None or output is None or limit is None):
+            raise _Problem(400, "设置 RMSE 上限时请指定报告、单个输出和数值。")
+        if report is not None:
+            if audio is not None or baseline is not None:
+                raise _Problem(400, "请单独选择录音或量化报告。")
+            try:
+                case = report_case(records.get(report, "report"), output, limit)
+            except ValueError as exc:
+                raise _Problem(400, str(exc)) from exc
+        else:
+            if output is not None:
+                raise _Problem(400, "请先选择量化报告。")
+            if baseline is None:
+                case = audio_case(records.get(audio, "audio"), None)
+            else:
+                case = audio_case(*self._audio_pair(data))
+        identity = (audio, baseline, report, output, limit)
+        previous = None
+        if data.get("previous_id") is not None:
+            old_identity, previous = records.get(data["previous_id"], "answer")
+            if old_identity != identity:
+                raise _Problem(400, "输入已变化，请基于新数据重新提问。")
+        result = review(question, case, self.server.model, previous)
+        turn = {"问题": question[:250], "回答": result["answer"][:350], "建议": result["actions"][0]["title"]}
+        result["answer_id"] = records.put("answer", (identity, turn))
+        return result
+
     def _ask(self):
         from .lab_help import answer
 
-        content = self._body(("application/json",), 16384)
-        try:
-            data = json.loads(content.decode("utf-8"))
-        except (ValueError, RecursionError) as exc:
-            raise _Problem(400, "请求需要是 UTF-8 JSON 对象。") from exc
-        question = data.get("question") if isinstance(data, dict) else None
+        data = self._read_json()
+        context_keys = {"audio_id", "baseline_id", "report_id", "output", "previous_id", "max_rmse"}
+        if data.keys() - context_keys - {"question"}:
+            raise _Problem(400, "提问参数无效，请使用已生成的诊断或报告编号。")
+        question = data.get("question")
         if not isinstance(question, str) or not 1 <= len(question.strip()) <= 1000:
             raise _Problem(400, "question 需要包含 1 到 1000 个字符。")
         try:
@@ -132,8 +216,10 @@ class _Handler(BaseHTTPRequestHandler):
         except UnicodeEncodeError as exc:
             raise _Problem(400, "问题格式无效，请使用有效的 Unicode 文本。") from exc
         if not self.server.question_slot.acquire(blocking=False):
-            raise _Problem(429, "文档助手正在处理另一个问题，请稍后重试。")
+            raise _Problem(429, "诊断助手正在处理另一个问题，请稍后重试。")
         try:
+            if context_keys.intersection(data):
+                return self._review(data, question.strip())
             return answer(question.strip(), model=self.server.model)
         finally:
             self.server.question_slot.release()
@@ -150,7 +236,12 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send(200, page, "text/html; charset=utf-8")
             elif route == "/api/health":
                 probe = self.server.probe
-                self._json(200, {"probe_available": bool(probe and os.access(probe, os.X_OK))})
+                status = {"probe_available": bool(probe and os.access(probe, os.X_OK))}
+                if self.server.model:
+                    status["model"] = self.server.model
+                self._json(200, status)
+            elif route == "/api/report/demo":
+                self._json(200, self._report(json.loads(EXAMPLE.read_text(encoding="utf-8"))))
             else:
                 raise _Problem(404, "未找到接口。")
         except _Problem as exc:
@@ -168,10 +259,17 @@ class _Handler(BaseHTTPRequestHandler):
                 try:
                     content = self._body(("audio/wav", "audio/x-wav", "audio/wave"), MAX_WAV_BYTES)
                     result = _analyze(self.server.probe, content)
+                    record = {"metrics": clean_metrics(result["metrics"]), "findings": result["findings"]}
+                    result["audio_id"] = self.server.records.put("audio", record)
                 except OSError as exc:
                     raise _Problem(500, "无法暂存或清理录音，请检查临时目录的空间和权限。") from exc
                 finally:
                     self.server.analysis_slots.release()
+            elif route == "/api/compare":
+                current, prior = self._audio_pair(self._read_json())
+                result = compare_audio(current["metrics"], prior["metrics"])
+            elif route == "/api/report":
+                result = self._report(self._read_json(2 * 1024 * 1024))
             elif route == "/api/ask":
                 result = self._ask()
             else:
@@ -191,9 +289,10 @@ def create_server(port=8765, probe=None, model=None):
         raise ValueError(f"找不到音频探针可执行文件：{probe}")
     server = ThreadingHTTPServer(("127.0.0.1", port), _Handler)
     server.probe = os.path.abspath(executable) if executable is not None else None
-    server.model = model
+    server.model = model if model is not None else os.environ.get("RKNN_LAB_OLLAMA_MODEL")
     server.analysis_slots = threading.BoundedSemaphore(2)
     server.question_slot = threading.BoundedSemaphore(1)
+    server.records = _Records()
     return server
 
 

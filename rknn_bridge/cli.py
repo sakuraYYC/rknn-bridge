@@ -18,7 +18,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="rknn-bridge", description="读取 ONNX 并按目标芯片选择 RKNN 编译器。")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("targets", help="显示芯片、SDK 和版本")
-    lab = sub.add_parser("voice-lab", help="启动本地语音输入诊断网页和 HTTP API")
+    lab = sub.add_parser("voice-lab", help="启动录音对比、量化报告和诊断问答工作台及 HTTP API")
     lab.add_argument("--port", type=int, default=8765, help="本机监听端口，0 表示自动分配")
     lab.add_argument("--model", help="问答使用的本地 Ollama 模型名，默认取 RKNN_LAB_OLLAMA_MODEL")
     tool = lab.add_mutually_exclusive_group()
