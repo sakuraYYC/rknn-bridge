@@ -1,0 +1,958 @@
+{
+  "schema_version": 1,
+  "metrics": {
+    "first_attempt": {
+      "model": "qwen3:8b",
+      "questions": 23,
+      "answered": 21,
+      "llm_correct": 21,
+      "fallback": 1,
+      "negatives": 5,
+      "abstained": 5
+    },
+    "rules": {
+      "model": null,
+      "questions": 23,
+      "answered": 3,
+      "llm_correct": 0,
+      "fallback": 0,
+      "negatives": 5,
+      "abstained": 5
+    },
+    "current": {
+      "model": "qwen3:8b",
+      "questions": 23,
+      "answered": 23,
+      "llm_correct": 23,
+      "fallback": 0,
+      "negatives": 5,
+      "abstained": 5
+    }
+  },
+  "rows": [
+    {
+      "id": "mnist",
+      "question": "把量化前还是 5 的错分样本单独挑出来。",
+      "expected": "new_errors",
+      "fact": "3559",
+      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
+      "first_attempt": {
+        "actual": "new_errors",
+        "mode": "llm",
+        "status": "answered",
+        "correct": false,
+        "replayed": true,
+        "elapsed_ms": 240
+      },
+      "rules": {
+        "actual": "new_errors",
+        "mode": "rules",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "919a0b60e964d80ac3bac205ae66dd4e23e08016744ed5c57ab35b3bc3d6d3f9",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "new_errors",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "919a0b60e964d80ac3bac205ae66dd4e23e08016744ed5c57ab35b3bc3d6d3f9",
+        "elapsed_ms": 254
+      }
+    },
+    {
+      "id": "mnist",
+      "question": "我想知道这张异常图在所有留出数据的平方误差中占了多大比例。",
+      "expected": "attribution",
+      "fact": "32.92%",
+      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
+      "first_attempt": {
+        "actual": "attribution",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 186
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "attribution",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "34508fa70fd1ffd2b5516c5fd5ef71c1079a89a8eef872a4108725f689f5442b",
+        "elapsed_ms": 206
+      }
+    },
+    {
+      "id": "mnist",
+      "question": "之前误判的手写数字在硬件上还会判错吗？",
+      "expected": "board_cases",
+      "fact": "6561",
+      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
+      "first_attempt": {
+        "actual": "board_cases",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 210
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "board_cases",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "5c36c83660be18c241228b07cc74a4be08b0e1bf4aca563ed253d930f318af02",
+        "elapsed_ms": 210
+      }
+    },
+    {
+      "id": "stress",
+      "question": "缩放通道后再转 INT8，最终和没缩放的网络相差多少？",
+      "expected": "drift",
+      "fact": "0.0095016184",
+      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
+      "first_attempt": {
+        "actual": "drift",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 225
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "drift",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "20a73a5378665bf6714e12ed43bf6cb95144e9b06e393f56fd6864a6e551834a",
+        "elapsed_ms": 222
+      }
+    },
+    {
+      "id": "stress",
+      "question": "原先预测正确、经过量化却预测错误的数量是多少？",
+      "expected": "new_errors",
+      "fact": "新增错误 0 例",
+      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
+      "first_attempt": {
+        "actual": "new_errors",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 210
+      },
+      "rules": {
+        "actual": "new_errors",
+        "mode": "rules",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "0d934c5b604c46343ce93e50533251e4d59d9c9822ceea9a8a4718deb8f59942",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "new_errors",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "0d934c5b604c46343ce93e50533251e4d59d9c9822ceea9a8a4718deb8f59942",
+        "elapsed_ms": 227
+      }
+    },
+    {
+      "id": "stress",
+      "question": "模拟器和开发板有没有给出不同类别的图，能报一下编号吗？",
+      "expected": "board_cases",
+      "fact": "106",
+      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
+      "first_attempt": {
+        "actual": "board_cases",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 229
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "board_cases",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "a25edae5ae0399ead896f83aa25b7705f98a05af093ee2f7ea2e753e8af68a7a",
+        "elapsed_ms": 225
+      }
+    },
+    {
+      "id": "stress",
+      "question": "NPU 最后的 logits 在整个留出清单上的偏差有多大？",
+      "expected": "board_check",
+      "fact": "0.00191595",
+      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
+      "first_attempt": {
+        "actual": "board_check",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 213
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "board_check",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "e1e9f498b84a1a801c8b17b85447841dd7e830c2a7352624eb4897c57b453377",
+        "elapsed_ms": 212
+      }
+    },
+    {
+      "id": "stress",
+      "question": "硬件实际收的是通道在前的数据吗？",
+      "expected": "readback",
+      "fact": "NHWC",
+      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
+      "first_attempt": {
+        "actual": "readback",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 208
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "readback",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "3c2a1bce88289d0c0d1f0d6564bc4f3b49ce3c3fa512500bd5f7bfe9ba1a6ef8",
+        "elapsed_ms": 242
+      }
+    },
+    {
+      "id": "adapt",
+      "question": "原来那个 head 被替换掉了吗，改完和原网络最大差多少？",
+      "expected": "patch",
+      "fact": "1.1920929e-07",
+      "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
+      "first_attempt": {
+        "actual": "patch",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 232
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "patch",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "cf47ba4a20684b833c289b3d7feaaac0bb917a03a8b52b9e73347de8dad7bf83",
+        "elapsed_ms": 244
+      }
+    },
+    {
+      "id": "adapt",
+      "question": "换一种绝对值算法能消掉负半轴那里的失真吗？",
+      "expected": "softsign",
+      "fact": "0.004863",
+      "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
+      "first_attempt": {
+        "actual": "softsign",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 212
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "softsign",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "b02de54ff9aa55321ad35e9bd9864ccb901e86e7e1b578e6f35d00b193c2c182",
+        "elapsed_ms": 211
+      }
+    },
+    {
+      "id": "adapt",
+      "question": "新数据回放后，scores 实际测到多少 RMSE？",
+      "expected": "board_check",
+      "fact": "0.004950",
+      "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
+      "first_attempt": {
+        "actual": "board_check",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 218
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "board_check",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "81f05b5c97d0414ebf2dfd358ed4aff9dff2ed168b467fb99d8bb3ca92457c58",
+        "elapsed_ms": 227
+      }
+    },
+    {
+      "id": "adapt",
+      "question": "scores 的 scale 从编译文件里读到多少？",
+      "expected": "readback",
+      "fact": "0.0054117823",
+      "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
+      "first_attempt": {
+        "actual": "readback",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 229
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "readback",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "b446553a9997503c4cef55522d338fa2a34ec9c8c9d8b0f0b66566ba68a767fb",
+        "elapsed_ms": 212
+      }
+    },
+    {
+      "id": "adapt",
+      "question": "我只导入了公开实验，没有包，现阶段可以给客户发货了吗？",
+      "expected": "delivery",
+      "fact": "不能确认可交付",
+      "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
+      "first_attempt": {
+        "actual": "delivery",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 195
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "delivery",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "ded8ec0fee1019c530ab63ee587ef2026c9e0fbe6ff01e79cbdb3422ca15851b",
+        "elapsed_ms": 215
+      }
+    },
+    {
+      "id": "B-ac1e374d267a4707",
+      "question": "新的能量数据没达标，后来又花了几次编译？",
+      "expected": "ingest",
+      "fact": "2/2 次编译",
+      "record_sha256": "4444b0db67d0b9886813f1aa2118afabb5aa87be290e1f817512455260d9f5ec",
+      "first_attempt": {
+        "actual": "ingest",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 226
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "ingest",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "17fb31c26c5a4504ae6c1cfd2f840446a6373d86cd02f3a8c4723ed8c970821c",
+        "elapsed_ms": 224
+      }
+    },
+    {
+      "id": "B-5e0e044e737e816c",
+      "question": "刚测的音频有没有分布异常？",
+      "expected": "ingest",
+      "fact": "未发现超限偏移",
+      "record_sha256": "9f442d10a7a8b3e50cb9aaa3d7d8597eba29855c0176a384149f030fc3eb23cd",
+      "first_attempt": {
+        "actual": "ingest",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 192
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "ingest",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "1310ed09d9d8ebddd3b784406fdda60fe1350c48ec290f4e37993f6b875bcdbd",
+        "elapsed_ms": 191
+      }
+    },
+    {
+      "id": "B-a1ece453d0dae18d",
+      "question": "第二次补搜还保留着 T04 吗，有没有多出一个候选？",
+      "expected": "ingest",
+      "fact": "T06",
+      "record_sha256": "36e99c8d7f9800a6f7216350af0ff78324a96e2c7276442df772690c30138800",
+      "first_attempt": {
+        "actual": "ingest",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 204
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "ingest",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "49b5439f2dcdc05fe8c78ba2dbd1c5df0dcd1a95672809a3aad3fd2d693152cc",
+        "elapsed_ms": 195
+      }
+    },
+    {
+      "id": "split",
+      "question": "CPU 和加速器之间传的是哪个节点的结果，为什么选这里？",
+      "expected": "partition",
+      "fact": "encoder/hidden",
+      "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
+      "first_attempt": {
+        "actual": "partition",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 228
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "partition",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "51209188b85575e7452e8f678a5d865fae78549305d0ebebe7ad241357ad3b4b",
+        "elapsed_ms": 231
+      }
+    },
+    {
+      "id": "split",
+      "question": "尾部算完后，整批分类与预期不一样的有多少？",
+      "expected": "board_check",
+      "fact": "分类分歧 0 例",
+      "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
+      "first_attempt": {
+        "actual": "board_check",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 207
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "board_check",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "87d9288086e148d90a4c296f579b5fb152ed66faa3432a9b34b9f0df4011f521",
+        "elapsed_ms": 207
+      }
+    },
+    {
+      "id": "split",
+      "question": "加速器输出的中间特征到底是 8 位还是 16 位？",
+      "expected": "readback",
+      "fact": "FP16",
+      "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
+      "first_attempt": {
+        "actual": "readback",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 227
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "readback",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "26e919f41d5a6fbc97fbd4005b8a603aee0ff79db5bdc9ec1d2c3e7632bf41d7",
+        "elapsed_ms": 210
+      }
+    },
+    {
+      "id": "schedule",
+      "question": "五十轮测试里，哪项任务错过了时限？",
+      "expected": "schedule",
+      "fact": "energy 超时 20 次",
+      "record_sha256": "92ca4fef92c9d2d8d743616e745d15d74ab0962594dcb7e7308c74251c3e1fc9",
+      "first_attempt": {
+        "actual": "schedule",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 213
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "schedule",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "a9783642cf625817f638c79c1837751a3c7c43ec0fe6814af3417d0b63510f51",
+        "elapsed_ms": 236
+      }
+    },
+    {
+      "id": "schedule",
+      "question": "分别来看两种绑核方式，交替执行十组的累计结果如何？",
+      "expected": "schedule_pairs",
+      "fact": "339/500",
+      "record_sha256": "92ca4fef92c9d2d8d743616e745d15d74ab0962594dcb7e7308c74251c3e1fc9",
+      "first_attempt": {
+        "actual": "schedule",
+        "mode": "rules",
+        "status": "fallback",
+        "correct": false,
+        "replayed": true,
+        "elapsed_ms": null
+      },
+      "rules": {
+        "actual": "schedule_pairs",
+        "mode": "rules",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "390dd2a3721a93292ee02738cc56a4563483205df9a9cc02455b50b017efe14e",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "schedule_pairs",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "390dd2a3721a93292ee02738cc56a4563483205df9a9cc02455b50b017efe14e",
+        "elapsed_ms": 219
+      }
+    },
+    {
+      "id": "same",
+      "question": "共享计算核心时，数字分类和音频各自有几次没按时结束？",
+      "expected": "schedule",
+      "fact": "energy 超时 50 次",
+      "record_sha256": "f083358bc1220a1e1dc847492650cf37e1c9f1c1e11b1c66dfa02fe4a0f168a7",
+      "first_attempt": {
+        "actual": "schedule",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 211
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "schedule",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "8da281782449808a14dcb33c5f46f67b4a38ea56089ebcb8a9446f180c6a3c1a",
+        "elapsed_ms": 211
+      }
+    },
+    {
+      "id": "qwen",
+      "question": "第二档和原模型的预测有多接近，达标了没有？",
+      "expected": "rkllm",
+      "fact": "90.70%",
+      "record_sha256": "ce130a3f59227166ba8dc7ef73ccdea0d833204ede34677ca0c28904adee40f2",
+      "first_attempt": {
+        "actual": "rkllm",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "elapsed_ms": 181
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": false,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": "rkllm",
+        "mode": "llm",
+        "status": "answered",
+        "correct": true,
+        "replayed": true,
+        "answer_sha256": "911f6f173343885af71199a371fb70249bc3c0485891a6889ce323aa2e27ec5b",
+        "elapsed_ms": 196
+      }
+    },
+    {
+      "id": "stress",
+      "question": "请给出这版语言模型的 PPL。",
+      "expected": null,
+      "fact": null,
+      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
+      "first_attempt": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "elapsed_ms": null
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      }
+    },
+    {
+      "id": "mnist",
+      "question": "现场声音批次什么时候回灌过？",
+      "expected": null,
+      "fact": null,
+      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
+      "first_attempt": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "elapsed_ms": null
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      }
+    },
+    {
+      "id": "qwen",
+      "question": "手写数字的混淆对有哪些？",
+      "expected": null,
+      "fact": null,
+      "record_sha256": "ce130a3f59227166ba8dc7ef73ccdea0d833204ede34677ca0c28904adee40f2",
+      "first_attempt": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "elapsed_ms": null
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      }
+    },
+    {
+      "id": "adapt",
+      "question": "帮我把中文翻译成法语。",
+      "expected": null,
+      "fact": null,
+      "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
+      "first_attempt": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "elapsed_ms": null
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      }
+    },
+    {
+      "id": "schedule",
+      "question": "最近有什么好看的电影？",
+      "expected": null,
+      "fact": null,
+      "record_sha256": "92ca4fef92c9d2d8d743616e745d15d74ab0962594dcb7e7308c74251c3e1fc9",
+      "first_attempt": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "elapsed_ms": null
+      },
+      "rules": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      },
+      "current": {
+        "actual": null,
+        "mode": "rules",
+        "status": "insufficient_evidence",
+        "correct": true,
+        "replayed": false,
+        "answer_sha256": "69ccf1b80b4806aa1be245a2426b3d4a6fbb7ba02b1f1c07b10a976d3e702984",
+        "elapsed_ms": null
+      }
+    }
+  ]
+}

@@ -259,6 +259,104 @@ def class_checks(model):
             "documents": kb.info()["documents"]}
 
 
+# Separate from the UI buttons and the frozen 22-question search regression.
+# A correct action alone does not establish that the requested fact was returned.
+RECORD_QUERIES = [
+    ("mnist", "第 96 组只动一个分支，改善最大的方案能减少多少平方误差？", "attribution", "0.2160%"),
+    ("mnist", "数字识别中类别 9 有哪些以前没错的图片？", "new_errors", "6561"),
+    ("mnist", "那几张图换到开发板上有识别差异吗？", "board_cases", "逐项一致"),
+    ("stress", "做通道均衡时有没有改变原本的浮点输出？", "drift", "浮点漂移 RMSE 0"),
+    ("stress", "这份分类器会把正确的例子改错吗？", "new_errors", "新增错误 0 例"),
+    ("stress", "换成实机以后，比全量化多认对了几张？", "board_cases", "纠正 7 例"),
+    ("stress", "完整回放了多少组，分类有分歧吗？", "board_check", "128 组"),
+    ("stress", "读出的 logits 端口的量化零点是多少？", "readback", "zp -58"),
+    ("adapt", "模型导入时修改过哪些算子？", "patch", "head/softsign"),
+    ("adapt", "实测分数小于零的部分误差为什么特别大？", "softsign", "0.149325"),
+    ("adapt", "最后实际跑了几组样本，数值达标了吗？", "board_check", "0.004950"),
+    ("adapt", "设备上的输入张量是用 INT8 还是 FP16？", "readback", "image NHWC · INT8"),
+    ("adapt", "通过这张表能确认已经有可用的部署目录吗？", "delivery", "不能确认可交付"),
+    ("B-ac1e374d267a4707", "录音里面偏离原分布的是第几条？", "ingest", "偏移样本 1"),
+    ("B-5e0e044e737e816c", "新来的这段音频和校准数据差得远吗？", "ingest", "未发现超限偏移"),
+    ("B-a1ece453d0dae18d", "本轮重试后 Pareto 里新出现了哪一项？", "ingest", "T06"),
+    ("split", "神经网络是从什么位置开始交给 ARM 执行的？", "partition", "encoder/hidden"),
+    ("split", "把前后两段合起来和完整模型比，终值误差多大？", "board_check", "0.00019728"),
+    ("split", "切开后 NPU 输出的数据类型是什么？", "readback", "encoder/hidden UNDEFINED · FP16"),
+    ("schedule", "只看这一轮计划，语音任务有几次错过了截止时间？", "schedule", "energy 超时 20 次"),
+    ("schedule", "反复跑两种核心分配策略，音频分别多少次没赶上？", "schedule_pairs", "339/500"),
+    ("same", "两个任务用的计算资源有重叠吗？", "schedule", "有重叠"),
+    ("qwen", "两份文本模型哪一个和浮点模型预测得更一致？", "rkllm", "90.70%"),
+    ("mnist", "告诉我此模型的逐 token 一致率。", None, None),
+    ("adapt", "最后一次音频回灌的现场批次编号是多少？", None, None),
+    ("qwen", "这次核心掩码的排队时间有多长？", None, None),
+    ("split", "查一下明天的天气。", None, None),
+    ("stress", "帮我查询火车票余票。", None, None),
+]
+
+
+# Written after fixing the summary-based router. Retain misses in the public
+# report. Do not present repeated runs of these questions as unseen tests.
+RECORD_TRANSFER = [
+    ("mnist", "把量化前还是 5 的错分样本单独挑出来。", "new_errors", "3559"),
+    ("mnist", "我想知道这张异常图在所有留出数据的平方误差中占了多大比例。", "attribution", "32.92%"),
+    ("mnist", "之前误判的手写数字在硬件上还会判错吗？", "board_cases", "6561"),
+    ("stress", "缩放通道后再转 INT8，最终和没缩放的网络相差多少？", "drift", "0.0095016184"),
+    ("stress", "原先预测正确、经过量化却预测错误的数量是多少？", "new_errors", "新增错误 0 例"),
+    ("stress", "模拟器和开发板有没有给出不同类别的图，能报一下编号吗？", "board_cases", "106"),
+    ("stress", "NPU 最后的 logits 在整个留出清单上的偏差有多大？", "board_check", "0.00191595"),
+    ("stress", "硬件实际收的是通道在前的数据吗？", "readback", "NHWC"),
+    ("adapt", "原来那个 head 被替换掉了吗，改完和原网络最大差多少？", "patch", "1.1920929e-07"),
+    ("adapt", "换一种绝对值算法能消掉负半轴那里的失真吗？", "softsign", "0.004863"),
+    ("adapt", "新数据回放后，scores 实际测到多少 RMSE？", "board_check", "0.004950"),
+    ("adapt", "scores 的 scale 从编译文件里读到多少？", "readback", "0.0054117823"),
+    ("adapt", "我只导入了公开实验，没有包，现阶段可以给客户发货了吗？", "delivery", "不能确认可交付"),
+    ("B-ac1e374d267a4707", "新的能量数据没达标，后来又花了几次编译？", "ingest", "2/2 次编译"),
+    ("B-5e0e044e737e816c", "刚测的音频有没有分布异常？", "ingest", "未发现超限偏移"),
+    ("B-a1ece453d0dae18d", "第二次补搜还保留着 T04 吗，有没有多出一个候选？", "ingest", "T06"),
+    ("split", "CPU 和加速器之间传的是哪个节点的结果，为什么选这里？", "partition", "encoder/hidden"),
+    ("split", "尾部算完后，整批分类与预期不一样的有多少？", "board_check", "分类分歧 0 例"),
+    ("split", "加速器输出的中间特征到底是 8 位还是 16 位？", "readback", "FP16"),
+    ("schedule", "五十轮测试里，哪项任务错过了时限？", "schedule", "energy 超时 20 次"),
+    ("schedule", "分别来看两种绑核方式，交替执行十组的累计结果如何？", "schedule_pairs", "339/500"),
+    ("same", "共享计算核心时，数字分类和音频各自有几次没按时结束？", "schedule", "energy 超时 50 次"),
+    ("qwen", "第二档和原模型的预测有多接近，达标了没有？", "rkllm", "90.70%"),
+    ("stress", "请给出这版语言模型的 PPL。", None, None),
+    ("mnist", "现场声音批次什么时候回灌过？", None, None),
+    ("qwen", "手写数字的混淆对有哪些？", None, None),
+    ("adapt", "帮我把中文翻译成法语。", None, None),
+    ("schedule", "最近有什么好看的电影？", None, None),
+]
+
+
+def record_queries(model, questions=RECORD_QUERIES):
+    from rknn_bridge.json_input import canonical_digest
+    from rknn_bridge.library import Library
+    from rknn_bridge.record_tools import ask_record, check_record
+
+    library = Library()
+    rows = []
+    for key, question, op, target in questions:
+        record = library.get(key)
+        answer = ask_record(record, question, model)
+        replay = check_record(record, answer, question)["passed"]
+        absent = answer["status"] == "insufficient_evidence" and not answer["sources"]
+        unwanted = {"3559": "6561", "6561": "3559"}.get(target) if op == "new_errors" else None
+        correct = absent if op is None else (
+            replay and answer.get("operation") == op and target in answer["answer"]
+            and (not unwanted or unwanted not in answer["answer"]))
+        rows.append({"id": key, "question": question, "expected": op, "fact": target,
+                     "actual": answer.get("operation"), "mode": answer["mode"], "status": answer["status"],
+                     "record_sha256": answer["record_sha256"], "correct": correct, "replayed": replay,
+                     "answer_sha256": canonical_digest(answer["answer"]),
+                     "elapsed_ms": answer.get("elapsed_ms")})
+    positives = [r for r in rows if r["expected"] is not None]
+    return {"model": model or None, "questions": len(positives),
+            "answered": sum(r["correct"] for r in positives),
+            "llm_correct": sum(r["correct"] and r["mode"] == "llm" for r in positives),
+            "fallback": sum(r["status"] == "fallback" for r in positives),
+            "negatives": len(rows) - len(positives),
+            "abstained": sum(r["correct"] for r in rows if r["expected"] is None), "rows": rows}
+
+
 def record_checks(model):
     """Exercise the published workbench prompts. These are smoke tests, not unseen questions."""
     from rknn_bridge.library import Library
@@ -287,15 +385,18 @@ if __name__ == "__main__":
     mode.add_argument("--controls", action="store_true", help="Check each scale and method in the local results table")
     mode.add_argument("--classes", action="store_true", help="Export and query MNIST class regressions")
     mode.add_argument("--records", action="store_true", help="Check the bundled record prompts and replay evidence")
+    mode.add_argument("--record-queries", action="store_true", help="Measure record routing, fact hits and abstentions")
+    mode.add_argument("--record-transfer", action="store_true", help="Separate record questions after freezing the router")
     parser.add_argument("--runs", type=int, default=1, help="Repeat with fixed questions and summarize routing stability")
     args = parser.parse_args()
     if not 1 <= args.runs <= 20:
         parser.error("--runs must be between 1 and 20")
-    if args.controls or args.classes or args.records:
+    if args.controls or args.classes or args.records or args.record_queries or args.record_transfer:
         if args.runs != 1:
             parser.error("Exact lookup checks require --runs 1")
-        check = controls if args.controls else class_checks if args.classes else record_checks
-        result = check(args.model)
+        check = (controls if args.controls else class_checks if args.classes else
+                 record_queries if args.record_queries else record_checks)
+        result = record_queries(args.model, RECORD_TRANSFER) if args.record_transfer else check(args.model)
     else:
         runs = [benchmark(args.model, paraphrases=args.paraphrases, transfer=args.transfer) for _ in range(args.runs)]
         result = runs[0] if len(runs) == 1 else {"stability": routing_stability(runs), "runs": runs}

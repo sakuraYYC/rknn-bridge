@@ -8,7 +8,7 @@ import statistics
 from rknn_bridge.json_input import canonical_digest, read_json
 from rknn_bridge.fingerprints import file_digest
 from rknn_bridge.library import Library
-from rknn_bridge.record_tools import TOOLS
+from rknn_bridge.record_tools import TOOLS, ask_record, render
 from rknn_bridge.report_checks import check_report
 
 ROOT = Path(__file__).resolve().parents[1] / "docs" / "benchmarks"
@@ -117,6 +117,40 @@ def verify_prompts(lib):
     print(f"Checked {len(tested)} recorded {data['model']} prompt and record fingerprints.")
 
 
+def verify_record_queries(lib, filename):
+    data = read_json(ROOT / filename)
+    rows = data["rows"]
+    positives = [r for r in rows if r["expected"]]
+    negatives = [r for r in rows if not r["expected"]]
+    assert len(positives) == 23 and len(negatives) == 5
+    for label, stats in data["metrics"].items():
+        assert stats["questions"] == len(positives) and stats["negatives"] == len(negatives)
+        assert stats["answered"] == sum(r[label]["correct"] for r in positives)
+        assert stats["llm_correct"] == sum(r[label]["correct"] and r[label]["mode"] == "llm" for r in positives)
+        assert stats["fallback"] == sum(r[label]["status"] == "fallback" for r in positives)
+        assert stats["abstained"] == sum(r[label]["status"] == "insufficient_evidence" for r in negatives)
+    for row in rows:
+        record = lib.get(row["id"])
+        assert row["record_sha256"] == canonical_digest(record)
+        question = row["question"]
+        rule = ask_record(record, question, "")
+        assert row["rules"]["answer_sha256"] == canonical_digest(rule["answer"])
+        result = row["current"]
+        op = result["actual"]
+        if op:
+            text = render(op, record["facts"][op], question)[0]
+            if result["mode"] == "rules":
+                assert result["status"] == "fallback" and rule["answer"] == text
+            unwanted = {"3559": "6561", "6561": "3559"}.get(row["fact"]) if op == "new_errors" else None
+            assert result["correct"] and result["replayed"] and op == row["expected"]
+            assert row["fact"] in text and (not unwanted or unwanted not in text)
+        else:
+            assert not row["expected"] and result["status"] == "insufficient_evidence"
+            text = rule["answer"]
+        assert result["answer_sha256"] == canonical_digest(text)
+    print(f"Checked {filename}: {len(positives)} facts, {len(negatives)} abstentions.")
+
+
 if __name__ == "__main__":
     library = Library()
     source = ROOT / "drift-32.json"
@@ -125,3 +159,5 @@ if __name__ == "__main__":
     verify_pairs(library.get("schedule")["facts"]["schedule_pairs"])
     verify_softsign(library.get("adapt")["facts"])
     verify_prompts(library)
+    for filename in ("record-queries.json", "record-transfer.json"):
+        verify_record_queries(library, filename)

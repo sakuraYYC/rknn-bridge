@@ -83,6 +83,69 @@ def test_local_model_selects_a_tool_only_and_replay_recomputes_values(monkeypatc
         assert fallback["operation"] == op and check_record(record, fallback, TOOLS[op][1])["passed"]
 
 
+def test_router_sees_bounded_local_summaries_and_returns_only_tool_id(monkeypatch):
+    from rknn_bridge.record_tools import EVIDENCE
+    assert EVIDENCE.keys() == TOOLS.keys()
+    record = copy.deepcopy(Library().get("adapt"))
+    record["facts"]["patch"]["private_input"] = "raw-input-not-for-routing"
+
+    def choose(model, system, prompt, schema):
+        assert "raw-input-not-for-routing" not in prompt
+        assert schema["required"] == ["tool"] and not schema["additionalProperties"]
+        options = json.loads(prompt)["候选工具"]
+        assert all(0 < len(x["摘要"]) <= 160 and x["字段"] for x in options.values())
+        assert "0.232475" in options[TOOLS["softsign"][0]]["摘要"]
+        return {"model": model, "answer": json.dumps({"tool": TOOLS["softsign"][0]}), "elapsed_ms": 12}
+
+    monkeypatch.setattr(lab_help, "chat", choose)
+    q = "哪个区间的误差最大？"
+    result = ask_record(record, q, "qwen3:8b")
+    assert check_record(record, result, q, require_llm=True)["passed"]
+    assert "raw-input-not-for-routing" not in json.dumps(result)
+
+
+@pytest.mark.parametrize("question", ["量化前还是 5 的错分样本。", "第５类的混淆对？", "类别五有哪些新错例？", "5→0"])
+def test_class_queries_filter_the_original_class_and_confusion_pair(question):
+    record = Library().get("mnist")
+    result = ask_record(record, question, "")
+    assert "3559" in result["answer"] and "6561" not in json.dumps(result)
+    assert check_record(record, result, question, expect_operation="new_errors")["passed"]
+    answer = ask_record(record, "5->3 有新增错误吗？", "")
+    assert "新增错误 0 例" in answer["answer"] and not answer["evidence"]
+    with pytest.raises(ValueError, match="类别"):
+        ask_record(record, "类别 5 和 9 的新增错误", "")
+
+
+def test_individual_board_samples_and_pairs_cannot_leak_other_rows():
+    lib = Library()
+    for key, q, required, unwanted in (
+            ("stress", "样本 #106 板端结果是什么？", "PTQ 9/1", "样本 4 "),
+            ("schedule", "第 8 组分核超时多少次？", "energy 分核超时 50/50", "339/500"),
+            ("schedule", "不同绑核策略交替运行，整体结果怎么样？", "339/500", "第 8 组")):
+        record = lib.get(key)
+        result = ask_record(record, q, "")
+        assert required in result["answer"] and unwanted not in result["answer"]
+        assert check_record(record, result, q)["passed"]
+    with pytest.raises(ValueError, match="样本编号"):
+        ask_record(lib.get("stress"), "样本 #999 的板端结果？", "")
+    with pytest.raises(ValueError, match="复测组"):
+        ask_record(lib.get("schedule"), "第11组分核超时吗？", "")
+
+
+@pytest.mark.parametrize(("key", "question", "expected", "wrong"), [
+    ("stress", "本来答对的样本有几个变错？", "new_errors", "board_check"),
+    ("B-ac1e374d267a4707", "新录音跟校准分布差多少？", "ingest", "delivery"),
+])
+def test_explicit_disagreement_uses_the_verifiable_rule(monkeypatch, key, question, expected, wrong):
+    monkeypatch.setattr(lab_help, "chat", lambda *args: {
+        "model": "qwen3:8b", "answer": json.dumps({"tool": TOOLS[wrong][0]}), "elapsed_ms": 10})
+    record = Library().get(key)
+    result = ask_record(record, question, "qwen3:8b")
+    assert result["mode"] == "rules" and result["status"] == "fallback"
+    assert check_record(record, result, question, expect_operation=expected)["passed"]
+    assert not check_record(record, result, question, require_llm=True)["passed"]
+
+
 def test_tested_model_cannot_explain_itself_even_via_an_alias(monkeypatch):
     record = Library().get("qwen")
     op = "rkllm"

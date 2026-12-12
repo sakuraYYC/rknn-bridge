@@ -82,7 +82,7 @@ python -m rknn_bridge ask "@{MnistTest12} 类别 5 有哪些新增错误？" --k
 - 检索使用中文相邻双字、英文标识符和下划线分词，加权标题、术语别名与参数定义。明确提到量化方法时过滤不相关的案例。默认最多送出 3 段，低分或无命中时先拒答。检索分数受资料集合影响，不能用作正确率或置信概率。
 - 对内置手写数字实测的定量提问，可同时指定倍率和方法。例如“64 倍时均衡后 PTQ 新增了哪些错例？”会定位到[资料表第 43 行](../rknn_bridge/knowledge/scale-results.md#L43)，引用第 65、185、240 例。精确定位时来源带有 `match="scale"`，`score=null`，不套用相关性打分。未测倍率或同时指定两档的这类查询会拒答。自己的案例可使用 `@{名称}` 优先限定范围。分析内置实验时，问题倍率与当前载入档位冲突会提示切换。
 - 加入均衡对照后曾出现串例。询问均衡后 PTQ 的新增错误原因，模型选中了 SDK 自动混合量化的实测数字。这条引用来自真实原文，但量化方法不符。现在先筛选方法，再对明确倍率的指标查询定位实测行，并用[回归测试](../tests/test_scale_evidence.py)逐行检查。
-- 知识库路径只把问题、候选句及标题发给本机模型。模型用 [Ollama 结构化输出](https://docs.ollama.com/capabilities/structured-outputs) 选择至多 4 个证据句编号及一项建议。后端检查字段、枚举和引用，避免把不同案例的测量拼在一起。实验分析路径只发问题和允许的操作说明，实验原始数组、层名和测量值由 Python 处理。问题本身仍会传给本机模型。
+- 知识库路径只把问题、候选句及标题发给本机模型。模型用 [Ollama 结构化输出](https://docs.ollama.com/capabilities/structured-outputs) 选择至多 4 个证据句编号及一项建议。后端检查字段、枚举和引用，避免把不同案例的测量拼在一起。搜索分析只发问题和允许的操作说明。实验库问答还会给每个可选工具一段由程序生成的摘要，最多 160 个字符，可能含样本编号、层名和测量值。本机模型只能返回工具名，后端在原始记录中查找指定类别、样本和调度组。
 - 原始 SDK 日志、输入图片、音频、模型文件都不会被结构化问答自动上传。回答包含引用片段、文档相对名和实验细节。`local-knowledge/`、`*.case.md` 和 `rknn-answer-*.json` 已加入仓库忽略列表。自行选择的其他文件名和目录需要另行检查。
 
 ## 在同一工作台查询实验记录
@@ -100,12 +100,15 @@ python -m rknn_bridge check-answer rknn-answer-96.json --record mnist --question
 | --- | --- | --- |
 | `mnist` | 类别 5 有哪些新增错误？这个样本误差主要来自哪一层？ | 逐例预测、单样本干预、板端对照 |
 | `stress` | 均衡本身贡献了多少误差？模拟器错例在板上重现了吗？ | 三项漂移、板端分类与端口 |
+| `stress` | 样本 #106 板端结果是什么？ | 单行标签、模拟器与实机预测 |
+| `mnist` | 5→0 有哪些新增错误？ | 指定浮点类别和量化类别的样本号 |
 | `adapt`、`split` | 这次改了哪些节点？这一段为什么留在 CPU？ | 改写证明、切点与最终复核 |
 | `adapt` | 为什么 Softsign 在模拟器正常，上板却超限？旧写法在哪个区间误差最大？ | [表达式对照与新留出结果](edge-workflow.md#softsign-板端复核) |
 | `B-ac1e374d267a4707` | 这批现场数据还过不过，哪些样本是新的？ | 批次、偏移和额外编译预算 |
 | `B-a1ece453d0dae18d` | 这批续搜沿用了哪个前沿？ | 两次回灌的 Pareto 前沿与独立复核状态 |
 | `schedule`、`same` | 哪些轮次超时？ | [实机日志与调度计划](edge-workflow.md) |
 | `schedule` | 多次复测后，同核和分核分别超时多少次？ | [交替 10 组的逐轮实测](benchmarks/schedule-pairs.csv) |
+| `schedule` | 第 8 组分核超时多少次？ | 指定组号的执行顺序和每种安排的实测结果 |
 | `qwen` | 为什么没有推荐这个 RKLLM？ | [独立的文本验收记录](rkllm.md) |
 
 回答的 `kind=record` 时，`record_sha256` 绑定当前实验，`sources[].record_tool` 指明取数操作，`sources[].sha256` 校验该操作的结构化事实，`lines=null`。本地文档检索的行号仍为数组。模型提交的 JSON 只允许一个枚举值。后端从证据生成可见文字和表格，缺失证据时会拒答或退回规则。`check-answer` 能重现内容，但不能认证操作者身份，也不能判断所有语义选择都合理。
@@ -216,6 +219,8 @@ python examples/knowledge_eval.py --paraphrases --model qwen3:8b
 python examples/knowledge_eval.py --transfer
 python examples/knowledge_eval.py --transfer --model qwen3:8b --runs 5
 python -m examples.knowledge_eval --records --model qwen3:8b
+python -m examples.knowledge_eval --record-queries --model qwen3:8b
+python -m examples.knowledge_eval --record-transfer --model qwen3:8b
 python examples/knowledge_eval.py --controls --model qwen3:8b
 python examples/knowledge_eval.py --classes --model qwen3:8b
 ```
@@ -229,6 +234,10 @@ python examples/knowledge_eval.py --classes --model qwen3:8b
 | 0.7 追加工具题 | [9/21](benchmarks/rules-transfer.json) | [18/21](benchmarks/qwen-transfer.json) | 操作码相同 |
 | 0.8 加入单样本归因 | [10/22](benchmarks/rules-tools-22.json) | [19/22](benchmarks/qwen-tools-22.json) | 原 21 题仍为 18/21，归因题 1/1，连续三轮相同 |
 | 工作台内置提示 | 同一工具另有单测 | [23/23](benchmarks/qwen-records.json) | 选中指定操作并成功复算。示例提示是集成测试，单独计分 |
+| 实验记录改写题 | 5/23 | [20/23](benchmarks/record-queries.json) | 另有 3 题由规则接管。缺证据时两种方式均拒答 5/5 |
+| 实验记录追加题 | 3/23 | [23/23](benchmarks/record-transfer.json) | 首测 21/23，修正类别筛选与交替调度识别后复测。两种方式均拒答 5/5 |
+
+实验记录两组问题都检查操作、回放结果和指定事实，单类查询还会排除另一类的错误编号。它们刻意避开按钮原话，对精确关键词规则不利。改写题仅给模型工具说明和示例时答对 16 题，加入实际记录摘要后直接命中 20 题。另有 1 题沿用已有规则，随后补充两种明确的意图检查。规则接管不会记作模型答对。追加题首次运行的两个错误涉及只查数字 5 时返回了全部类别、把十组交替复测误当作单次调度。两组题都已用于开发和回归，不能当作外部盲测。
 
 另外用 8 个倍率和 4 种量化方式生成 32 个固定格式的问题，以本机 Qwen 查询答对数量和文件字节数。[32 个结果](benchmarks/qwen-controls.json)都与实测表相符，并可在关闭模型时复核。另用 MNIST 的 10 个类别测试“从报告导出、检索、回答、复核”。[纯检索](benchmarks/rules-classes.json)和 [Qwen](benchmarks/qwen-classes.json)各命中 10/10，均拒绝 3 条无效请求。这些测试检验按条件定位资料和 JSON 解析，不能代表自由提问的准确率。
 
