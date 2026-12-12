@@ -6,7 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .plan import make_plan
+from .plan import _collapse_extended_path, make_plan
 
 
 _PLAN_FIELDS = {
@@ -53,7 +53,7 @@ def _resolve_path(value, parent):
     path = Path(value)
     if path.drive and not path.root:
         raise ValueError(f"配方路径不能使用依赖盘符当前目录的写法：{value!r}")
-    return (parent / path).resolve()
+    return _collapse_extended_path(parent / path).resolve()
 
 
 def _validate(data):

@@ -8,8 +8,19 @@ import onnx
 import pytest
 from onnx import TensorProto, helper
 
-from rknn_bridge.plan import make_plan
+from rknn_bridge.plan import _collapse_extended_path, make_plan
 from rknn_bridge.recipe import read_recipe, save_recipe, write_json_new
+
+
+@pytest.mark.parametrize("root", [r"\\?\C:\长目录", r"\\?\UNC\server\share\长目录"])
+def test_windows_extended_workspace_resolves_recipe_and_dataset_parents(root):
+    base = PureWindowsPath(root)
+    nested = base / "jobs" / "session"
+    assert _collapse_extended_path(nested / "../../model.onnx") == base / "model.onnx"
+    assert _collapse_extended_path(nested / "../samples/../data/item.npy") == base / "jobs/data/item.npy"
+    assert _collapse_extended_path(nested / "../../../../model.onnx") == PureWindowsPath(base.anchor, "model.onnx")
+    ordinary = PureWindowsPath(r"C:\link\..\model.onnx")
+    assert _collapse_extended_path(ordinary) == ordinary
 
 
 def model_in(folder, shape):

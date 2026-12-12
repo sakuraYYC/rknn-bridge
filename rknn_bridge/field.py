@@ -1,7 +1,6 @@
 """Field holdouts can veto a deployment. They never enter ranking or calibration."""
 
 import math
-import os
 from pathlib import Path
 import re
 from subprocess import CalledProcessError
@@ -56,8 +55,7 @@ def _old_splits(root, plan, study, calibration):
         for name in ("validation", "holdout"):
             manifest = Path(read_json(root / f"{name}.json")["validation_manifest"])
             if not manifest.is_absolute():
-                # Windows extended paths do not collapse '..' during file access.
-                manifest = Path(os.path.normpath(root / manifest))
+                manifest = root / manifest
             rows = read_dataset(manifest, len(plan["inputs"]))
             materialized = prepare_validation(plan, rows, tmp, study["resize"])
             if dataset_signature(DatasetFingerprints().rows(materialized)) != study["splits"][name]["sha256"]:

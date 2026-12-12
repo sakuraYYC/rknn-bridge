@@ -25,8 +25,20 @@ def parse_shapes(values):
     return overrides
 
 
+def _collapse_extended_path(path):
+    """Windows verbatim paths do not accept '..', even after resolve() on Python 3.10."""
+    if not path.drive.startswith("\\\\?\\") or ".." not in path.parts:
+        return path
+    # Preserve the drive or UNC share anchor and do not change POSIX symlink traversal.
+    result = type(path)(path.anchor)
+    for part in path.parts[1:]:
+        result = result.parent if part == ".." else result / part
+    return result
+
+
 def read_dataset(path, input_count):
     """One whitespace-separated sample per graph input, one example per line."""
+    path = _collapse_extended_path(Path(path))
     rows = []
     for line_no, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
         if not line.strip():
@@ -34,7 +46,7 @@ def read_dataset(path, input_count):
         fields = line.split()
         if len(fields) != input_count:
             raise ValueError(f"{path} 第 {line_no} 行应有 {input_count} 个样本路径，按输入顺序排列。")
-        samples = [(path.parent / field).resolve() for field in fields]
+        samples = [_collapse_extended_path(path.parent / field).resolve() for field in fields]
         for sample in samples:
             if not sample.is_file():
                 raise ValueError(f"{path} 第 {line_no} 行的文件不存在：{sample}")
