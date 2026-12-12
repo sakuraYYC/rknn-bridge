@@ -90,6 +90,9 @@ def register(sub):
     p = command("check-schedule", "从实测排队、推理和预算重新计算超时轮次")
     p.add_argument("path", type=Path)
     p.add_argument("result", type=Path)
+    p = command("compare-schedules", "复算交替运行的同核与分核调度，验证逐组日志及计划指纹")
+    p.add_argument("fleet", type=Path, help="包含 same.json、schedule.json 和已验收模型的目录")
+    p.add_argument("--runs", type=Path, help="板端交替复测日志，默认为模型目录下的 pairs")
     p = command("rkllm", "独立 RKLLM 1.3.1 环境编译与留出文本逐 token 验收")
     p.add_argument("model", type=Path, help="本机 HF 目录或 GGUF 模型")
     p.add_argument("--reference", type=Path, help="GGUF 对应的原始浮点 HF 目录")
@@ -154,7 +157,8 @@ def run(args):
         from .replay import audit_rknn, replay_package
         func = {"board-compare": board.compare_board, "board-check": board.verify_replay,
                 "audit-rknn": audit_rknn, "replay-package": replay_package,
-                "check-schedule": scheduling.summarize_schedule, "rkllm-preview": llm_study.replay_limits,
+                "check-schedule": scheduling.summarize_schedule, "compare-schedules": scheduling.compare_schedules,
+                "rkllm-preview": llm_study.replay_limits,
                 "rkllm-board": llm_study.board_stats}[command]
         result = func(**kwargs)
         passed = result.get("passed", True) and result.get("valid", True) and not result.get("timeouts")

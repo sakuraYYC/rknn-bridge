@@ -103,6 +103,7 @@ python -m rknn_bridge check-answer rknn-answer-96.json --record mnist --question
 | `adapt`、`split` | 这次改了哪些节点？这一段为什么留在 CPU？ | 改写证明、切点与最终复核 |
 | `B-ac1e374d267a4707` | 这批现场数据还过不过，哪些样本是新的？ | 批次、偏移和额外编译预算 |
 | `schedule`、`same` | 哪些轮次超时？ | [实机日志与调度计划](edge-workflow.md) |
+| `schedule` | 多次复测后，同核和分核分别超时多少次？ | [交替 10 组的逐轮实测](benchmarks/schedule-pairs.csv) |
 | `qwen` | 为什么没有推荐这个 RKLLM？ | [独立的文本验收记录](rkllm.md) |
 
 回答的 `kind=record` 时，`record_sha256` 绑定当前实验，`sources[].record_tool` 指明取数操作，`sources[].sha256` 校验该操作的结构化事实，`lines=null`。本地文档检索的行号仍为数组。模型提交的 JSON 只允许一个枚举值。后端从证据生成可见文字和表格，缺失证据时会拒答或退回规则。`check-answer` 能重现内容，但不能认证操作者身份，也不能判断所有语义选择都合理。
@@ -225,7 +226,7 @@ python examples/knowledge_eval.py --classes --model qwen3:8b
 | 口语工具开发题 | 20/21 | 20/21 | 操作码相同 |
 | 0.7 追加工具题 | [9/21](benchmarks/rules-transfer.json) | [18/21](benchmarks/qwen-transfer.json) | 操作码相同 |
 | 0.8 加入单样本归因 | [10/22](benchmarks/rules-tools-22.json) | [19/22](benchmarks/qwen-tools-22.json) | 原 21 题仍为 18/21，归因题 1/1，连续三轮相同 |
-| 工作台内置提示 | 同一工具另有单测 | [18/18](benchmarks/qwen-records.json) | 选中指定操作并成功复算。示例提示是集成测试，单独计分 |
+| 工作台内置提示 | 同一工具另有单测 | [19/19](benchmarks/qwen-records.json) | 选中指定操作并成功复算。示例提示是集成测试，单独计分 |
 
 另外用 8 个倍率和 4 种量化方式生成 32 个固定格式的问题，以本机 Qwen 查询答对数量和文件字节数。[32 个结果](benchmarks/qwen-controls.json)都与实测表相符，并可在关闭模型时复核。另用 MNIST 的 10 个类别测试“从报告导出、检索、回答、复核”。[纯检索](benchmarks/rules-classes.json)和 [Qwen](benchmarks/qwen-classes.json)各命中 10/10，均拒绝 3 条无效请求。这些测试检验按条件定位资料和 JSON 解析，不能代表自由提问的准确率。
 

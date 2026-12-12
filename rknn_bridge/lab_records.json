@@ -1864,7 +1864,7 @@
     },
     {
       "id": "schedule",
-      "title": "RK3588 分核 · 50 轮调度",
+      "title": "RK3588 分核 · 单次与交替复测",
       "facts": {
         "schedule": {
           "kind": "schedule_summary",
@@ -2428,11 +2428,109 @@
         },
         "delivery": {
           "verified": false
+        },
+        "schedule_pairs": {
+          "kind": "schedule_comparison",
+          "schema_version": 1,
+          "pairs": 10,
+          "rounds": 50,
+          "jobs": [
+            {
+              "package": "stress",
+              "budget_ms": 2,
+              "stamp_sha256": "727e00a02e3dd6e4a0f049b2c1566b70bfde0f0d52481f009cca45f5910dcc09",
+              "same": {
+                "mask": 1,
+                "timeouts": 0,
+                "timeouts_by_pair": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "mean_queue_ms": 0.090252368,
+                "p95_total_ms": 0.76095
+              },
+              "disjoint": {
+                "mask": 1,
+                "timeouts": 0,
+                "timeouts_by_pair": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "mean_queue_ms": 0.099951346,
+                "p95_total_ms": 0.66441
+              }
+            },
+            {
+              "package": "energy",
+              "budget_ms": 2,
+              "stamp_sha256": "8b7db4819ad63108a013a925cabf265e10db540d47f7e9f29a59d7c982a4429d",
+              "same": {
+                "mask": 1,
+                "timeouts": 500,
+                "timeouts_by_pair": [
+                  50,
+                  50,
+                  50,
+                  50,
+                  50,
+                  50,
+                  50,
+                  50,
+                  50,
+                  50
+                ],
+                "mean_queue_ms": 0.37575434,
+                "p95_total_ms": 3.594169
+              },
+              "disjoint": {
+                "mask": 2,
+                "timeouts": 339,
+                "timeouts_by_pair": [
+                  25,
+                  35,
+                  29,
+                  31,
+                  29,
+                  34,
+                  33,
+                  50,
+                  38,
+                  35
+                ],
+                "mean_queue_ms": 0.08208926,
+                "p95_total_ms": 3.020466
+              }
+            }
+          ],
+          "index_sha256": "2ea92b026a1148d7d2ded09cb79400cc2e1ea9db2a4334a4a34293949bd31414",
+          "runner_sha256": "1694801644eb24c5d6be4dc2ca4d76d2bf4bc888f29e4085c31dea3d52ee550e",
+          "plans": [
+            "8093d5c007abb1b4867b2039479ad79dbe2cb7e062e396c12372b024acb24ae4",
+            "d33b72dea0fa3f23b0a88ae8c400a4d9c174fe10146dc80c5fa03c40fbea0c78"
+          ],
+          "timeouts": 839
         }
       },
       "sources": {
         "schedule": "schedule-summary.json",
-        "delivery": "stamp.json（未核验）"
+        "delivery": "stamp.json（未核验）",
+        "schedule_pairs": "same.json + schedule.json + pairs/index.json"
       }
     },
     {

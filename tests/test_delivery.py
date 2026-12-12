@@ -160,6 +160,82 @@ def test_package_is_portable_and_schedule_rechecks_stamp(tmp_path, accepted):
             deployment.verify_package(paths[1])
 
 
+def test_schedule_pairs_recheck_each_run_and_control_for_budget(tmp_path, accepted, monkeypatch):
+    import runpy
+    import subprocess
+    from rknn_bridge.cli import main
+    from rknn_bridge.record_tools import ask_record
+
+    fleet = tmp_path / "fleet"
+    packages = [fleet / key for key in ("first", "second")]
+    for path in packages:
+        deployment.ship(accepted, path, holdout=tmp_path / "source/hold.txt")
+    same = scheduling.schedule(packages, [1, 1], [1, 2], fleet / "same.json", rounds=2)
+    disjoint = scheduling.schedule(packages, [1, 2], [1, 2], fleet / "schedule.json", rounds=2)
+    seen = []
+
+    def run(argv, *, check):
+        _, action, path, output = argv
+        assert action == "schedule" and check
+        seen.append(Path(path))
+        jobs = read_json(path)["jobs"]
+        jobs = [dict(j, load_ms=len(seen), artifact_sha256=file_digest(fleet / j["package"] / "recommended.rknn"))
+                for j in jobs]
+        queue = 1.5 if jobs[1]["mask"] == 1 else .25
+        rows = [[dict(sample=1, queue_ms=.5, run_ms=.5, total_ms=1, timeout=False),
+                 dict(sample=1, queue_ms=queue, run_ms=1, total_ms=queue + 1, timeout=queue + 1 > 2)]] * 2
+        write_json_new(output, dict(kind="schedule_run", schema_version=1, jobs=jobs, rounds=rows,
+                                    schedule_sha256=file_digest(path)))
+
+    collect = runpy.run_path(str(Path(__file__).parents[1] / "examples" / "schedule_pairs.py"))["collect"]
+    monkeypatch.setattr(subprocess, "run", run)
+    runs = fleet / "pairs"
+    runner = tmp_path / "runner"
+    runner.write_bytes(b"fixture")
+    with pytest.raises(ValueError, match="even"):
+        collect(runner, fleet, runs, 3)
+    collect(runner, fleet, runs, 2)
+    assert seen == [same, disjoint, disjoint, same]
+    out = tmp_path / "stats.json"
+    assert main(["compare-schedules", str(fleet), "-o", str(out)]) == 3
+    comparison = read_json(out)
+    assert comparison["timeouts"] == 4 and comparison["jobs"][0]["same"]["timeouts"] == 0
+    job = comparison["jobs"][1]
+    assert job["same"]["timeouts_by_pair"] == [2, 2]
+    assert job["disjoint"]["p95_total_ms"] == 1.25 and job["disjoint"]["timeouts"] == 0
+    lib = Library(fleet)
+    selected = next(r["id"] for r in lib.index() if r["id"].startswith("local-") and "schedule_pairs" in r["tools"])
+    answer = ask_record(lib.get(selected), "复测时同核和分核差多少？", "")
+    assert "同核超时 4/4 次，分核超时 0/4 次" in answer["answer"]
+    left = runs / "01-0.json"
+    original = left.read_bytes()
+    left.write_bytes(original + b" ")
+    with pytest.raises(ValueError, match="指纹"):
+        scheduling.compare_schedules(fleet)
+    forged = json.loads(original)
+    forged["rounds"][1][1]["sample"] = 2
+    left.write_text(json.dumps(forged))
+    with pytest.raises(ValueError, match="样本"):
+        scheduling.compare_schedules(fleet)
+    left.write_bytes(original)
+    idx = runs / "index.json"
+    manifest = read_json(idx)
+    manifest["runs"][0]["arm"] = 1
+    idx.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="次序"):
+        scheduling.compare_schedules(fleet)
+    manifest["runs"][0]["arm"] = 0
+    edited = read_json(same)
+    edited["jobs"][0]["budget_ms"] = 3
+    same.write_text(json.dumps(edited))
+    manifest["plans"][0] = file_digest(same)
+    idx.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="预算"):
+        scheduling.compare_schedules(fleet)
+    with pytest.raises(ValueError, match="core masks"):
+        collect(runner, fleet, fleet / "more", 2)
+
+
 def test_live_inputs_only_need_the_package_and_never_count_as_validation(tmp_path, accepted):
     package = tmp_path / "portable"
     deployment.ship(accepted, package, holdout=tmp_path / "source/hold.txt")

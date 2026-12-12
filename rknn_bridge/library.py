@@ -10,7 +10,7 @@ from .json_input import canonical_digest, read_json
 from .lab_report import summarize_report
 from .llm_study import board_stats, replay_limits, validate_record
 from .record_tools import TOOLS, render
-from .scheduling import summarize_schedule
+from .scheduling import compare_schedules, summarize_schedule
 from .study import decide, validate_study
 
 CATALOG = Path(__file__).with_name("lab_records.json")
@@ -45,6 +45,8 @@ def describe(record):
         if key == "schedule":
             panels[-1]["jobs"] = [{k: j[k] for k in ("package", "mask", "budget_ms", "timings")}
                                   for j in fact["jobs"]]
+        if key == "schedule_pairs":
+            panels[-1]["comparison"] = {"rounds": fact["rounds"], "jobs": fact["jobs"]}
     return {"id": record["id"], "title": record["title"], "panels": panels}
 
 
@@ -133,8 +135,11 @@ def _experiment(root):
             ident = next(t["id"] for t in record["trials"] if t["artifact_sha256"] == runtime["artifact_sha256"])
             record["board"] = board_stats(root / "rkllm.json", ident, root / "runtime.json", root / "runtime.log")
         data["rkllm"] = ("rkllm.json", record)
-    elif {"schedule.json", "schedule-run.json"} <= files:
-        data["schedule"] = ("schedule-run.json", summarize_schedule(root / "schedule.json", root / "schedule-run.json"))
+    elif "schedule.json" in files:
+        if "schedule-run.json" in files:
+            data["schedule"] = ("schedule-run.json", summarize_schedule(root / "schedule.json", root / "schedule-run.json"))
+        if "same.json" in files and (root / "pairs").exists():
+            data["schedule_pairs"] = ("same.json + schedule.json + pairs/index.json", compare_schedules(root))
     elif "report.json" in files:
         report = _safe(root, "report.json")
         if "drift" in report:

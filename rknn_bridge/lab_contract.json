@@ -20,7 +20,7 @@
     "action": {"enum": ["inspect", "plan", "dataset", "layers", "tune", "evaluate", "board", "none"]},
     "operation": {"enum": ["selection", "one_group", "ptq_size", "interaction", "holdout", "board", "benchmark",
       "attribution", "new_errors", "drift", "patch", "ingest", "delivery", "readback", "schedule", "partition",
-      "rkllm", "board_cases", "board_check"]},
+      "rkllm", "board_cases", "board_check", "schedule_pairs"]},
     "comparison": {
       "type": "object", "required": ["scale", "test_rows", "test_sha256", "model_sha256", "methods", "equalization"],
       "properties": {

@@ -22,6 +22,8 @@ RKNN Bridge 在 Windows 或 Linux 开发机上读取 ONNX 的输入形状与布�
 
 在 RK3588 上，搜索配方跑完了 128 组留出输入，板端 RMSE 为 0.001916，与模拟器的分类分歧为 0。另查测试集里模拟器纠正的 8 例，板上候选全部答对。由于板端 PTQ 已答对 #106，板端实际纠正了 7 例。[查看软硬件对照与切图结果](docs/edge-workflow.md)
 
+**分核能否保证按时完成？** 在 RK3588 上交替复测 10 组，每组同核和分核各 50 轮，任务预算均为 2 ms。分核后帧能量模型的平均排队从 0.3758 ms 降到 0.0821 ms，仍有 339/500 轮超时。分类模型两种安排都没有超时。[逐轮实测 CSV](docs/benchmarks/schedule-pairs.csv) · [复测方法](docs/edge-workflow.md#5-同芯调度)
+
 ## 本地工作台（0.8.0 源码版）
 
 在仓库根目录运行以下命令，打开终端显示的本机地址。启动后可直接查看手写数字压力曲线、MNIST CNN 和双输出实验，无需 Docker、开发板或大模型。
@@ -37,6 +39,7 @@ python -m rknn_bridge voice-lab
 python -m rknn_bridge library
 python -m rknn_bridge ask "类别 5 有哪些新增错误？" --record mnist
 python -m rknn_bridge ask "两个模型绑在不同核心上还超不超时？" --record schedule
+python -m rknn_bridge ask "多次复测后，同核和分核分别超时多少次？" --record schedule
 python -m rknn_bridge ask "为什么没有推荐这个 RKLLM？" --record qwen
 ```
 
@@ -46,7 +49,7 @@ python -m rknn_bridge ask "为什么没有推荐这个 RKLLM？" --record qwen
 | 搜索、错例与归因 | `tune`、`check-report`、`attribute` | 选优和留出隔离，查看新增错误编号与单组干预 |
 | 图片、音频与回灌 | `prepare-media`、`ingest` | 冻结前处理合同，现场样本不参与校准和续搜 |
 | 二进制回读与部署 | `audit-rknn`、`readback`、`ship`、`board-check` | 核对端口和报告哈希，C++ 按合同重放 |
-| 同芯调度与切图 | `schedule`、`check-schedule`、`split` | 排队和超时轮次，NPU 与 CPU 的最终输出误差 |
+| 同芯调度与切图 | `schedule`、`check-schedule`、`compare-schedules`、`split` | 排队和超时轮次，交替复测，NPU 与 CPU 的最终输出误差 |
 | 语言模型验收 | `rkllm`、`rkllm-preview`、`rkllm-board` | 逐 token 比较浮点参考，板端日志无效则隐去性能数字 |
 
 在“精度实验”中展开“压力曲线”，切换 1 到 128 倍的八档实测记录，对比四种量化方案。点图例可以隐藏重叠的曲线。把 FP16 组数上限从 2 改为 1，查看超限原因。切到双输出示例可以分别修改每个输出的上限。变更条件只预览已测数据，原始独立复核结论保持不变。分析对象切换到“本地知识库”后，回答可展开原文和位置，还能下载 JSON。

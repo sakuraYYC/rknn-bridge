@@ -2,22 +2,23 @@
 
 let recordRevision=0, activeFact=null;
 
-function drawTimings(table,jobs) {
+function timingPlot(table,{title,options,initial,selectLabel,id,sliderLabel,plotLabel,labels,paired=false}) {
   const section=el('section',null,'timing');
   const header=el('div',null,'row between');
   const select=el('select'), plot=document.createElementNS('http://www.w3.org/2000/svg','svg');
   const slider=el('input'), caption=el('output'), legend=el('div',null,'timing-legend');
-  jobs.forEach((job,i)=>select.add(new Option(job.package+' · 掩码 '+job.mask,String(i))));
-  select.setAttribute('aria-label','查看任务时延');
-  select.selectedIndex=Math.max(0,jobs.findIndex(j=>j.timings.some(t=>t.total_ms>j.budget_ms)));
-  slider.type='range';slider.min='1';slider.step='1';slider.id='roundSlider';
-  slider.setAttribute('aria-label','选择调度轮次');
-  plot.setAttribute('viewBox','0 0 600 162');
+  if (paired) section.classList.add('paired');
+  options.forEach((option,i)=>select.add(new Option(option,String(i))));
+  select.setAttribute('aria-label',selectLabel);
+  select.selectedIndex=Math.max(0,initial);
+  slider.type='range';slider.min='1';slider.step='1';slider.id=id;
+  slider.setAttribute('aria-label',sliderLabel);
+  plot.setAttribute('viewBox','0 0 600 164');
   plot.setAttribute('role','img');
-  plot.setAttribute('aria-label','各轮排队与运行时间堆叠图，虚线表示预算');
+  plot.setAttribute('aria-label',plotLabel);
   caption.setAttribute('for',slider.id);
-  for (const label of ['排队','运行','超时','预算']) legend.append(el('span',label));
-  header.append(el('h3','逐轮时延 · ms'),select);
+  for (const label of labels) legend.append(el('span',label));
+  header.append(el('h3',title),select);
   section.append(header,legend,plot,slider,caption);
   table.append(section);
   const append=(tag,attrs,value='')=>{
@@ -27,6 +28,16 @@ function drawTimings(table,jobs) {
     plot.append(child);
     return child;
   };
+  return {select,plot,slider,caption,append};
+}
+
+function drawTimings(table,jobs) {
+  const {select,plot,slider,caption,append}=timingPlot(table,{
+    title:'逐轮时延 · ms',options:jobs.map(j=>j.package+' · 掩码 '+j.mask),
+    initial:jobs.findIndex(j=>j.timings.some(t=>t.total_ms>j.budget_ms)),
+    selectLabel:'查看任务时延',id:'roundSlider',sliderLabel:'选择调度轮次',
+    plotLabel:'各轮排队与运行时间堆叠图，虚线表示预算',labels:['排队','运行','超时','预算']
+  });
   function paint() {
     plot.replaceChildren();
     const job=jobs[select.selectedIndex],rows=job.timings,budget=job.budget_ms;
@@ -65,6 +76,49 @@ function drawTimings(table,jobs) {
   paint();
 }
 
+function drawComparison(table,{jobs,rounds}) {
+  const {select,plot,slider,caption,append}=timingPlot(table,{
+    title:'每组超时次数',options:jobs.map(j=>j.package+' · '+j.budget_ms+' ms'),
+    initial:jobs.findIndex(j=>j.same.timeouts!==j.disjoint.timeouts),paired:true,
+    selectLabel:'查看复测任务',id:'pairSlider',sliderLabel:'选择复测组',
+    plotLabel:'各组同核和分核的超时次数，满格表示每轮都超时',labels:['同核','分核']
+  });
+  function paint() {
+    plot.replaceChildren();
+    const job=jobs[select.selectedIndex],a=job.same.timeouts_by_pair,b=job.disjoint.timeouts_by_pair;
+    const step=548/a.length, height=t=>118*t/rounds;
+    for (const t of new Set([0,Math.floor(rounds/2),rounds])) {
+      const y=134-height(t);
+      append('line',{x1:41,x2:589,y1:y,y2:y,stroke:'#dce6df'});
+      append('text',{x:35,y:y+4,'text-anchor':'end',fill:'#52685f','font-size':13},t);
+    }
+    a.forEach((t,i)=>{
+      const x=41+i*step;
+      [t,b[i]].forEach((count,arm)=>append('rect',{x:x+step*(.14+.39*arm),width:.33*step,
+        y:134-height(count),height:height(count),fill:arm?'#23815c':'#5964a7'}));
+      if (a.length<=16 || i%2===0)
+        append('text',{x:x+step*.5,y:155,'text-anchor':'middle',fill:'#52685f','font-size':13},i+1);
+    });
+    const cursor=append('rect',{y:10,width:step,height:129,fill:'none',stroke:'#152b22','stroke-width':1.5});
+    slider.max=String(a.length);
+    slider.value=String(1+b.indexOf(Math.max(...b)));
+    slider.oninput=()=>{
+      const i=Number(slider.value)-1;
+      cursor.setAttribute('x',41+i*step);
+      caption.textContent='第 '+slider.value+' / '+a.length+' 组 · '+(i%2?'先分核':'先同核')+
+        ' · 同核超时 '+a[i]+'/'+rounds+' · 分核超时 '+b[i]+'/'+rounds;
+    };
+    plot.onclick=event=>{
+      const bounds=plot.getBoundingClientRect();
+      slider.value=String(1+Math.floor(((event.clientX-bounds.left)*600/bounds.width-41)/step));
+      slider.oninput();
+    };
+    slider.oninput();
+  }
+  select.onchange=paint;
+  paint();
+}
+
 function showFact(panel) {
   activeFact=panel;
   for (const button of byId('recordTools').children)
@@ -76,6 +130,7 @@ function showFact(panel) {
   const table=byId('recordTable');
   table.replaceChildren();
   if (panel.jobs) drawTimings(table,panel.jobs);
+  if (panel.comparison) drawComparison(table,panel.comparison);
   const attribution=panel.operation==='attribution';
   if (attribution) table.append(el('p','逐组切换精度 · 条长按误差变化的绝对值缩放，绿色为下降，橙色为上升','hint'));
   const magnitudes=panel.items.map(([,v])=>Number(v.match(/([\d.]+)%/)?.[1])||0);

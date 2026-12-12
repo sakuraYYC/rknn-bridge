@@ -15,6 +15,7 @@ TOOLS = {
     "delivery": ("部署目录与验收戳", "这次实验可交付吗？"),
     "readback": ("运行时回读对账", "输入布局和量化参数对得上吗？"),
     "schedule": ("核心调度和超时", "两个模型绑在不同核心上还超不超时？"),
+    "schedule_pairs": ("同核与分核复测", "多次复测后，同核和分核分别超时多少次？"),
     "partition": ("切图边界与原因", "这一段为什么留在 CPU？"),
     "rkllm": ("语言模型验收", "为什么没有推荐这个 RKLLM？"),
     "board_cases": ("板端错例复现", "模拟器错例在板上重现了吗？"),
@@ -25,6 +26,8 @@ TOOLS = {
 def intent(question):
     for op, pattern in (
         ("delivery", "可交付|交付|验收戳|打包|装配|能否部署|能部署|ship"),
+        ("schedule_pairs", "同核.*分核|分核.*同核|(?:多次|复测|交替|重复|稳定).*(?:核|超时|调度|排队)|"
+                           "(?:分核|超时|调度|排队).*(?:多次|复测|交替|重复|稳定)"),
         ("schedule", "超时|排队|绑核|分核|不同核|调度|核心掩码"),
         ("ingest", "现场|回灌|批次|哪些样本是新|这批"),
         ("partition", "留在.*CPU|切图|切点|拆图|前半段|后半段"),
@@ -183,6 +186,23 @@ def render(op, data, question=""):
             text += f"{j['package']} 超时 {len(j['timeout_rounds'])} 次。"
             if j["timeout_rounds"] and re.search("轮次|哪.*轮|哪.*次", question):
                 text += f"超时轮次 {_ids(j['timeout_rounds'], cap=64)}。"
+    elif op == "schedule_pairs":
+        total = data["pairs"] * data["rounds"]
+        text = f"同核与分核交替复测 {data['pairs']} 组，每组各 {data['rounds']} 轮。"
+        for job in data["jobs"]:
+            text += f"{job['package']} 按 {job['budget_ms']} ms 预算，"
+            details = []
+            for key, title in (("same", "同核"), ("disjoint", "分核")):
+                row = job[key]
+                counts = row["timeouts_by_pair"]
+                low, high = min(counts), max(counts)
+                span = str(low) if low == high else f"{low}–{high}"
+                details.append(f"{title}超时 {row['timeouts']}/{total} 次")
+                items.append((f"{job['package']} · {title} · 掩码 {row['mask']}",
+                              f"平均排队 {row['mean_queue_ms']:.4f} ms · P95 {row['p95_total_ms']:.4f} ms · "
+                              f"每组超时 {span} 次"))
+            text += "，".join(details) + "。"
+        text += "结果仅适用于本批实测负载。"
     elif op == "partition":
         text = (f"切点 {data['cut']['tensor']}。{data['reason']} "
                 + ("最终输出已通过完整 ONNX 对照。" if data["passed"] else "最终输出没有通过独立复核。"))

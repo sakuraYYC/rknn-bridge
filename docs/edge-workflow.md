@@ -158,6 +158,39 @@ rknn-bridge check-schedule build/fleet/schedule.json build/fleet/schedule-run.js
 
 把第一条命令第二项掩码改为 1，可比较同核。实测音频平均排队时间从 0.3678 ms 降到 0.0496 ms，P95 总时间从 2.6279 ms 降到 2.2481 ms。分核后仍有 20/50 轮超时。该结果仅对应这两份模型、这些输入与当时的系统负载，调度器不提供硬实时保证。
 
+### 交替复测
+
+另一次分核运行有 47/50 轮音频超时。为衡量波动，固定两份模型和样本，交替运行 10 组。奇数组先同核再分核，偶数组顺序相反。每次重新加载，每组每种安排运行 50 轮，计入首轮。只变更核心掩码，两个任务都用 2 ms 预算。
+
+| 任务 | 核心掩码 | 平均排队 | P95 总时延 | 超时轮数 |
+| --- | --- | ---: | ---: | ---: |
+| stress 同核 | 1 | 0.0903 ms | 0.7610 ms | 0/500 |
+| stress 分核 | 1 | 0.1000 ms | 0.6644 ms | 0/500 |
+| energy 同核 | 1 | 0.3758 ms | 3.5942 ms | 500/500 |
+| energy 分核 | 2 | 0.0821 ms | 3.0205 ms | 339/500 |
+
+P95 取 500 个总时延升序排列的第 475 个值。分核后每组音频仍有 25 至 50 轮超时。排队缩短并不能保证总耗时达标。图里第 8 组两种安排均超时 50 轮。
+
+![切换任务和复测组，查看同核分核超时次数](lab-pairs.png)
+
+先在 PC 上准备同级的 `same.json` 与 `schedule.json`，后者沿用上方命令。同步整个 `fleet` 和 [schedule_pairs.py](../examples/schedule_pairs.py) 到板上，在板端用 Python 3.8 以上运行脚本。只使用标准库和本地编译的 C++ 运行器。
+
+```console
+rknn-bridge schedule --entry build/fleet/stress 1 2 --entry build/fleet/energy 1 2 --rounds 50 -o build/fleet/same.json
+```
+
+```sh
+python3 schedule_pairs.py bin/bridge-runner fleet --pairs 10 -o fleet/pairs
+```
+
+将 `pairs` 原样取回 `build/fleet`，执行以下命令。检查器要求成对日志、模型验收戳、计划、预算、轮数与交替顺序一致，重新计算每轮超时。任一任务有超时都返回 3，同时写出完整对照。工作台 `--library build/fleet` 会从原始记录重算同一结果。
+
+```console
+rknn-bridge compare-schedules build/fleet -o build/comparison.json
+```
+
+没有开发板也能下载[这次复测的逐轮时延](benchmarks/schedule-pairs.csv)，安装当前项目后运行 `python -I tests/evidence_smoke.py`。它复算 CSV 里的超时、均值和 P95，并核对工作台数字。CSV 只含时延和顺序，不能替代原始设备日志做模型身份核验。
+
 ## 6. 现场数据回灌
 
 ```console
