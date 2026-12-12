@@ -1,6 +1,33 @@
 # 本地 Qwen、RKNN 知识库与结构化接口
 
-查手册时，BM25 检索本地知识库，Qwen 从候选段落选择证据句，后端按编号还原文字和出处。分析精度实验或查看实验库时，Qwen 选择只读操作，Python 从当前记录计算结果。三类回答共用[同一版本的 JSON 契约](../rknn_bridge/lab_contract.json)，也支持不启动模型时的本地处理。
+查手册时，BM25 检索本地知识库，Qwen 从候选段落选择证据句，后端按编号还原文字和出处。分析精度实验或查看实验库时，Qwen 选择只读操作，Python 从当前记录计算结果。原有实验库和命令行回答使用[原有 JSON 契约](../rknn_bridge/lab_contract.json)。Studio 的任务与调度接口另带可独立核对的 `proof`。
+
+## Studio 任务与调度问答
+
+启动 `rknn-bridge studio --open`，在「运行环境」主动读取模型列表。服务只尝试连接本机 `127.0.0.1` 的 Ollama，默认端口 11434，可用 `RKNN_LAB_OLLAMA_PORT` 修改。模型选择器不下载权重。它在试问前后检查同一模型的名称与指纹，用固定问题测试结构化工具选择。失败时保留原设置。更改对当前服务的所有窗口生效。重启后要继续使用同一模型，可以传 `--model qwen3:8b`。
+
+程序从 [Ollama 本机清单](https://docs.ollama.com/api/tags)过滤候选。在实际提问前先用 `/api/show` 检查文本生成能力和[远端模型标记](https://github.com/ollama/ollama/blob/main/api/types.go)。不能确认时不发送问题，退回本地规则。此检查依赖本机服务如实返回元数据。请只使用可信实例，离线部署时在 Ollama **启动前**设置 `OLLAMA_NO_CLOUD=1`，见[官方离线选项](https://docs.ollama.com/faq)。
+
+打开[双输出实机回放](http://127.0.0.1:8766/#showcase)或[调度对照](http://127.0.0.1:8766/#schedules/case)，问「板端 P95 能控制在 1 ms 内吗？」或「同核与分核的首轮超时有多少次？」。路由模型收到问题和工具约束，不能执行系统命令。Python 从当前任务读取候选、错例、补丁、现场批次、板端计时或调度数据。用户载入的知识库可为回答提供相关段落。
+
+点击「复算回答」时，后台根据原问题、已选操作和当前记录生成新证明，比较规范化摘要。不需要启动模型。数字被改动、任务新增了现场批次或计时日志都可能导致复核不通过。复算通过只能确认计算与证据一致，无法单独确认问题理解正确。参见[可运行的 HTTP 例子](studio.md#本地-http-接口)。
+
+### 32 题固定回归
+
+```console
+python -I -X utf8 tests/studio_questions.py
+python -I -X utf8 tests/studio_questions.py --model qwen3:8b -o qa-8b.json
+python -I -X utf8 tests/studio_questions.py --model qwen2.5:3b -o qa-3b.json
+```
+
+[题集与判定脚本](../tests/studio_questions.py)覆盖任务和调度。判定同时检查实际调用模式、必选工具是否齐全、关键结果、引用和证据复算。允许模型选择额外工具。输出使用新文件名，未全过时脚本返回 1。
+
+| 本地模型 | 满足判定 | 证据复算 | 规则校正 | 备注 |
+| --- | ---: | ---: | ---: | --- |
+| [Qwen3 8B](benchmarks/studio-qwen3-8b.json) | 32/32 | 32/32 | 1 | 首轮超时问题由约束校正 |
+| [Qwen2.5 3B](benchmarks/studio-qwen25-3b.json) | 30/32 | 32/32 | 0 | 把独立留出误差路由到错例，把总时延 P95 路由到排队时间 |
+
+两次评测各有 32 次本地模型响应。这是开发过程中使用过的固定问题，不代表新问题的准确率。下文的旧题集对应独立的分析界面，题目和判定方式不同。
 
 ![本地知识库回答、引用原文与下载入口](lab-knowledge.png)
 

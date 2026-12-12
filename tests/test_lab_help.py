@@ -41,12 +41,18 @@ def test_local_chat_contract(monkeypatch, complete):
             assert (host, port) == ("127.0.0.1", 11434)
         def request(self, method, path, body, headers):
             data = json.loads(body)
+            self.path = path
+            if path == "/api/show":
+                assert data == {"model": "local-test"}
+                return
             assert method == "POST" and path == "/api/chat" and data["stream"] is False
             assert data["model"] == "local-test" and "采样率" in data["messages"][1]["content"]
             assert "think" not in data
         def getresponse(self):
             return self
         def read(self, size):
+            if self.path == "/api/show":
+                return b'{"capabilities":["completion"]}'
             return json.dumps({"message": {"content": "测试回答"}, "done": complete,
                                "model": "local-test:latest"}).encode()
         def close(self):
@@ -69,13 +75,34 @@ def test_qwen3_uses_separate_local_server_and_preserves_json_budget(monkeypatch)
     conn = factory.return_value
     response = conn.getresponse.return_value
     response.status = 200
-    response.read.return_value = json.dumps({"model": "qwen3:8b", "message": {"content": "{}"}, "done": True})
+    response.read.side_effect = [b'{"capabilities":["completion"]}',
+                                 json.dumps({"model":"qwen3:8b","message":{"content":"{}"},"done":True}).encode()]
     monkeypatch.setattr(lab_help.http.client, "HTTPConnection", factory)
     result = lab_help.chat("qwen3:8b", "instructions", "input", {"type": "object"})
-    factory.assert_called_once_with("127.0.0.1", 11435, timeout=120)
+    assert factory.call_count == 2
+    factory.assert_called_with("127.0.0.1", 11435, timeout=120)
     req = json.loads(conn.request.call_args.args[2])
     assert req["think"] is False and req["format"] == {"type": "object"}
     assert result["mode"] == "llm" and result["model"] == "qwen3:8b"
+
+
+@pytest.mark.parametrize("extra", [
+    {"remote_host": "https://example.org"}, {"remote_model": "other"},
+    {"capabilities": ["embedding"]}, {"capabilities": "completion"}
+])
+def test_preflight_never_submits_prompt_to_remote_alias_or_non_chat_model(monkeypatch, extra):
+    from unittest.mock import MagicMock
+    factory = MagicMock()
+    connection = factory.return_value
+    reply = connection.getresponse.return_value
+    reply.status = 200
+    reply.read.return_value = json.dumps({"capabilities":["completion"], **extra}).encode()
+    monkeypatch.setattr(lab_help.http.client, "HTTPConnection", factory)
+    with pytest.raises(lab_help.ModelUnavailable):
+        lab_help.chat("looks-local", "private material", "private question")
+    connection.request.assert_called_once()
+    method, path, body, _ = connection.request.call_args.args
+    assert (method, path, json.loads(body)) == ("POST","/api/show",{"model":"looks-local"})
 
 
 @pytest.mark.parametrize("value", ["0", "65536", "-1", "host:123", "", "3" * 5000])

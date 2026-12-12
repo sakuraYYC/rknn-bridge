@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "reference": "ONNX Runtime CPU",
+  "backend": "RKNN-Toolkit2 PC simulator",
+  "model_sha256": "80514902dabefa686305f8caadc0264408e387023721038136293fc6accbd5a9",
+  "validation_manifest": "data/validation.txt",
+  "validation_tensors_sha256": "fb6092550397d2b29a3848d9970e306db69c6ca809be437e7433a9232467506e",
+  "image_resize": "exact",
+  "candidate": {
+    "recipe": "recommended.json",
+    "settings": {
+      "target": "rk3588",
+      "family": "toolkit2",
+      "version": "2.5.0",
+      "quant_mode": "hybrid",
+      "hybrid_layers": [
+        "edges_int8",
+        "luma/gray",
+        "luma/result_int8"
+      ]
+    },
+    "calibration_rows": 16,
+    "calibration_content_sha256": "c96df63a0dc9b2251f6df2ed2a93e446e1a2b403b35afb4243894b7d1fbd960c",
+    "validation_rows_matching_calibration_content": 0,
+    "samples": 8,
+    "outputs": [
+      {
+        "name": "luma/result",
+        "elements": 8192,
+        "mae": 0.02398841024842113,
+        "rmse": 0.029914820911023886,
+        "max_abs": 0.08099365234375,
+        "squared_error_peak": {
+          "sample": 1,
+          "share": 0.13013104313295873
+        },
+        "cosine": 0.9999999764083318,
+        "worst_sample": 5,
+        "worst_sample_mae": 0.02440599538385868,
+        "worst_sample_inputs": [
+          "000013.npy"
+        ]
+      },
+      {
+        "name": "edges",
+        "elements": 7200,
+        "mae": 0.0,
+        "rmse": 0.0,
+        "max_abs": 0.0,
+        "squared_error_peak": {
+          "sample": 1,
+          "share": 0.0
+        },
+        "cosine": 1.0,
+        "worst_sample": 1,
+        "worst_sample_mae": 0.0,
+        "worst_sample_inputs": [
+          "000009.npy"
+        ]
+      }
+    ],
+    "validation_rows_matching_calibration_tensors": 0
+  },
+  "baseline": {
+    "recipe": "recipe.json",
+    "settings": {
+      "target": "rk3588",
+      "family": "toolkit2",
+      "version": "2.5.0",
+      "quant_mode": "ptq"
+    },
+    "calibration_rows": 16,
+    "calibration_content_sha256": "c96df63a0dc9b2251f6df2ed2a93e446e1a2b403b35afb4243894b7d1fbd960c",
+    "validation_rows_matching_calibration_content": 0,
+    "samples": 8,
+    "outputs": [
+      {
+        "name": "luma/result",
+        "elements": 8192,
+        "mae": 0.284266945644049,
+        "rmse": 0.34781871264179814,
+        "max_abs": 4.6569976806640625,
+        "squared_error_peak": {
+          "sample": 8,
+          "share": 0.146499091006734
+        },
+        "cosine": 0.9999975830822769,
+        "worst_sample": 8,
+        "worst_sample_mae": 0.29274833016097546,
+        "worst_sample_inputs": [
+          "000016.npy"
+        ]
+      },
+      {
+        "name": "edges",
+        "elements": 7200,
+        "mae": 3.6984013032913206,
+        "rmse": 4.276294623189293,
+        "max_abs": 43.6470947265625,
+        "squared_error_peak": {
+          "sample": 5,
+          "share": 0.13360172388319302
+        },
+        "cosine": 0.9999713998467361,
+        "worst_sample": 2,
+        "worst_sample_mae": 3.7799347898695204,
+        "worst_sample_inputs": [
+          "000010.npy"
+        ]
+      }
+    ],
+    "validation_rows_matching_calibration_tensors": 0
+  },
+  "candidate_minus_baseline": [
+    {
+      "name": "luma/result",
+      "mae_delta": -0.26027853539562784,
+      "rmse_delta": -0.31790389173077427
+    },
+    {
+      "name": "edges",
+      "mae_delta": -3.6984013032913206,
+      "rmse_delta": -4.276294623189293
+    }
+  ]
+}

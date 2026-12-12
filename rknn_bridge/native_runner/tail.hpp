@@ -57,7 +57,9 @@ public:
             require(type.GetElementType() == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, "expected CPU float output");
             auto first = value.GetTensorData<float>();
             result.emplace_back(first, first + type.GetElementCount());
-            for (float f : result.back()) require(std::isfinite(f), "CPU output not finite");
+            const auto& scores = result.back();
+            require(std::all_of(scores.begin(), scores.end(), [](float f) { return std::isfinite(f); }),
+                    "CPU output not finite");
         }
         return result;
 #else

@@ -17,23 +17,31 @@ def _finite(value):
 
 def schedule_payload(packages, masks, budgets, output, rounds=20):
     path = Path(output).absolute()
+    roots = [Path(p).absolute() for p in packages]
+    if any(root.parent.resolve()!=path.parent.resolve() or root.is_symlink() for root in roots):
+        raise ValueError("部署目录必须互不重复，且位于计划文件的同级目录。")
+    return packaged_schedule(roots, [root.name for root in roots], masks, budgets, rounds)
+
+
+def packaged_schedule(packages, names, masks, budgets, rounds):
+    """Build the plan for sibling directories as they will appear in a deployment bundle."""
     if not 2 <= len(packages) <= 16 or type(rounds) is not int or not 1 <= rounds <= 1000:
         raise ValueError("需要 2–16 个部署目录和 1–1000 轮调度。")
-    if not len(packages) == len(masks) == len(budgets):
+    if not len(packages) == len(names) == len(masks) == len(budgets):
         raise ValueError("每个模型必须对应一个核心掩码和一个毫秒预算。")
     jobs, seen = [], set()
-    for i, (package, mask, budget) in enumerate(zip(packages, masks, budgets, strict=True)):
+    for i, (package, name, mask, budget) in enumerate(zip(packages, names, masks, budgets, strict=True)):
         root = Path(package).absolute()
-        if (root.parent.resolve() != path.parent.resolve() or root.is_symlink()
-                or root.name in seen or root.name in (".", "..")):
+        if (root.is_symlink() or not isinstance(name,str) or not name or any(c in name for c in "/\\:\x00")
+                or name in seen or name in (".", "..")):
             raise ValueError("部署目录必须互不重复，且位于计划文件的同级目录。")
         if type(mask) is not int or mask not in (1, 2, 3, 4, 7) or not _finite(budget) or budget <= 0:
             raise ValueError("RK3588 可用掩码为 1、2、3、4、7，预算必须大于零。")
         manifest = verify_package(root)
         if manifest["target"] != "rk3588" or (root / "field-block.json").exists():
             raise ValueError("同芯调度只接受已验收的 RK3588 部署包。")
-        seen.add(root.name)
-        jobs.append({"package": root.name, "mask": mask, "budget_ms": budget, "order": i,
+        seen.add(name)
+        jobs.append({"package": name, "mask": mask, "budget_ms": budget, "order": i,
                      "stamp_sha256": file_digest(root / "stamp.json")})
     return {"schema_version": 1, "kind": "schedule", "target": "rk3588", "rounds": rounds, "jobs": jobs}
 
@@ -120,17 +128,21 @@ def compare_schedules(fleet, runs=None):
     """Recheck alternating AB/BA logs using a single validated snapshot of each plan."""
     root = Path(fleet)
     runs = Path(runs) if runs is not None else root / "pairs"
+    return compare_verified([_plan(root / name) for name in ("same.json", "schedule.json")], runs)
+
+
+def compare_verified(plans, runs, *, capture=None):
+    """Recompute every run using already verified plans, model digests and sample IDs."""
     index = runs / "index.json"
     if runs.is_symlink() or index.is_symlink() or not index.is_file() or index.stat().st_size > 65536:
         raise ValueError("缺少完整的成对调度日志索引。")
     doc = read_json(index)
     count = doc["pairs"]
-    if (doc["kind"] != "schedule_pairs" or doc["schema_version"] != 1
+    if (doc["kind"] != "schedule_pairs" or type(doc["schema_version"]) is not int or doc["schema_version"] != 1
             or type(count) is not int or not 2 <= count <= 32 or count % 2
             or not isinstance(doc["runs"], list) or len(doc["runs"]) != 2 * count
             or not re.fullmatch("[0-9a-f]{64}", doc["runner_sha256"])):
         raise ValueError("调度需要 2–32 组完整且数量为偶数的交替复测。")
-    plans = [_plan(root / name) for name in ("same.json", "schedule.json")]
     base, other = [p[0] for p in plans]
     left, right = ([j["mask"] for j in p["jobs"]] for p in (base, other))
     if (base["rounds"] != other["rounds"] or len(left) != len(right)
@@ -151,12 +163,19 @@ def compare_schedules(fleet, runs=None):
             raise ValueError("复测次序、日志指纹不一致或日志重复。")
         seen.add(digest)
         groups[arm].append(summary)
+    if capture is not None:
+        capture.extend(groups)
+    return comparison_summary(base, groups, file_digest(index), doc)
+
+
+def comparison_summary(base, groups, index_digest, doc):
+    """Per-arm statistics shared by verified raw logs and the read-only timing replay."""
     jobs = []
     for i, job in enumerate(base["jobs"]):
         same, split = [_aggregate(group, i) for group in groups]
         jobs.append({"package": job["package"], "budget_ms": job["budget_ms"],
                      "stamp_sha256": job["stamp_sha256"], "same": same, "disjoint": split})
-    return {"kind": "schedule_comparison", "schema_version": 1, "pairs": count,
-            "rounds": base["rounds"], "jobs": jobs, "index_sha256": file_digest(index),
+    return {"kind": "schedule_comparison", "schema_version": 1, "pairs": doc["pairs"],
+            "rounds": base["rounds"], "jobs": jobs, "index_sha256": index_digest,
             "runner_sha256": doc["runner_sha256"], "plans": doc["plans"],
             "timeouts": sum(j[arm]["timeouts"] for j in jobs for arm in ("same", "disjoint"))}

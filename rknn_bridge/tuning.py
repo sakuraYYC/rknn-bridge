@@ -7,7 +7,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .assessment import describe_run, evaluation_report, write_manifest
+from .assessment import describe_run, evaluation_report, manifest_label, write_manifest
 from .dataset import _publish
 from .fingerprints import DatasetFingerprints, dataset_signature, file_digest
 from .plan import read_dataset
@@ -83,6 +83,15 @@ def _save_trials(raw, study, selection, plan, dataset, cal_keys, staging, output
     return plans[pick], runs[pick], runs["T00"], choice["selected"]
 
 
+def _portable_report(report, directory):
+    """Use paths relative to an experiment before sealing it for device handoff."""
+    report["validation_manifest"] = manifest_label(report["validation_manifest"], directory)
+    for key in ("candidate", "baseline"):
+        if key in report:
+            report[key]["recipe"] = manifest_label(report[key]["recipe"], directory)
+    return report
+
+
 def _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys, staging, output, labels=None):
     validation = splits["validation"]
     folder = root / "selection"
@@ -130,9 +139,10 @@ def _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys,
             allowed = study["max_new_errors"]
             report["classification_gate"] = {
                 "max_new_errors": allowed, "status": "rejected" if raw["new_errors"]["count"] > allowed else "passed"}
-        write_json_new(staging / "holdout.json", report)
-    write_json_new(staging / "validation.json", evaluation_report(
-        study["model_sha256"], validation.manifest, validation.digest, study["resize"], candidate, baseline))
+        write_json_new(staging / "holdout.json", _portable_report(report, output))
+    report = evaluation_report(study["model_sha256"], validation.manifest, validation.digest,
+                               study["resize"], candidate, baseline)
+    write_json_new(staging / "validation.json", _portable_report(report, output))
     study = validate_study(study)
     study["decision"] = decide(study)
     if study["decision"]["recommended"]:

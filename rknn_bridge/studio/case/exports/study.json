@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "kind": "rknn-bridge.tune",
+  "target": "rk3588",
+  "sdk_version": "2.5.0",
+  "resize": false,
+  "model_sha256": "80514902dabefa686305f8caadc0264408e387023721038136293fc6accbd5a9",
+  "budget": 6,
+  "trials": [
+    {
+      "id": "T00",
+      "groups": [],
+      "elapsed_ms": 121,
+      "bytes": 31108,
+      "rmse": {
+        "luma/result": 0.34781871264179814,
+        "edges": 4.276294623189293
+      }
+    },
+    {
+      "id": "T01",
+      "groups": [
+        0
+      ],
+      "elapsed_ms": 80,
+      "bytes": 39671,
+      "rmse": {
+        "luma/result": 0.34781871264179814,
+        "edges": 0.0
+      }
+    },
+    {
+      "id": "T02",
+      "groups": [
+        1
+      ],
+      "elapsed_ms": 52,
+      "bytes": 39799,
+      "rmse": {
+        "luma/result": 0.029914820911023886,
+        "edges": 4.276294623189293
+      }
+    },
+    {
+      "id": "T03",
+      "groups": [
+        0,
+        1
+      ],
+      "elapsed_ms": 55,
+      "bytes": 28061,
+      "rmse": {
+        "luma/result": 0.029914820911023886,
+        "edges": 0.0
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "edges_int8",
+      "layers": [
+        "edges_int8"
+      ]
+    },
+    {
+      "name": "luma/*",
+      "layers": [
+        "luma/gray",
+        "luma/result_int8"
+      ]
+    }
+  ],
+  "splits": {
+    "calibration": {
+      "rows": 16,
+      "sha256": "c96df63a0dc9b2251f6df2ed2a93e446e1a2b403b35afb4243894b7d1fbd960c"
+    },
+    "validation": {
+      "rows": 8,
+      "sha256": "fb6092550397d2b29a3848d9970e306db69c6ca809be437e7433a9232467506e"
+    },
+    "holdout": {
+      "rows": 8,
+      "sha256": "ab8d73e184e2f6f32ea69c94bb57c18e939552b0b06f31a3ea3441b6fad52083"
+    }
+  },
+  "limits": {
+    "rmse": {
+      "luma/result": 0.05,
+      "edges": 5.0
+    },
+    "bytes": null,
+    "fp16_groups": null
+  },
+  "confirmation": {
+    "id": "T03",
+    "bytes": 28061,
+    "validation": {
+      "luma/result": 0.029914820911023886,
+      "edges": 0.0
+    },
+    "holdout": {
+      "luma/result": 0.02962129465566588,
+      "edges": 0.0
+    }
+  },
+  "strategy": "sensitivity",
+  "decision": {
+    "selected": "T03",
+    "closest": null,
+    "frontier": [
+      "T00",
+      "T01",
+      "T02",
+      "T03"
+    ],
+    "feasible": [
+      "T02",
+      "T03"
+    ],
+    "violations": {
+      "T00": [
+        {
+          "metric": "rmse",
+          "output": "luma/result",
+          "actual": 0.34781871264179814,
+          "limit": 0.05
+        }
+      ],
+      "T01": [
+        {
+          "metric": "rmse",
+          "output": "luma/result",
+          "actual": 0.34781871264179814,
+          "limit": 0.05
+        }
+      ],
+      "T02": [],
+      "T03": []
+    },
+    "status": "confirmed",
+    "limits": {
+      "rmse": {
+        "luma/result": 0.05,
+        "edges": 5.0
+      },
+      "bytes": null,
+      "fp16_groups": null
+    },
+    "preview": false,
+    "recheck": {
+      "validation": [],
+      "holdout": []
+    },
+    "coverage": {
+      "attempted": 4,
+      "failed": 0,
+      "exhaustive": true,
+      "search_space": "4"
+    },
+    "recommended": "T03"
+  },
+  "artifact_sha256": "96279c27602f80e79c98b574b167771b00385cfeced27cf2e9295629e0c77536"
+}

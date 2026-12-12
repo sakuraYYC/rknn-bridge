@@ -1,0 +1,393 @@
+{
+  "kind": "runner_comparison",
+  "schema_version": 1,
+  "method": "AB/BA",
+  "device": "Orange Pi 5 Plus (RK3588)",
+  "compiler": "g++ 9.4.0 CMake Release",
+  "csv_sha256": "0a89446a22db0f10fc2674ead7b08dbfcf0b73763898b71f328426bec329ae94",
+  "output_elements": 4177952,
+  "binaries": {
+    "before": "14d157422332d6add9d3532a97ae44e9d6139b94ef4391f873ee883fd4c69ad8",
+    "after": "1ecd245b99c0142dec326bc6c92ad29832b647ee14ad928b5ec9d7605166bebc"
+  },
+  "replays": {
+    "before": "f5115988be3dd0dd1c97a7cbb5f9ea6c908e195d5f037ae77528e48a64ad130b",
+    "after": "390ea15a840901528f0678e3d342890820751f3f1194c5f6775d65c933baf0f5"
+  },
+  "results": {
+    "before": {
+      "kind": "profile_summary",
+      "schema_version": 1,
+      "stamp_sha256": "e7782230fcf9cc20f7089d3d8df74c3a2d1e2535896db55319715e59568c42da",
+      "artifact_sha256": "031a35752fa7093cd4a88f5081ae79106bdd62e52a971d33fbf8339559f5be56",
+      "board_check_sha256": "0ec23dfad4619d501515064e8d60af9e525a2dc0acfb0a0ca837f02767aad51e",
+      "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+      "driver": "0.8.8",
+      "mask": 0,
+      "warmup": 32,
+      "scope": "prepared_inputs_to_outputs",
+      "samples": 8,
+      "runs": [
+        {
+          "sha256": "189a1f851aebd48e635a73183db3f3b969e9ee924366957ccb07c5bca8602426",
+          "calls": 256,
+          "min_ms": 40.53014,
+          "max_ms": 56.801194,
+          "mean_ms": 46.75393699609375,
+          "p50_ms": 46.273279,
+          "p95_ms": 53.823189,
+          "p99_ms": 55.213297
+        },
+        {
+          "sha256": "ce685347afb296b9eb24d31c09d8c6acd4d16cbbc4db0743aea2f51de07eb890",
+          "calls": 256,
+          "min_ms": 40.682054,
+          "max_ms": 55.312213,
+          "mean_ms": 45.7106343046875,
+          "p50_ms": 44.5293,
+          "p95_ms": 52.274832,
+          "p99_ms": 54.274392
+        },
+        {
+          "sha256": "733394483f6737d7d4c08dbf87c484b9621f61c014f7034eaf1fbfc94d8f449f",
+          "calls": 256,
+          "min_ms": 40.423641,
+          "max_ms": 56.425449,
+          "mean_ms": 46.47446240625,
+          "p50_ms": 45.871617,
+          "p95_ms": 53.15603,
+          "p99_ms": 55.898997
+        },
+        {
+          "sha256": "d998b017cd0cecadbe548b39cd94f5f1083bd5abbe1d177f6edbccf71f5af13b",
+          "calls": 256,
+          "min_ms": 40.352184,
+          "max_ms": 57.889015,
+          "mean_ms": 46.385703015625,
+          "p50_ms": 46.016866,
+          "p95_ms": 53.413443,
+          "p99_ms": 55.343045
+        }
+      ],
+      "calls": 1024,
+      "min_ms": 40.352184,
+      "max_ms": 57.889015,
+      "mean_ms": 46.33118418066406,
+      "p50_ms": 45.953867,
+      "p95_ms": 53.233487,
+      "p99_ms": 54.902426,
+      "max_p95_ms": 40,
+      "passed": false,
+      "over_budget": 1024
+    },
+    "after": {
+      "kind": "profile_summary",
+      "schema_version": 1,
+      "stamp_sha256": "e7782230fcf9cc20f7089d3d8df74c3a2d1e2535896db55319715e59568c42da",
+      "artifact_sha256": "031a35752fa7093cd4a88f5081ae79106bdd62e52a971d33fbf8339559f5be56",
+      "board_check_sha256": "0ec23dfad4619d501515064e8d60af9e525a2dc0acfb0a0ca837f02767aad51e",
+      "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+      "driver": "0.8.8",
+      "mask": 0,
+      "warmup": 32,
+      "scope": "prepared_inputs_to_outputs",
+      "samples": 8,
+      "runs": [
+        {
+          "sha256": "5186395b5d1b35c85845702f02351c16d72e9b3c7f2755f9b75d671143399ee2",
+          "calls": 256,
+          "min_ms": 25.64136,
+          "max_ms": 46.085406,
+          "mean_ms": 32.823181203125,
+          "p50_ms": 32.446278,
+          "p95_ms": 39.62215,
+          "p99_ms": 45.225958
+        },
+        {
+          "sha256": "e0c4f7ecdec5a240b1c62364209e45d321e6257b578b0569c49e48deb766fff2",
+          "calls": 256,
+          "min_ms": 26.640264,
+          "max_ms": 44.956879,
+          "mean_ms": 32.676551421875,
+          "p50_ms": 32.211947,
+          "p95_ms": 39.25203,
+          "p99_ms": 42.72228
+        },
+        {
+          "sha256": "4b46b57650c7d9fcb36c54c76cf8113d6562ff7a7391b956e52993223795446a",
+          "calls": 256,
+          "min_ms": 23.550343,
+          "max_ms": 42.235869,
+          "mean_ms": 31.80938726953125,
+          "p50_ms": 32.178406,
+          "p95_ms": 38.730245,
+          "p99_ms": 40.008896
+        },
+        {
+          "sha256": "d19f6d0b99d89ed67f9e1007691c7d4d31d5d4e8ce14acba724e101e2b677e48",
+          "calls": 256,
+          "min_ms": 26.551098,
+          "max_ms": 44.912462,
+          "mean_ms": 32.58152770703125,
+          "p50_ms": 32.280696,
+          "p95_ms": 39.951438,
+          "p99_ms": 42.475491
+        }
+      ],
+      "calls": 1024,
+      "min_ms": 23.550343,
+      "max_ms": 46.085406,
+      "mean_ms": 32.47266190039063,
+      "p50_ms": 32.28003,
+      "p95_ms": 39.338946,
+      "p99_ms": 42.430866,
+      "max_p95_ms": 40,
+      "passed": true,
+      "over_budget": 34
+    }
+  },
+  "before": [
+    {
+      "sample": 1,
+      "outputs": [
+        {
+          "argmax": 111286,
+          "elements": 262144,
+          "f32le_sha256": "374500a34140ec78eb12cb36d1f064b7d6e83c5904c8b83088977949046a566e"
+        },
+        {
+          "argmax": 42699,
+          "elements": 260100,
+          "f32le_sha256": "6be2ce304641e9ad79abc91503827ec73c6f79dc757ca8102a173cd1baa311cf"
+        }
+      ]
+    },
+    {
+      "sample": 2,
+      "outputs": [
+        {
+          "argmax": 50647,
+          "elements": 262144,
+          "f32le_sha256": "5f62791710171494529f20dd8f3c936fa040fe59e5db0eec640b768e24f576c7"
+        },
+        {
+          "argmax": 189757,
+          "elements": 260100,
+          "f32le_sha256": "e2e00da63fe3b0da62bca83ac71c0b2ef052a7644ff0ceab6be3a503a27f6be0"
+        }
+      ]
+    },
+    {
+      "sample": 3,
+      "outputs": [
+        {
+          "argmax": 103051,
+          "elements": 262144,
+          "f32le_sha256": "1dee5620b1871d478389f214f28473f2ac9eaf5218cf84ecf16e17b0b214e1e2"
+        },
+        {
+          "argmax": 226273,
+          "elements": 260100,
+          "f32le_sha256": "792a1d8dd792fa4ec19ac06f8654ad16fc7f55b4c1f246b47c141753f3c3d1fb"
+        }
+      ]
+    },
+    {
+      "sample": 4,
+      "outputs": [
+        {
+          "argmax": 55099,
+          "elements": 262144,
+          "f32le_sha256": "2e807685729319d65b2dcfd7d76cc4f41c4984b733cc258d893f7695e256d0be"
+        },
+        {
+          "argmax": 138066,
+          "elements": 260100,
+          "f32le_sha256": "0b7724814846538baebd4a8e62ba64c64ae2d95f5d1fe7ad1ede39b8f7b0b5a8"
+        }
+      ]
+    },
+    {
+      "sample": 5,
+      "outputs": [
+        {
+          "argmax": 110858,
+          "elements": 262144,
+          "f32le_sha256": "c2c7bbca9949f83b6aa879f0559e3fcff3529f7fb4d404f29f076f1eb18055b2"
+        },
+        {
+          "argmax": 50909,
+          "elements": 260100,
+          "f32le_sha256": "5c73f84382053f81d4f5acdc9dd36d0799dde6ad538557e10e4e1d55758003e4"
+        }
+      ]
+    },
+    {
+      "sample": 6,
+      "outputs": [
+        {
+          "argmax": 138902,
+          "elements": 262144,
+          "f32le_sha256": "ad4dac2b23cfc00eb20dd6d431202aa431baaccea15fdcbdf044b3a2aa2d2db6"
+        },
+        {
+          "argmax": 206746,
+          "elements": 260100,
+          "f32le_sha256": "188c58d7a21362492cf9bdb3108c3fb399c3cf81bb49c0de93469980409912ad"
+        }
+      ]
+    },
+    {
+      "sample": 7,
+      "outputs": [
+        {
+          "argmax": 164166,
+          "elements": 262144,
+          "f32le_sha256": "7eb0abecc1eac92c136c02ec109ef7121251ac2a44d6dec9a146311c254873e4"
+        },
+        {
+          "argmax": 109079,
+          "elements": 260100,
+          "f32le_sha256": "5d96b70e9c13d9592fcd63f5ded91cec8314ac517b721ae28e7be6183bee17b6"
+        }
+      ]
+    },
+    {
+      "sample": 8,
+      "outputs": [
+        {
+          "argmax": 170626,
+          "elements": 262144,
+          "f32le_sha256": "5f655d98a4ea7bf90a41b997ed29415d4517df7539aee9be50200b9ad320a2bf"
+        },
+        {
+          "argmax": 221881,
+          "elements": 260100,
+          "f32le_sha256": "6002176b042195890d193893ed54fa593a0b31300887bb143f56e260ef5ecae8"
+        }
+      ]
+    }
+  ],
+  "after": [
+    {
+      "sample": 1,
+      "outputs": [
+        {
+          "argmax": 111286,
+          "elements": 262144,
+          "f32le_sha256": "374500a34140ec78eb12cb36d1f064b7d6e83c5904c8b83088977949046a566e"
+        },
+        {
+          "argmax": 42699,
+          "elements": 260100,
+          "f32le_sha256": "6be2ce304641e9ad79abc91503827ec73c6f79dc757ca8102a173cd1baa311cf"
+        }
+      ]
+    },
+    {
+      "sample": 2,
+      "outputs": [
+        {
+          "argmax": 50647,
+          "elements": 262144,
+          "f32le_sha256": "5f62791710171494529f20dd8f3c936fa040fe59e5db0eec640b768e24f576c7"
+        },
+        {
+          "argmax": 189757,
+          "elements": 260100,
+          "f32le_sha256": "e2e00da63fe3b0da62bca83ac71c0b2ef052a7644ff0ceab6be3a503a27f6be0"
+        }
+      ]
+    },
+    {
+      "sample": 3,
+      "outputs": [
+        {
+          "argmax": 103051,
+          "elements": 262144,
+          "f32le_sha256": "1dee5620b1871d478389f214f28473f2ac9eaf5218cf84ecf16e17b0b214e1e2"
+        },
+        {
+          "argmax": 226273,
+          "elements": 260100,
+          "f32le_sha256": "792a1d8dd792fa4ec19ac06f8654ad16fc7f55b4c1f246b47c141753f3c3d1fb"
+        }
+      ]
+    },
+    {
+      "sample": 4,
+      "outputs": [
+        {
+          "argmax": 55099,
+          "elements": 262144,
+          "f32le_sha256": "2e807685729319d65b2dcfd7d76cc4f41c4984b733cc258d893f7695e256d0be"
+        },
+        {
+          "argmax": 138066,
+          "elements": 260100,
+          "f32le_sha256": "0b7724814846538baebd4a8e62ba64c64ae2d95f5d1fe7ad1ede39b8f7b0b5a8"
+        }
+      ]
+    },
+    {
+      "sample": 5,
+      "outputs": [
+        {
+          "argmax": 110858,
+          "elements": 262144,
+          "f32le_sha256": "c2c7bbca9949f83b6aa879f0559e3fcff3529f7fb4d404f29f076f1eb18055b2"
+        },
+        {
+          "argmax": 50909,
+          "elements": 260100,
+          "f32le_sha256": "5c73f84382053f81d4f5acdc9dd36d0799dde6ad538557e10e4e1d55758003e4"
+        }
+      ]
+    },
+    {
+      "sample": 6,
+      "outputs": [
+        {
+          "argmax": 138902,
+          "elements": 262144,
+          "f32le_sha256": "ad4dac2b23cfc00eb20dd6d431202aa431baaccea15fdcbdf044b3a2aa2d2db6"
+        },
+        {
+          "argmax": 206746,
+          "elements": 260100,
+          "f32le_sha256": "188c58d7a21362492cf9bdb3108c3fb399c3cf81bb49c0de93469980409912ad"
+        }
+      ]
+    },
+    {
+      "sample": 7,
+      "outputs": [
+        {
+          "argmax": 164166,
+          "elements": 262144,
+          "f32le_sha256": "7eb0abecc1eac92c136c02ec109ef7121251ac2a44d6dec9a146311c254873e4"
+        },
+        {
+          "argmax": 109079,
+          "elements": 260100,
+          "f32le_sha256": "5d96b70e9c13d9592fcd63f5ded91cec8314ac517b721ae28e7be6183bee17b6"
+        }
+      ]
+    },
+    {
+      "sample": 8,
+      "outputs": [
+        {
+          "argmax": 170626,
+          "elements": 262144,
+          "f32le_sha256": "5f655d98a4ea7bf90a41b997ed29415d4517df7539aee9be50200b9ad320a2bf"
+        },
+        {
+          "argmax": 221881,
+          "elements": 260100,
+          "f32le_sha256": "6002176b042195890d193893ed54fa593a0b31300887bb143f56e260ef5ecae8"
+        }
+      ]
+    }
+  ]
+}

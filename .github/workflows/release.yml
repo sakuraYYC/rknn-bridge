@@ -65,7 +65,8 @@ jobs:
           from rknn_bridge.record_tools import ask_record, check_record
           for item in ("lab_ui/study.js", "lab_ui/sweep.js", "lab_ui/study.css", "lab_contract.json", "lab_digits.json",
                        "lab_mnist.json", "lab_records.json", "lab_ui/library.js", "environments/rkllm/Dockerfile",
-                       "native_runner/CMakeLists.txt", "native_runner/run.cpp", "native_runner/tail.hpp"):
+                       "native_runner/CMakeLists.txt", "native_runner/run.cpp", "native_runner/tail.hpp",
+                       "studio/web/studio.js", "studio/web/summary.css", "studio/case/timings.csv"):
               assert files("rknn_bridge").joinpath(item).is_file()
           record = Library().get("mnist")
           question = "类别 5 有哪些新增错误？"
@@ -83,6 +84,7 @@ jobs:
           "$venv/bin/python" -m pip install "${wheels[0]}[test]"
           cd "$GITHUB_WORKSPACE"
           "$venv/bin/python" -I tests/evidence_smoke.py
+          "$venv/bin/python" -I tests/studio_smoke.py "$venv/bin/rknn-bridge"
           "$venv/bin/python" -m pytest -q
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
@@ -97,7 +99,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: '3.11'
+          python-version: '3.13'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: release-wheel
@@ -107,11 +109,13 @@ jobs:
         working-directory: release-assets
         run: |
           sha256sum --check SHA256SUMS
-          python -m pip install ./*.whl
+          wheels=(*.whl)
+          python -m pip install "./${wheels[0]}[experiment,pdf]" "pyinstaller>=6.14,<7"
       - run: cmake -S rknn_bridge/native_audio -B build/voice -A x64
       - run: cmake --build build/voice --config Release
       - run: ctest --test-dir build/voice -C Release --output-on-failure
       - run: python -I tests/voice_smoke.py build/voice
+      - run: python -I -X utf8 tools/build_windows.py --probe build/voice/Release/rknn-audio-probe.exe --verify
       - name: Package the Windows demo and checksum both assets
         shell: bash
         run: |
@@ -123,6 +127,8 @@ jobs:
 
           assets = Path("release-assets")
           release = version("rknn-bridge")
+          desktop = assets / f"rknn-bridge-{release}-windows-x64.zip"
+          (Path("dist") / desktop.name).rename(desktop)
           wheel = assets / f"rknn_bridge-{release}-py3-none-any.whl"
           bundle = assets / f"rknn-voice-lab-{release}-windows-x64.zip"
           with ZipFile(bundle, "x", compression=ZIP_DEFLATED) as archive:
@@ -131,7 +137,7 @@ jobs:
               archive.write("LICENSE", "LICENSE")
               archive.write("docs/windows-demo.md", "README.md")
           sums = "".join(f"{sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
-                         for path in (wheel, bundle))
+                         for path in (wheel, bundle, desktop))
           (assets / "SHA256SUMS").write_text(sums, encoding="ascii", newline="\n")
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

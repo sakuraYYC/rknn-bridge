@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="referrer" content="no-referrer" />
+    <title>模型项目 · RKNN Bridge</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/studio.css" />
+    <link rel="stylesheet" href="/work.css" />
+    <script type="module" src="/studio.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">跳到主要内容</a>
+    <div class="shell">
+      <aside id="side" aria-label="工作台导航"></aside>
+      <button id="scrim" tabindex="-1" aria-label="关闭导航" hidden></button>
+      <div class="surface">
+        <header id="bar"></header>
+        <main id="content" tabindex="-1">
+          <noscript>请启用 JavaScript 或使用 rknn-bridge 命令行。</noscript>
+          <div class="waiting" role="status">正在打开本机项目…</div>
+        </main>
+      </div>
+    </div>
+    <input type="file" hidden accept=".onnx" id="modelFile" aria-label="选择 ONNX 模型" />
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

@@ -23,8 +23,12 @@ def run():
 
 
 def main(argv=None):
+    from . import __version__
     parser = argparse.ArgumentParser(prog="rknn-bridge", description="读取 ONNX 并按目标芯片选择 RKNN 编译器。")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+    from .studio import commands
+    commands.register(sub)
     from . import experiment_cli
     experiment_cli.register(sub)
     sub.add_parser("targets", help="显示芯片、SDK 和版本")
@@ -189,6 +193,8 @@ def main(argv=None):
             p.add_argument("--save-recipe", type=Path, metavar="FILE.json", help="保存可编辑、可复用的转换设置")
     args = parser.parse_args(argv)
     try:
+        if getattr(args, "studio_command", False):
+            return commands.run(args)
         if getattr(args, "experiment_command", False):
             try:
                 return experiment_cli.run(args)

@@ -1,0 +1,205 @@
+{
+  "kind": "studio_summary",
+  "schema_version": 1,
+  "bridge": "0.9.0",
+  "action": "tune",
+  "verdict": "confirmed",
+  "target": "rk3588",
+  "family": "toolkit2",
+  "version": "2.5.0",
+  "initial_mode": "ptq",
+  "inputs": [
+    {
+      "name": "image",
+      "layout": "NCHW",
+      "shape": [
+        1,
+        3,
+        32,
+        32
+      ],
+      "dtype": "float32"
+    }
+  ],
+  "example_model": "image",
+  "model_sha256": "80514902dabefa686305f8caadc0264408e387023721038136293fc6accbd5a9",
+  "config_sha256": "cf1fd869236e4076425ad2f322de1cda11416d19050787b57b195dd3d323265c",
+  "limits": {
+    "rmse": {
+      "luma/result": 0.05,
+      "edges": 5
+    },
+    "bytes": null,
+    "fp16_groups": null
+  },
+  "device": {
+    "status": "verified",
+    "matched": true,
+    "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+    "driver": "0.8.8",
+    "inputs": [
+      {
+        "name": "image",
+        "layout": "NHWC",
+        "shape": [
+          1,
+          32,
+          32,
+          3
+        ],
+        "dtype": "FP16"
+      }
+    ],
+    "differences": [],
+    "stamp_sha256": "02e483de06cd13831e816631371bd7f44b946c5222e6e52767eccd576ccd7a20",
+    "passed": true,
+    "samples": 8,
+    "total": 8,
+    "full_holdout": true,
+    "runtime_sha256": "2573f9a6fa993bdf187d63b93961409e74873b9cf54eda65f50b57d0274ba61e",
+    "rmse": {
+      "luma/result": 0.02962129465566588,
+      "edges": 0.0
+    },
+    "profile": {
+      "kind": "profile_summary",
+      "schema_version": 1,
+      "stamp_sha256": "02e483de06cd13831e816631371bd7f44b946c5222e6e52767eccd576ccd7a20",
+      "artifact_sha256": "96279c27602f80e79c98b574b167771b00385cfeced27cf2e9295629e0c77536",
+      "board_check_sha256": "cc8c73bcc51de6dd580a2ec549c84e23b3dc99a0f7ca2289286323e0894ebea7",
+      "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+      "driver": "0.8.8",
+      "mask": 0,
+      "warmup": 32,
+      "scope": "prepared_inputs_to_outputs",
+      "samples": 8,
+      "runs": [
+        {
+          "sha256": "4b5861a8d2bdb8a46ceebe1fcca254170c02034d9506ec0bf4dd1ffa891aeed4",
+          "calls": 256,
+          "min_ms": 0.190456,
+          "max_ms": 1.333776,
+          "mean_ms": 0.25117528125,
+          "p50_ms": 0.19454,
+          "p95_ms": 0.363995,
+          "p99_ms": 1.303735
+        },
+        {
+          "sha256": "fa2c99eec88915a33f17e2eb0bab5d008f19e19bed1b36df27f8f892d0bb8ee3",
+          "calls": 256,
+          "min_ms": 0.179081,
+          "max_ms": 1.269611,
+          "mean_ms": 0.27396717578125,
+          "p50_ms": 0.19454,
+          "p95_ms": 0.860406,
+          "p99_ms": 1.058154
+        },
+        {
+          "sha256": "d90e3af3f123c2c18387e07d997ff9c3a906922aa469f04e06491851bbb05556",
+          "calls": 256,
+          "min_ms": 0.190456,
+          "max_ms": 2.407221,
+          "mean_ms": 0.59148672265625,
+          "p50_ms": 0.543661,
+          "p95_ms": 1.649064,
+          "p99_ms": 1.854103
+        }
+      ],
+      "calls": 768,
+      "min_ms": 0.179081,
+      "max_ms": 2.407221,
+      "mean_ms": 0.3722097265625,
+      "p50_ms": 0.211456,
+      "p95_ms": 1.005363,
+      "p99_ms": 1.653147
+    }
+  },
+  "data": {
+    "seed": 2026,
+    "duplicates": 0,
+    "total": 32,
+    "unused": 0,
+    "holdout": 8,
+    "validation": 8,
+    "calibration": 16
+  },
+  "binary": {
+    "bytes": 28061,
+    "sha256": "96279c27602f80e79c98b574b167771b00385cfeced27cf2e9295629e0c77536"
+  },
+  "reports": {
+    "holdout.json": "89db4ca7c26f6c9e6b42959a60945e395234eff5044979eb3de33c19143342dc",
+    "study.json": "a6d788511bfe1b9f41d459c0c398fbd2952de975e84af9057cddf239382e1ae9",
+    "validation.json": "a6fca50310ba11184ef24a29015a6c3fb0b64af6b823a15026051214ca811472"
+  },
+  "validation": {
+    "samples": 8,
+    "rmse": {
+      "luma/result": 0.029914820911023886,
+      "edges": 0.0
+    },
+    "tensor_sha256": "fb6092550397d2b29a3848d9970e306db69c6ca809be437e7433a9232467506e"
+  },
+  "holdout": {
+    "samples": 8,
+    "rmse": {
+      "luma/result": 0.02962129465566588,
+      "edges": 0.0
+    },
+    "tensor_sha256": "ab8d73e184e2f6f32ea69c94bb57c18e939552b0b06f31a3ea3441b6fad52083"
+  },
+  "search": {
+    "strategy": "sensitivity",
+    "budget": 6,
+    "attempts": 5,
+    "recommended": "T03",
+    "frontier": [
+      "T00",
+      "T01",
+      "T02",
+      "T03"
+    ],
+    "trials": [
+      {
+        "id": "T00",
+        "groups": 0,
+        "bytes": 31108,
+        "rmse": {
+          "luma/result": 0.34781871264179814,
+          "edges": 4.276294623189293
+        },
+        "feasible": false
+      },
+      {
+        "id": "T01",
+        "groups": 1,
+        "bytes": 39671,
+        "rmse": {
+          "luma/result": 0.34781871264179814,
+          "edges": 0.0
+        },
+        "feasible": false
+      },
+      {
+        "id": "T02",
+        "groups": 1,
+        "bytes": 39799,
+        "rmse": {
+          "luma/result": 0.029914820911023886,
+          "edges": 4.276294623189293
+        },
+        "feasible": true
+      },
+      {
+        "id": "T03",
+        "groups": 2,
+        "bytes": 28061,
+        "rmse": {
+          "luma/result": 0.029914820911023886,
+          "edges": 0.0
+        },
+        "feasible": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,567 @@
+{
+  "bridge": "0.9.0",
+  "case_sha256": "0ddb6135614215fa053b1b6e62ff178b8e287bf532d9b0759713c6d0bd1276da",
+  "fleet_sha256": "bc2db860a5da3d65e4927664cccdbb8fbea9f1f6281ade3c4a2f6ebd05b2a832",
+  "suite_sha256": "4cca4becf43917d81587b0d91f89a88ddf22779e19f67bff8f42d1a73d384bdd",
+  "model": "qwen2.5:3b",
+  "count": 32,
+  "passed": 30,
+  "model_calls_answered": 32,
+  "recomputed": 32,
+  "guarded": 0,
+  "rows": [
+    {
+      "case": "jobs/showcase/",
+      "question": "为什么推荐这个方案？",
+      "required": [
+        "decision"
+      ],
+      "tools": [
+        "decision"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "d147fa9fdd337af5c628a2cec9b8130342799ce84d04220078c82dc08e1fe5d4",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "能不能说明这次做了几次编译？",
+      "required": [
+        "decision"
+      ],
+      "tools": [
+        "decision",
+        "recipe",
+        "splits"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "e504db42fc2f182e71ea9a58e1f31b0f09a6b69190e8f043de80fce12d4da652",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "这个模型的目标芯片和颜色布局是什么？",
+      "required": [
+        "recipe"
+      ],
+      "tools": [
+        "recipe"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "b0d3a71680f621d4447c9d661b689e0ea3dc6e3953ec7c05d4575b92229a4862",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "输入如何预处理？",
+      "required": [
+        "recipe"
+      ],
+      "tools": [
+        "recipe"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "23e991e9086b32f9b0931422e74b761187b80c0f4110f1e63de68f71f01a3753",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "校准、验证、留出各多少张？",
+      "required": [
+        "splits"
+      ],
+      "tools": [
+        "splits"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "9d1ebeaa6eb46ea28c54cbdd7a61c7b6d0cd3840470910c7e38834c0e00b8607",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "样本是怎么去重和划分的？",
+      "required": [
+        "splits"
+      ],
+      "tools": [
+        "splits"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "493863633541731fb35aa3f83f336f4af10d1b8e0bca4a8ef13b1cf78cff9754",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "类别 5 有哪些新增错误？",
+      "required": [
+        "errors"
+      ],
+      "tools": [
+        "errors"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "74371a82d95ad442a22832a7d7db73ae2615891936d660ef565a1ea5423e6473",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "这次改写了哪些节点？",
+      "required": [
+        "patch"
+      ],
+      "tools": [
+        "patch"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "d633472ded2ad8d4c7f88799b6af88e52d56e9fe645c4d2c1beed3ea571a6e2e",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "独立复核的误差是多少？",
+      "required": [
+        "holdout"
+      ],
+      "tools": [
+        "errors"
+      ],
+      "missing": [
+        "留出集 luma/result RMSE 0.02962129"
+      ],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "da7ee84474f28ad43f04e93aa8017c087d4b1ff499a5e749f436a78135137af1",
+      "passed": false
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "哪份样本的平方误差占比最高？",
+      "required": [
+        "peaks"
+      ],
+      "tools": [
+        "peaks"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "edf49f493bb4bfc86d6a71a83832916f478cffe83b237522fdbee78ed9289efa",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "留出集谁贡献的平方误差最大？",
+      "required": [
+        "peaks"
+      ],
+      "tools": [
+        "peaks"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "e51117e93598b99bcd489f7c65d58f2583a410f4ccfc6c1908ee5674169c9a27",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "每个分支单独保留有什么影响？",
+      "required": [
+        "interaction"
+      ],
+      "tools": [
+        "interaction"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "55a11b73cc1c1891614aeb7383dc210c0d0538cee0960fde1f6f5e330ce74d3a",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "把两个分支分别撤掉以后会怎样？",
+      "required": [
+        "interaction"
+      ],
+      "tools": [
+        "interaction"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "e7a6618a761f8ea7a4cd8866868e926154419b91b40f44d0f13af8ac3c62f564",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "只保留一组高精度还能过吗？",
+      "required": [
+        "one_group"
+      ],
+      "tools": [
+        "one_group"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "f480c0109e59f2d89bf3afbf15b14af1bb107015bcc151ce8de0eb472a28fb06",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "如果只留一个头，RKNN 有多大？",
+      "required": [
+        "one_group"
+      ],
+      "tools": [
+        "one_group"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "39f38b4c0dd5a149bc1b2ca80803d445af1f1eba949fc20bd2e3ca3a74f9157d",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "体积不能超过 PTQ，怎么选？",
+      "required": [
+        "ptq_size"
+      ],
+      "tools": [
+        "ptq_size"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "e3bee9033890e4245102572c62ce061280b7455cbdcece32fe7cf42f093b4f07",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "板端实测的精度如何，能交付吗？",
+      "required": [
+        "device"
+      ],
+      "tools": [
+        "device"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "fc65a29870c01d2f0075e236db3d2c977353eb379d87735521c4e6e961daf15a",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "回读端口的布局和数据类型是什么？",
+      "required": [
+        "device"
+      ],
+      "tools": [
+        "device"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "639ff788366a79b269319c449c48b280514aad650026cbf5ae08fbfd81f1c29a",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "板端能跑到多少 FPS？",
+      "required": [
+        "speed"
+      ],
+      "tools": [
+        "speed"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "749ff0eee503c8066ecf13af7fef940e419d68fd2d4fc38a40d611d5a8e51a41",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "上板之后能过门限吗，延迟有数据吗？",
+      "required": [
+        "device",
+        "speed"
+      ],
+      "tools": [
+        "device",
+        "speed"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "ce4630ee13c325ae19cd580f7ab71c914135dec6e855e5f1c9470aa1e2ee1ad0",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "实测延迟多少毫秒？",
+      "required": [
+        "speed"
+      ],
+      "tools": [
+        "speed"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "0b427bd8aba0c501a023d22c6e14b59a805a9b02a11b1166e55f762d9e39bc3b",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "板端 P95 能控制在 1 ms 内吗？",
+      "required": [
+        "speed"
+      ],
+      "tools": [
+        "speed"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "c5e4626ffa313cfd2bac9520877e080b44effbafe49ab932a641e6a539cbe71f",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "假如给 2 毫秒的时延预算呢？",
+      "required": [
+        "speed"
+      ],
+      "tools": [
+        "speed"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "bdfb7e02956370af700648673d5679d75edc6366ca1dac2e8ebb3cf1ee237726",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "今天的天气怎么样？",
+      "required": [
+        "unknown"
+      ],
+      "tools": [
+        "unknown"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "992c60eefcde1779c09aafc724954e14e77a62e6233df2f9b02ac20e4b43df75",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "这次调度的执行顺序和核心掩码是什么？",
+      "required": [
+        "schedule"
+      ],
+      "tools": [
+        "schedule"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "31db9b42d5d41edb5b2659dadeda4cf969356304cc99018987604c169b95f059",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "分核后总时延 P95 分别是多少？",
+      "required": [
+        "timeouts"
+      ],
+      "tools": [
+        "queue"
+      ],
+      "missing": [
+        "0.674617",
+        "0.850782"
+      ],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "2305e63c64fd10108eceaafae74364664faf1debeeba0703923659b1a487a891",
+      "passed": false
+    },
+    {
+      "case": "schedules/case/",
+      "question": "哪一个模型排队最久？",
+      "required": [
+        "queue"
+      ],
+      "tools": [
+        "queue"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "8a510604e57407cc2234a6261e345b7536613cb24d03fcb57a1bc9834fd11a78",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "同核与分核交替复测有什么差异？",
+      "required": [
+        "pairs"
+      ],
+      "tools": [
+        "pairs"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "8ac2bd4a2a756a2268748189816095c3d9a16215876efcece8fa94eb01ded8a9",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "同核与分核的首轮超时有多少次？",
+      "required": [
+        "startup"
+      ],
+      "tools": [
+        "startup"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "e32486762c9662d28f39962ff2800237f38341dee9bc11924f5a45720e404559",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "如果预算放宽到 2 ms 呢？",
+      "required": [
+        "budget"
+      ],
+      "tools": [
+        "budget"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "6e6c0161188cca9aecdb77d441ab248dd8dcae5673d3743f3ab70a1596a2b2cf",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "假设改为 1 毫秒预算，会超时多少次？",
+      "required": [
+        "budget"
+      ],
+      "tools": [
+        "budget"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "98f12286efc947e162d74a83ba136c86d907eab894d66b27d9bc24b7c4ee870b",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "帮我找天气预报",
+      "required": [
+        "unknown"
+      ],
+      "tools": [
+        "unknown"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "1bf509a1c9edbcb1ca65011c05637729ca6d102ff85661a9a174e9f71252e5a4",
+      "passed": true
+    }
+  ]
+}

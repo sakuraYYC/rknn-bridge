@@ -1,0 +1,233 @@
+"""Offline browser regression against the installed package and its actual worker."""
+
+import argparse
+import json
+import tempfile
+import threading
+from io import BytesIO
+from pathlib import Path
+from unittest.mock import patch
+
+from PIL import Image
+from playwright.sync_api import expect, sync_playwright
+
+from rknn_bridge.demo import make_model
+from rknn_bridge.studio import health
+from rknn_bridge.studio.bundle import verify_bundle
+from rknn_bridge.studio.http import create_server
+
+
+def exercise(browser, url):
+    page = browser.new_page(viewport={"width": 1440, "height": 980})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on(
+        "request",
+        lambda r: errors.append(r.url) if not r.url.startswith((url, "blob:", "data:")) else None,
+    )
+    page.set_default_timeout(15000)
+    loc = page.locator
+
+    def click(name):
+        page.get_by_role("button", name=name, exact=True).first.click()
+
+    def mobile():
+        for width in (390, 320):
+            page.set_viewport_size({"width": width, "height": 812})
+            assert page.evaluate("document.body.scrollWidth <= window.innerWidth"), (width, page.url)
+        page.set_viewport_size({"width": 1440, "height": 980})
+
+    def step(name):
+        loc(f'.stepper a[href$="/{name}"]').click()
+        expect(loc(f'.stepper a[href$="/{name}"]')).to_have_attribute("aria-current", "step")
+
+    def upload(control, name, data):
+        page.get_by_label(control, exact=True).set_input_files(
+            {"name": name, "buffer": data, "mimeType": "application/octet-stream"}
+        )
+
+    page.goto(url)
+    expect(loc("#content")).to_contain_text("试用示例项目")
+    mobile()
+    click("试用示例项目")
+    expect(loc(".recipe-side")).to_contain_text("32 份")
+    project = page.url
+    expect(loc("#content")).to_contain_text("NCHW")
+    click("先在 CPU 上试跑")
+    expect(loc(".detail-layout")).to_contain_text("浮点输出检查", timeout=45000)
+    expect(loc(".detail-layout")).to_contain_text("luma/result")
+    click("CPU 试跑的输出范围和 RMS 怎么样？")
+    expect(loc(".answer-box")).to_contain_text("未测量量化误差")
+    mobile()
+    page.goto(project)
+    expect(loc(".recipe-side")).to_contain_text("32 份")
+    step("data")
+    click("预览首个样本")
+    expect(loc("#modal canvas")).to_have_count(2)
+    page.keyboard.press("Escape")
+    mobile()
+    step("config")
+    expect(loc(".run-actions .primary")).to_be_disabled()
+    click("仅生成配方")
+    expect(loc(".detail-layout")).to_contain_text("已生成配方", timeout=45000)
+    click("样本如何划分？")
+    expect(loc(".answer-box")).to_contain_text("校准 16")
+    click("复算回答")
+    expect(loc(".answer-box")).to_contain_text("复算一致")
+    with page.expect_download() as answer:
+        click("保存证据 JSON")
+    page.get_by_label("选择回答证据").set_input_files(answer.value.path())
+    expect(loc(".answer-box")).to_contain_text("重新计算的结果一致")
+    click("查看样本")
+    expect(loc(".trace-table")).to_contain_text("#1")
+    click("看张量")
+    expect(loc("#modal canvas")).to_have_count(1)
+    page.keyboard.press("Escape")
+    with page.expect_download() as downloaded:
+        click("导出固定划分")
+    split = downloaded.value.path().read_bytes()
+    assert len(json.loads(split)["holdout"]) == 8
+    with page.expect_download() as downloaded:
+        click("下载复现包")
+        click("下载 ZIP")
+    assert verify_bundle(downloaded.value.path())["passed"]
+    with page.expect_download() as exported:
+        page.get_by_role("link", name="转换模板", exact=True).click()
+    preset = exported.value.path().read_bytes()
+    assert json.loads(preset)["kind"] == "rknn-bridge-preset"
+    click("导出摘要")
+    with page.expect_download() as summary:
+        click("下载 HTML 报告")
+    content = summary.value.path().read_text(encoding="utf-8")
+    assert "配方已生成" in content and "<script" not in content
+    page.keyboard.press("Escape")
+    mobile()
+    page.goto(project)
+    step("data")
+    upload("选择固定划分清单", "split.json", split)
+    expect(loc(".recipe-side")).to_contain_text("使用固定分组")
+    page.reload()
+    expect(loc(".recipe-side")).to_contain_text("请重新载入固定清单")
+    click("恢复自动划分")
+    click("归档项目")
+    loc("#modal .primary").click()
+    expect(loc("h1")).to_have_text("模型项目")
+    page.goto(url + "#archive")
+    click("恢复 双输出示例")
+    loc("#modal .primary").click()
+    expect(loc(".recipe-side")).to_contain_text("查看最近任务")
+
+    upload("选择 ONNX 模型", "换行 & 测试.onnx", make_model(branched=True).SerializeToString())
+    expect(loc("h1")).to_have_text("换行 & 测试")
+    click("复用设置")
+    loc("#modal input[type=file]").set_input_files(
+        {"name": "preset.json", "buffer": preset, "mimeType": "application/json"}
+    )
+    click("核对兼容性")
+    expect(loc("#modal")).to_contain_text("端口匹配")
+    mobile()
+    click("应用到草稿")
+    expect(loc('.stepper a[href$="/data"]')).to_have_attribute("aria-current", "step")
+    image = BytesIO()
+    Image.new("RGB", (15, 21), (7, 2, 9)).save(image, "PNG")
+    page.get_by_label("选择样本文件", exact=True).set_input_files(
+        [
+            {"name": name, "buffer": buf, "mimeType": "image/png"}
+            for name, buf in (
+                ("a.png", image.getvalue()),
+                ("b.png", image.getvalue()),
+                ("c.png", b"invalid"),
+            )
+        ]
+    )
+    expect(loc(".upload-details")).to_contain_text("新增 1 · 重复 1 · 跳过 0 · 失败 1")
+    click("预览首个样本")
+    expect(loc("#modal")).to_contain_text("补边")
+    page.keyboard.press("Escape")
+    mobile()
+
+    page.goto(url + "#home")
+    loc(".example").nth(1).click()
+    expect(loc("h1")).to_contain_text("帧能量")
+    step("data")
+    click("预览首个样本")
+    expect(loc("#modal .wave canvas")).to_have_count(1)
+    page.keyboard.press("Escape")
+    page.goto(url + "#home")
+    loc(".example").nth(2).click()
+    expect(loc("#recordSelect")).to_have_value("mnist")
+    expect(loc("#studioHome")).to_be_visible()
+    loc("#studioHome").click()
+    expect(loc("h1")).to_have_text("模型项目")
+    expect(loc(".project-row")).to_have_count(3)
+    loc(".example").nth(3).click()
+    expect(loc(".profile-budget")).to_contain_text("39 / 768")
+    loc(".profile-budget input").fill("2")
+    expect(loc(".profile-budget")).to_contain_text("2 / 768")
+    click("板端 P95 能控制在 1 ms 内吗？")
+    expect(loc(".answer-box")).to_contain_text("39/768")
+    expect(loc(".answer-box")).to_contain_text("历史实测")
+    click("复算回答")
+    expect(loc(".answer-box")).to_contain_text("复算一致")
+    with page.expect_download() as downloaded:
+        page.get_by_text("逐次计时 CSV", exact=True).click()
+    assert len(downloaded.value.path().read_bytes().splitlines()) == 769
+    page.get_by_role("link", name="大张量复测").click()
+    expect(loc("#content")).to_contain_text("34 / 1024")
+    page.get_by_label("试算单次预算 / ms").fill("100")
+    expect(loc("#content")).to_contain_text("0 / 1024")
+    page.get_by_text("运行器与输出指纹", exact=True).click()
+    expect(loc("#content")).to_contain_text("样本 #8")
+    mobile()
+    page.get_by_role("link", name="同芯调度", exact=True).click()
+    expect(loc("#content")).to_contain_text("可选部署包 0 / 2")
+    mobile()
+    page.get_by_role("link", name="查看实机对照回放").click()
+    expect(loc(".arm-0")).to_contain_text("678 / 3200")
+    expect(loc(".arm-1")).to_contain_text("28 / 3200")
+    page.get_by_label("统一预算 / ms").fill("2")
+    expect(loc(".arm-1")).to_contain_text("2 / 3200")
+    click("恢复原预算")
+    expect(loc(".arm-1")).to_contain_text("首轮 20 次")
+    click("如果预算放宽到 2 ms 呢？")
+    expect(loc(".answer-box")).to_contain_text("分核超时 2/3200")
+    click("复算回答")
+    expect(loc(".answer-box")).to_contain_text("复算一致")
+    with page.expect_download() as downloaded:
+        page.get_by_text("逐轮 CSV", exact=True).click()
+    assert len(downloaded.value.path().read_bytes().splitlines()) == 6401
+    mobile()
+    assert not errors, errors
+    page.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser", help="Optional Chromium or Edge executable")
+    args = parser.parse_args()
+    with patch.object(health.shutil, "which", return_value=None):
+        offline = health.diagnose()
+    with (
+        tempfile.TemporaryDirectory(prefix="Studio ") as tmp,
+        patch("rknn_bridge.studio.http.diagnose", return_value=offline),
+        create_server(Path(tmp) / "本地项目", model="") as server,
+        sync_playwright() as pw,
+    ):
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            browser = pw.chromium.launch(headless=True, executable_path=args.browser)
+            try:
+                exercise(browser, f"http://127.0.0.1:{server.server_port}/")
+            finally:
+                browser.close()
+        finally:
+            server.shutdown()
+            thread.join(5)
+    print(
+        "Studio imports, splits, preview, worker, trace, answers, downloads, archive and mobile views OK"
+    )
+
+
+if __name__ == "__main__":
+    main()

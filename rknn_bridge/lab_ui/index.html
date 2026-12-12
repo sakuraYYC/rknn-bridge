@@ -181,6 +181,7 @@
 <header class="bar">
   <div class="wrap row between">
     <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span><b>RKNN</b> Bridge</span></div>
+    <a id="studioHome" hidden href="/" style="font-size:13px;color:var(--green)">← 返回转换工作台</a>
     <span id="health" class="health" role="status">检测探针中</span>
   </div>
 </header>
@@ -814,7 +815,7 @@ function openTab(next,preset=null) {
   if (tab==='audio') drawWave();
   chooseContext();
   if (tab==='records') refreshLibrary();
-  if (tab==='study' && (preset||!study)) loadStudy(null,preset||'digits');
+  if (tab==='study' && preset!=='run' && (preset||!study)) loadStudy(null,preset||'digits');
 }
 byId('audioTab').addEventListener('click',()=>openTab('audio'));
 byId('reportTab').addEventListener('click',()=>openTab('report'));

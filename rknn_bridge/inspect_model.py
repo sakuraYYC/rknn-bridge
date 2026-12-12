@@ -1,6 +1,7 @@
 """Read an ONNX graph's declared I/O contract without loading external weights."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+from math import prod
 from pathlib import Path
 
 import onnx
@@ -73,7 +74,7 @@ def _uses_external_data(message):
     return False
 
 
-def inspect_model(path):
+def inspect_model(path, *, graph_summary=False):
     """Return JSON-friendly graph metadata. None means unknown rank or dimension."""
     try:
         model = onnx.load_model(str(Path(path)), format="protobuf", load_external_data=False)
@@ -103,6 +104,16 @@ def inspect_model(path):
         "outputs": [_tensor_info(value) for value in graph.output],
         "external_data": _uses_external_data(model),
     }
+    if graph_summary:
+        counts = Counter(f"{n.domain}::{n.op_type}" if n.domain not in ("", "ai.onnx") else n.op_type
+                         for n in graph.node)
+        result["graph"] = {
+            "nodes": len(graph.node), "operators": len(counts),
+            "initializers": len(initializers),
+            "initializer_elements": sum(prod(t.dims) for t in graph.initializer)
+            + sum(prod(t.values.dims) for t in graph.sparse_initializer),
+            "histogram": [{"op": op, "count": count} for op, count in counts.most_common(40)],
+        }
     if any(n.op_type in ("LayerNormalization", "Softsign") for n in graph.node):
         from .graph_patch import inspect_nodes
         result["preflight"] = inspect_nodes(model)

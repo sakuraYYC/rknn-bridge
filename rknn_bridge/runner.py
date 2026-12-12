@@ -7,9 +7,21 @@ import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parent
+_managed = ContextVar("managed_sdk", default=None)
+
+
+@contextmanager
+def managed_sdk(job_id, image, image_id):
+    """Pin Studio to an already installed image. CLI conversion still allows first-use builds."""
+    token = _managed.set((job_id, image, image_id))
+    try:
+        yield
+    finally:
+        _managed.reset(token)
 
 
 class GraphImportError(RuntimeError):
@@ -17,6 +29,11 @@ class GraphImportError(RuntimeError):
 
 
 def ensure_image(plan):
+    policy = _managed.get()
+    if policy:
+        if policy[1] != plan["image"]:
+            raise ValueError("任务计划与指定 SDK 镜像不一致。")
+        return
     if not shutil.which("docker"):
         raise RuntimeError("转换需要 Docker CLI 和 Linux 容器引擎。inspect 和 plan 可直接使用。")
     engine = subprocess.run(["docker", "info", "--format", "{{.OSType}}"], capture_output=True)
@@ -79,11 +96,25 @@ def worker_result(plan, samples, parent, filename, *, validation_dir=None):
         (job_dir / "job.json").write_text(json.dumps(job), encoding="utf-8")
         command = ["docker", "run", "--rm", "--network", "none", "--platform", "linux/amd64",
                    "--workdir", "/tmp", "--env", "HOME=/tmp"]
+        image = plan["image"]
+        policy = _managed.get()
+        if policy:
+            job_id, _, image = policy
+            command.extend(["--pull=never", "--name", "rknn-studio-" + job_id,
+                            "--label", "rknn.studio.job=" + job_id])
         if os.name == "posix":
             command.extend(["--user", f"{os.getuid()}:{os.getgid()}"])
         for source, target, mode in shares:
+            if os.name == "nt":
+                # Docker Desktop expects a normal drive/UNC path, even if the
+                # application itself uses an extended Win32 path internally.
+                source = str(source)
+                if source.startswith("\\\\?\\UNC\\"):
+                    source = "\\\\" + source[8:]
+                elif source.startswith("\\\\?\\"):
+                    source = source[4:]
             command.extend(["--volume", f"{source}:{target}:{mode}"])
-        command.extend(["--entrypoint", "python3", plan["image"],
+        command.extend(["--entrypoint", "python3", image,
                         "/bridge/worker.py", "/job/job.json"])
         try:
             subprocess.run(command, check=True, stdout=sys.stderr)

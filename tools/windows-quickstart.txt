@@ -1,0 +1,25 @@
+RKNN Bridge Studio  |  Windows x64
+
+1. 请先将整个 ZIP 解压到本机普通目录，保留 _internal 文件夹。
+2. 双击 rknn-bridge.exe，等待浏览器打开。请在使用期间保留控制台窗口。
+   浏览器没有打开时，访问 http://127.0.0.1:8766/
+3. 点击「实机回放」调整 1 ms 预算，查看 768 次真实板端计时。
+   进入「大张量复测」查看 4 组交替测试，或在「同芯调度」比对首轮超时。
+   点击「试用示例项目」或「音频帧能量」，查看模型、预览样本并在 CPU 试跑。
+   没有 Docker 也可以生成配方、下载复现包、查看内置实验和离线知识库。
+4. 编译需要 Docker 的 Linux 容器引擎和对应的本地镜像。
+   打开程序所在目录的 PowerShell，按目标芯片手动准备，首次下载需要联网。
+   .\rknn-bridge.exe doctor
+   .\rknn-bridge.exe doctor --prepare rk3588
+   完成后回到「运行环境」点击「重新检查」。
+5. 完成任务后在控制台按 Ctrl+C 退出。关闭浏览器不会结束服务。
+
+仅导入可信的、自有或已获授权的文件。部署前请复核端口和目标板实测。
+导出复现包会包含模型、样本张量和可能的标签，请妥善保管。
+默认数据位于 %LOCALAPPDATA%\RKNN Bridge\Studio，升级程序不需要搬动项目。
+如需改用其他目录和端口，在 PowerShell 执行
+.\rknn-bridge.exe studio --workspace D:\MyProjects\Bridge --port 0 --open
+
+离线问答可选用已在本机部署的 Ollama 模型，不附带模型权重、瑞芯微 SDK 或 Docker。
+可在程序目录运行 .\rknn-bridge.exe --help 查看更多命令。
+项目文档 https://github.com/sakuraYYC/rknn-bridge

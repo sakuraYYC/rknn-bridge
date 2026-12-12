@@ -2,6 +2,8 @@
 
 #include "common.hpp"
 #include <rknn_api.h>
+#include <cstdint>
+#include <limits>
 
 namespace bridge {
 using Tensors = std::vector<std::vector<float>>;
@@ -135,7 +137,10 @@ public:
                 const auto* first = static_cast<float*>(read[i].buf);
                 require(first && read[i].size == outputs[i].n_elems * sizeof(float), "invalid output size");
                 result.emplace_back(first, first + outputs[i].n_elems);
-                for (auto f : result.back()) require(std::isfinite(f), "non-finite output");
+                // Build one diagnostic per tensor, never a std::string per pixel.
+                const auto& values = result.back();
+                require(std::all_of(values.begin(), values.end(), [](float v) { return std::isfinite(v); }),
+                        "non-finite output");
             }
         } catch (...) {
             rknn_outputs_release(ctx.value, read.size(), read.data());
@@ -164,14 +169,46 @@ inline Tensors load_sample(const fs::path& dir, const JsonValue& ports, const Js
     return out;
 }
 
-inline JsonValue predictions(const Tensors& output) {
+// Full device verification needs every element, including spatial feature maps.
+// Pack only board replays. Probes, live inference and schedule traces keep their
+// compact summaries. The wire bytes are IEEE 754 float32, little-endian.
+inline void pack_scores(JsonValue& item, const std::vector<float>& values, size_t& remaining) {
+    static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559, "requires float32");
+    const uint16_t one = 1;
+    require(*reinterpret_cast<const unsigned char*>(&one) == 1, "packed scores require little endian");
+    require(values.size() <= remaining / sizeof(float),
+            "packed replay outputs exceed 32 MiB; ship fewer holdout samples");
+    const auto bytes = static_cast<int>(values.size() * sizeof(float));
+    remaining -= static_cast<size_t>(bytes);
+    const auto* src = reinterpret_cast<const unsigned char*>(values.data());
+    const auto length = 4 * ((bytes + 2) / 3);
+    std::string output(static_cast<size_t>(length) + 1, '\0');
+    require(EVP_EncodeBlock(reinterpret_cast<unsigned char*>(output.data()), src, bytes) == length,
+            "unable to encode device output");
+    output.resize(length);
+    unsigned char digest[EVP_MAX_MD_SIZE];
+    unsigned n = 0;
+    require(EVP_Digest(src, bytes, digest, &n, EVP_sha256(), nullptr) == 1 && n == 32,
+            "unable to fingerprint device output");
+    std::ostringstream hash;
+    for (unsigned i = 0; i < n; ++i)
+        hash << std::hex << std::setfill('0') << std::setw(2) << unsigned(digest[i]);
+    item["f32le_sha256"] = hash.str();
+    item["f32le_base64"] = output;
+}
+
+inline JsonValue predictions(const Tensors& output, size_t* remaining = nullptr) {
     JsonValue rows(Json::arrayValue);
     for (const auto& values : output) {
         require(!values.empty(), "empty output");
         JsonValue item;
         item["elements"] = Json::UInt64(values.size());
         item["argmax"] = Json::UInt64(std::max_element(values.begin(), values.end()) - values.begin());
-        if (values.size() <= 1024) for (float v : values) item["values"].append(v);
+        if (values.size() <= 1024) {
+            for (float v : values) item["values"].append(v);
+        } else if (remaining) {
+            pack_scores(item, values, *remaining);
+        }
         rows.append(item);
     }
     return rows;

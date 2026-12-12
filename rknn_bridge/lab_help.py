@@ -6,7 +6,10 @@ import os
 import re
 import time
 
+from .json_input import parse_json
 from .knowledge_base import bundled
+
+MAX_RESPONSE = 2 * 1024 * 1024
 
 
 class ModelUnavailable(RuntimeError):
@@ -31,9 +34,50 @@ def _port():
     return int(port)
 
 
+def model_info(model=None):
+    port = _port()
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        if model is None:
+            connection.request("GET", "/api/tags")
+        else:
+            connection.request(
+                "POST", "/api/show", json.dumps({"model": model}), {"Content-Type": "application/json"}
+            )
+        response = connection.getresponse()
+        if response.status != 200:
+            raise ValueError(f"本机 Ollama 返回 HTTP {response.status}，请重新读取模型清单。")
+        raw = response.read(MAX_RESPONSE + 1)
+        if len(raw) > MAX_RESPONSE:
+            raise ValueError("本机模型清单或元数据超过 2 MiB。")
+        data = parse_json(raw.decode())
+        if not isinstance(data, dict):
+            raise ValueError("请检查本机 Ollama 响应格式。")
+        return data
+    except (OSError, http.client.HTTPException) as exc:
+        raise ValueError(
+            f"无法连接本机 Ollama 端口 {port}。请确认服务已启动，或继续使用本地规则。"
+        ) from exc
+    finally:
+        connection.close()
+
+
+def is_local(entry):
+    return isinstance(entry, dict) and all(entry.get(key) in (None, "") for key in ("remote_host", "remote_model"))
+
+
 def chat(model, system, prompt, schema=None):
     if re.search(r"(^|[:./_-])cloud(?:$|[:./_-])", model, re.IGNORECASE):
         raise ModelUnavailable("离线工作台不使用 cloud 模型，请指定已下载的本地模型。")
+    # An alias can point at a remote model or change after the picker test.
+    # Send only the name until the local server has described this exact model.
+    try:
+        details = model_info(model)
+    except ValueError as exc:
+        raise ModelUnavailable("无法确认本机模型，请检查服务端口和 ollama list。") from exc
+    capabilities = details.get("capabilities")
+    if not is_local(details) or not isinstance(capabilities, list) or "completion" not in capabilities:
+        raise ModelUnavailable("仅使用已确认的本地文本生成模型。本次未发送问题。")
     body = {"model": model, "stream": False, "options": {"temperature": 0, "num_predict": 256},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
     # Qwen3 otherwise spends the small structured-response budget on thinking.
@@ -54,7 +98,9 @@ def chat(model, system, prompt, schema=None):
         raw = response.read(65537)
         if len(raw) > 65536:
             raise ValueError("响应过长")
-        data = json.loads(raw)
+        data = parse_json(raw)
+        if not is_local(data):
+            raise ModelUnavailable("本机服务返回了远程模型标记，已丢弃结果。")
         content = data["message"]["content"]
         name = data["model"]
         if (data.get("done") is not True or data.get("done_reason") == "length"

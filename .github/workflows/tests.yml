@@ -18,6 +18,11 @@ jobs:
       - run: python -m pytest -q
       - run: python -I tests/evidence_smoke.py
       - run: rknn-bridge targets
+      - run: rknn-bridge doctor --json
+      - name: Test installed Studio and the offline worker
+        run: python -I -X utf8 tests/studio_smoke.py
+      - name: Recalculate Studio answers and verify the historical board data offline
+        run: python -I -X utf8 tests/studio_questions.py
       - run: rknn-bridge review-study rknn_bridge/lab_study.json --require-confirmed
       - run: rknn-bridge tune-demo -o build/offline --prepare-only
       - run: rknn-bridge ask "SDK auto-hybrid Top-1" --digits 32 -o build/answer.json
@@ -53,9 +58,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.11'
-      - run: python -m pip install . "playwright>=1.48,<2"
+      - run: python -m pip install ".[experiment]" "playwright>=1.48,<2"
       - run: python -m playwright install --with-deps chromium
       - run: python -I tests/lab_browser.py
+      - run: python -I tests/studio_browser.py
 
   voice:
     strategy:
@@ -78,4 +84,29 @@ jobs:
           path: |
             build/voice/rknn-audio-probe
             build/voice/Release/rknn-audio-probe.exe
+          if-no-files-found: error
+
+  windows-studio:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: python -m pip wheel --no-deps --wheel-dir dist .
+      - run: |
+          $wheel = (Get-ChildItem 'dist/*.whl').FullName
+          python -m pip install "$wheel[experiment,pdf]" "pyinstaller>=6.14,<7"
+      - run: cmake -S rknn_bridge/native_audio -B build/voice -A x64
+      - run: cmake --build build/voice --config Release
+      - run: ctest --test-dir build/voice -C Release --output-on-failure
+      - run: python -I -X utf8 tools/build_windows.py --probe build/voice/Release/rknn-audio-probe.exe --verify
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: rknn-bridge-windows-x64
+          path: |
+            dist/*.whl
+            dist/*.zip
+            dist/*.zip.sha256
           if-no-files-found: error

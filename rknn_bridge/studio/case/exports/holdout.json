@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "reference": "ONNX Runtime CPU",
+  "backend": "RKNN-Toolkit2 PC simulator",
+  "model_sha256": "80514902dabefa686305f8caadc0264408e387023721038136293fc6accbd5a9",
+  "validation_manifest": "data/holdout.txt",
+  "validation_tensors_sha256": "ab8d73e184e2f6f32ea69c94bb57c18e939552b0b06f31a3ea3441b6fad52083",
+  "image_resize": "exact",
+  "candidate": {
+    "recipe": "recommended.json",
+    "settings": {
+      "target": "rk3588",
+      "family": "toolkit2",
+      "version": "2.5.0",
+      "quant_mode": "hybrid",
+      "hybrid_layers": [
+        "edges_int8",
+        "luma/gray",
+        "luma/result_int8"
+      ]
+    },
+    "calibration_rows": 16,
+    "calibration_content_sha256": "c96df63a0dc9b2251f6df2ed2a93e446e1a2b403b35afb4243894b7d1fbd960c",
+    "validation_rows_matching_calibration_content": 0,
+    "samples": 8,
+    "outputs": [
+      {
+        "name": "luma/result",
+        "elements": 8192,
+        "mae": 0.023598062223754823,
+        "rmse": 0.02962129465566588,
+        "max_abs": 0.08099365234375,
+        "squared_error_peak": {
+          "sample": 3,
+          "share": 0.12935926227213373
+        },
+        "cosine": 0.9999999766900977,
+        "worst_sample": 1,
+        "worst_sample_mae": 0.023962203413248062,
+        "worst_sample_inputs": [
+          "000001.npy"
+        ]
+      },
+      {
+        "name": "edges",
+        "elements": 7200,
+        "mae": 0.0,
+        "rmse": 0.0,
+        "max_abs": 0.0,
+        "squared_error_peak": {
+          "sample": 1,
+          "share": 0.0
+        },
+        "cosine": 0.9999999999999999,
+        "worst_sample": 1,
+        "worst_sample_mae": 0.0,
+        "worst_sample_inputs": [
+          "000001.npy"
+        ]
+      }
+    ],
+    "validation_rows_matching_calibration_tensors": 0
+  }
+}

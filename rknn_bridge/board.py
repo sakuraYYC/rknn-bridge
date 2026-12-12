@@ -1,6 +1,9 @@
 """Bind a diagnostic board replay to exact one-based rows of a PC evaluation."""
 
+import base64
+import binascii
 import csv
+import hashlib
 from functools import lru_cache
 from pathlib import Path
 import tempfile
@@ -310,11 +313,51 @@ def compare_board(report, plan, candidate, baseline=None, *, max_new_errors=None
             "rows": table, "all_match": all(item[k]["same"] for item in table for k in inferred)}
 
 
+MAX_PACKED_OUTPUT = 32 * 1024 * 1024
+
+
+def _scores(observed, shape, available):
+    """Read either the original JSON scores or a bounded little-endian feature map."""
+    from math import prod
+
+    count = prod(shape)
+    if (not isinstance(observed, dict) or type(observed.get("elements")) is not int
+            or observed["elements"] != count or count < 1):
+        raise ValueError("板端输出元素数与 ONNX 不一致。")
+    if count <= 1024:
+        values = observed.get("values")
+        if (not isinstance(values, list) or len(values) != count
+                or any(type(v) not in (int, float) for v in values)
+                or "f32le_base64" in observed or "f32le_sha256" in observed):
+            raise ValueError("板端输出缺少完整分数或存在多个值来源。")
+        scores = np.asarray(values, dtype=np.float32)
+    else:
+        encoded = observed.get("f32le_base64")
+        length = count * 4
+        if (length > available or not isinstance(encoded, str) or len(encoded) != 4 * ((length + 2) // 3)
+                or "values" in observed or "argmax" not in observed):
+            raise ValueError("缺少有效的大张量输出或总量超过 32 MiB。请使用新版运行器并减少复核样本。")
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise ValueError("板端输出编码损坏。") from exc
+        if (len(raw) != length or hashlib.sha256(raw).hexdigest() != observed.get("f32le_sha256")
+                or base64.b64encode(raw).decode("ascii") != encoded):
+            raise ValueError("板端输出的长度、编码或 SHA-256 校验失败。")
+        scores = np.frombuffer(raw, dtype="<f4")
+        available -= length
+    if not np.isfinite(scores).all() or ("argmax" in observed and (
+            type(observed["argmax"]) is not int or observed["argmax"] != int(np.argmax(scores)))):
+        raise ValueError("板端结果非有限值或 argmax 与分数不一致。")
+    return scores.reshape(shape), available
+
+
 def verify_replay(package, result, reference):
     """Compare a native replay with CPU execution on exactly the packaged tensors."""
     import onnxruntime as ort
     from .deployment import accepted, verify_package
     from .sdk_evaluate import OutputErrors, reference_input
+    from .study import _sha256
 
     root = Path(package)
     verify_package(root, diagnostic=True)
@@ -328,6 +371,7 @@ def verify_replay(package, result, reference):
         if file_digest(reference) == before:
             original = before
     if (record.get("kind") != "board_replay" or record["stamp_sha256"] != file_digest(root / "stamp.json")
+            or "runner_sha256" in record and not _sha256(record["runner_sha256"])
             or record["artifact_sha256"] != study["artifact_sha256"] or file_digest(reference) != original
             or not contract["samples"] or len(record["samples"]) != len(contract["samples"])):
         raise ValueError("板端运行日志、部署包、样本数或完整 ONNX 不一致。")
@@ -335,6 +379,7 @@ def verify_replay(package, result, reference):
     errors = {o.name: OutputErrors(o.name) for o in session.get_outputs()}
     cls = study["confirmation"].get("classification")
     mismatch, new, rows = [], [], []
+    remaining = MAX_PACKED_OUTPUT
     for sample, actual in zip(contract["samples"], record["samples"], strict=True):
         i = sample["sample"]
         if (type(actual["sample"]) is not int or i != actual["sample"]
@@ -348,15 +393,7 @@ def verify_replay(package, result, reference):
             attrs = dict(port, layout_ori=port["layout"].lower())
             feed[name] = reference_input(raw, port, attrs, port["mean"], port["std"])
         for name, y, observed in zip(errors, session.run(None, feed), actual["outputs"], strict=True):
-            values = observed.get("values")
-            if (type(observed.get("elements")) is not int or observed["elements"] != y.size
-                    or not isinstance(values, list) or len(values) != y.size or y.size > 1024
-                    or any(type(v) not in (int, float) for v in values)):
-                raise ValueError("缺少可对照的完整板端输出，当前仅支持每输出不超过 1024 个值。")
-            scores = np.asarray(values, dtype=np.float32).reshape(y.shape)
-            if not np.isfinite(scores).all() or ("argmax" in observed and (
-                    type(observed["argmax"]) is not int or observed["argmax"] != int(np.argmax(scores)))):
-                raise ValueError("板端结果非有限值或 argmax 与分数不一致。")
+            scores, remaining = _scores(observed, y.shape, remaining)
             errors[name].add(y, scores, i)
             if cls and cls["output"] == name:
                 pred = int(np.argmax(scores))
@@ -368,6 +405,7 @@ def verify_replay(package, result, reference):
     ok = (all(metrics[k]["rmse"] <= limit for k, limit in study["limits"]["rmse"].items())
           and len(new) <= study.get("max_new_errors", 0))
     return {"kind": "board_check", "schema_version": 1, "artifact_sha256": study["artifact_sha256"],
+            **({"runner_sha256": record["runner_sha256"]} if "runner_sha256" in record else {}),
             "stamp_sha256": record["stamp_sha256"], "runtime_sha256": file_digest(result),
             "reference_sha256": original, "outputs": metrics, "samples": rows,
             "full_holdout": len(rows) == study["splits"]["holdout"]["rows"],
@@ -430,6 +468,7 @@ def local_check(root, study):
                 and len(set(rows)) == len(rows))
 
     if (not (sealed or blocked) or report["kind"] != "board_check" or report["schema_version"] != 1
+            or "runner_sha256" in report and not _sha256(report["runner_sha256"])
             or not _sha256(report["stamp_sha256"]) or not _sha256(report["runtime_sha256"])
             or sealed and report["stamp_sha256"] != file_digest(root / "stamp.json")
             or report["artifact_sha256"] != study["artifact_sha256"]

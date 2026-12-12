@@ -63,14 +63,9 @@ def normalization(raw, inputs, positive):
     return values
 
 
-def make_plan(model, target, shapes, dataset, mean=None, std=None, *,
-              mode="auto", algorithm=None, granularity=None, dtype=None, keep_layers=(), quantize_layers=()):
-    target = canonical_target(target)
-    profile = get_profile(target)
-    info = inspect_model(model)
-    if info["external_data"]:
-        raise ValueError("当前转换入口需要单文件 ONNX，请将外部权重与计算图一起导出。")
-    inputs = info["inputs"]
+def resolve_inputs(declared, profile, shapes):
+    """Use the same shape and shared-symbol checks before preparing data or compiling."""
+    inputs = [dict(port) for port in declared]
     if not inputs:
         raise ValueError("模型没有可供转换的图输入。")
     overrides = parse_shapes(shapes)
@@ -96,6 +91,17 @@ def make_plan(model, target, shapes, dataset, mean=None, std=None, *,
                 raise ValueError(f"符号维度 {before} 在不同位置需要取同一值。")
         tensor["specialized"] = original != resolved
         tensor["shape"] = resolved
+    return inputs
+
+
+def make_plan(model, target, shapes, dataset, mean=None, std=None, *,
+              mode="auto", algorithm=None, granularity=None, dtype=None, keep_layers=(), quantize_layers=()):
+    target = canonical_target(target)
+    profile = get_profile(target)
+    info = inspect_model(model)
+    if info["external_data"]:
+        raise ValueError("当前转换入口需要单文件 ONNX，请将外部权重与计算图一起导出。")
+    inputs = resolve_inputs(info["inputs"], profile, shapes)
     if dataset is None and target in INT8_ONLY:
         raise ValueError(f"{target} 在此转换路径需要量化，请用 --dataset 提供校准清单。")
     samples = read_dataset(Path(dataset), len(inputs)) if dataset is not None else []

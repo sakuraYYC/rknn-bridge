@@ -370,7 +370,37 @@ callApi('/api/knowledge').then(info=>{
   byId('libraryTitle').textContent='本地知识库 · '+info.documents.length+' 份文档 / '+info.chunks+' 个片段';
   for (const doc of info.documents) byId('libraryDocs').append(el('p',doc.document+' · '+doc.chunks+' 段 · '+doc.sha256.slice(0,10),'mono'));
 }).catch(()=>{byId('libraryTitle').textContent='知识库状态暂不可用';});
-openTab(location.hash.startsWith('#records')?'records':location.hash==='#audio'?'audio':['#report','#mnist'].includes(location.hash)?'report':'study',
-  location.hash==='#mnist-study'?'mnist':null);
-if (location.hash==='#mnist') importReport(null,'mnist');
-if (location.hash==='#sweep') byId('sweepPanel').open=true;
+async function openLocation() {
+  const studio=location.pathname==='/lab';
+  const home=byId('studioHome');
+  home.hidden=!studio;
+  const run=studio && location.hash.match(/^#run\/([a-f0-9]{24})\/(study|report|validation|holdout)\.json$/);
+  if (run) {
+    const [,id,kind]=run, panel=kind==='study'?'study':'report';
+    home.href='/#jobs/'+id;
+    openTab(panel,'run');
+    status(panel+'Note','正在核对任务产物…');
+    try {
+      const result=await fetch('/api/studio/jobs/'+id+'/files/'+kind+'.json');
+      if (!result.ok) throw Error('任务记录已移除或指纹不匹配。请返回转换工作台核对。');
+      const file=new File([await result.blob()],kind+'.json',{type:'application/json'});
+      if (location.hash!==run[0]) return;
+      if (panel==='study') await loadStudy(file,'upload');
+      else await importReport(file);
+    } catch(error) { status(panel+'Note',error.message,true); }
+    return;
+  }
+  home.href='/';
+  if (location.hash.startsWith('#records')) {
+    byId('recordSelect').value='';
+    if (tab==='records') refreshLibrary();
+    else openTab('records');
+    return;
+  }
+  openTab(location.hash==='#audio'?'audio':['#report','#mnist'].includes(location.hash)?'report':'study',
+    location.hash==='#mnist-study'?'mnist':null);
+  if (location.hash==='#mnist') importReport(null,'mnist');
+  if (location.hash==='#sweep') byId('sweepPanel').open=true;
+}
+openLocation();
+window.addEventListener('hashchange',openLocation);

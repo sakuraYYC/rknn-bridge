@@ -1,0 +1,37 @@
+{
+  "target": "rk3588",
+  "mode": "ptq",
+  "shapes": {},
+  "mean": null,
+  "std": null,
+  "algorithm": null,
+  "granularity": null,
+  "dtype": null,
+  "keep_layers": [],
+  "quantize_layers": [],
+  "media": {
+    "schema_version": 1,
+    "kind": "image",
+    "pad": 114,
+    "layout": "NCHW",
+    "color": "RGB",
+    "mode": "letterbox",
+    "scale": 1
+  },
+  "validation": 8,
+  "holdout": 8,
+  "seed": 2026,
+  "limit": 0,
+  "labels": null,
+  "rmse": {
+    "luma/result": 0.05,
+    "edges": 5
+  },
+  "budget": 6,
+  "strategy": "sensitivity",
+  "groups": [],
+  "max_fp16": null,
+  "max_bytes": null,
+  "adapt": false,
+  "max_new_errors": 0
+}

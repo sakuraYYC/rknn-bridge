@@ -1,8 +1,33 @@
-# RKNN Bridge
+# RKNN Bridge · Studio 0.9.0
 
-RKNN Bridge 在 Windows 或 Linux 开发机上读取 ONNX 的输入形状与布局，按芯片选择隔离的瑞芯微编译器。在给定编译预算内搜索混合精度分支，用独立数据复核，再到 RK3588 上核对产物、重放样本和测量多模型排队时间。工作台支持离线查看实验、检索本地文档，并让本地 Qwen 选择可复算的分析工具。
+把 ONNX 拖进本地工作台，选目标芯片，核对输入与样本，生成 RKNN。需要量化时，可以按分支保留高精度，或给出每个输出的误差上限和编译次数，让程序搜索。工作台把候选、留出集复核、板端回读和实测时延放在同一条任务记录里。
 
-[三分钟演示](docs/showcase.md) · [RK3588 部署与回灌](docs/edge-workflow.md) · [RKLLM 验收](docs/rkllm.md) · [本地 Qwen 与 JSON 接口](docs/offline-qa.md) · [搜索算法](docs/precision-search.md)
+[工作台指南](docs/studio.md) · [Windows 免安装包](docs/windows-demo.md) · [三分钟演示](docs/showcase.md) · [RK3588 部署与回灌](docs/edge-workflow.md) · [本地 Qwen](docs/offline-qa.md) · [RKLLM 验收](docs/rkllm.md) · [搜索算法](docs/precision-search.md)
+
+## 先试用，再接开发板
+
+**Windows x64**　打开 [GitHub Actions 的 Host tests](https://github.com/sakuraYYC/rknn-bridge/actions/workflows/tests.yml)，选择 main 上成功的 0.9.0 构建，在 Artifacts 下载 `rknn-bridge-windows-x64`。解开外层压缩包，核对内层 ZIP 的 SHA-256，完整解压，再双击 `rknn-bridge.exe`。使用构建产物需要登录 GitHub。旧版 Releases 与 main 功能有差异。
+
+**Windows / Linux 源码安装**　使用 Python 3.10 或以上，在仓库根目录运行。
+
+```console
+python -m pip install ".[experiment,pdf]"
+python -m rknn_bridge studio --open
+```
+
+在 [本机工作台](http://127.0.0.1:8766/) 点「试用示例项目」，再点「先在 CPU 上试跑」。查看图像、输入形状和浮点输出，下载可复算的配方。此流程不需要 Docker、开发板或大模型。
+
+![RKNN Bridge Studio 的模型导入页和离线示例](docs/studio-home.png)
+
+| 想做什么 | 从哪里开始 | 需要准备 |
+| --- | --- | --- |
+| 复盘一次失败的量化 | [手写数字实验](http://127.0.0.1:8766/lab#records/mnist)，定位新增错例 | 只需工作台 |
+| 编译自己的模型 | 「运行环境」检查镜像，选择目标芯片，例如 `rknn-bridge doctor --prepare rk3588` | 本机 Linux Docker 引擎，首次构建需要联网 |
+| 比较混合精度方案 | 「图像双分支」→「搜索与复核」→ 对照四种候选 | Toolkit2 镜像，三个互斥的数据集 |
+| 验证交付与时延 | [实机回放](http://127.0.0.1:8766/#showcase) · [大张量复测](http://127.0.0.1:8766/#showcase/spatial) · [同芯调度](http://127.0.0.1:8766/#schedules/case) | 历史记录可离线查看，测自己的模型需设备 |
+| 问「分核后还超不超时」 | 在调度页提问，点击「复算回答」核对证据 | 默认本机规则，可选本机 Ollama 与 Qwen |
+
+**一次可复查的性能优化**　在 Orange Pi 5 Plus 的 RK3588 上，用同一份 512 × 512 双输出合成模型，对 C++ 运行器改动前后做 4 组交替测试。把逐元素构造错误提示改为每个张量检查一次，保留逐值有限性校验。两版各测 1,024 次，P95 从 **53.23 ms 降到 39.34 ms**。8 张图的 4,177,952 个输出值逐位一致。测量涵盖输入布局转换、推理和取回输出，不含采集、解码和日志编码。[复测方法](docs/studio.md#大张量实测) · [逐次计时](rknn_bridge/studio/case/spatial-replay.csv) · [独立重编验收](rknn_bridge/studio/case/spatial-verified.json)
 
 ## 准确率相同，能否交付
 
@@ -28,9 +53,9 @@ RKNN Bridge 在 Windows 或 Linux 开发机上读取 ONNX 的输入形状与布�
 
 **分核能否保证按时完成？** 在 RK3588 上交替复测 10 组，每组同核和分核各 50 轮，任务预算均为 2 ms。分核后帧能量模型的平均排队从 0.3758 ms 降到 0.0821 ms，仍有 339/500 轮超时。分类模型两种安排都没有超时。[逐轮实测 CSV](docs/benchmarks/schedule-pairs.csv) · [复测方法](docs/edge-workflow.md#5-同芯调度)
 
-## 本地工作台（0.8.0 源码版）
+## 单独运行实验库与录音工具
 
-在仓库根目录运行以下命令，打开终端显示的本机地址。启动后可直接查看手写数字压力曲线、MNIST CNN 和双输出实验，无需 Docker、开发板或大模型。
+Studio 左侧也可打开这些页面。只想读历史实验、分析录音时，可在仓库根目录运行以下命令启动独立的 `voice-lab` 服务。
 
 ```console
 python -m pip install .
@@ -91,10 +116,10 @@ python -m rknn_bridge review-study trial/search/study.json --require-confirmed -
 
 ## 第一次转换
 
-宿主机需要 Python 3.10 或以上。基础转换也可使用 [GitHub Releases](https://github.com/sakuraYYC/rknn-bridge/releases/latest) 的 `.whl`。下面以 0.5.0 为例，该旧包不含精度搜索和本地知识库。如果已安装当前源码版，请跳过第一行。
+装好当前版本后，也可以从命令行直接编译。下面以 RK3588 为例。
 
 ```console
-python -m pip install ./rknn_bridge-0.5.0-py3-none-any.whl
+rknn-bridge doctor --require-sdk rk3588
 rknn-bridge inspect model.onnx
 rknn-bridge convert model.onnx --target rk3588
 ```
@@ -264,6 +289,8 @@ rknn-bridge check-report comparison.json --max-rmse "luma/result=0.05" --max-rms
 ```console
 python -m pip install ".[test]"
 python -m pytest -q
+python -I -X utf8 tests/studio_smoke.py
+python -I -X utf8 tests/studio_questions.py
 ```
 
 宿主机测试覆盖图解析、计划生成和命令行。后端单测使用模拟 SDK 核对两代 API 调用和失败处理。真实编译需要对应版本的 SDK，板端数值验证还需要实际目标设备和一组已知输入输出。[镜像与依赖说明](docs/environments.md)
@@ -279,7 +306,7 @@ python -m pytest -q
 
 在 RK3588 上还验证了动态高宽固定为 16×16 和校准量化。量化测试使用合成样本，检查清单读取、校准和产物导出。上述测试均在开发机上执行。发布后可在 GitHub Actions 手动触发双代编译测试，下载同一个示例分别面向 RK3588 和 RV1126 的产物。[真实 SDK 测试工作流](.github/workflows/sdk-smoke.yml)
 
-维护者可在 GitHub Actions 中手动运行发布构建。推送与包版本一致的 `vX.Y.Z` 标签时，工作流会测试安装包与 Windows 探针，并将 wheel、Windows x64 演示 ZIP 和两份文件的 SHA256SUMS 校验清单附在 Release 草稿中。[发布工作流](.github/workflows/release.yml)
+维护者可在 GitHub Actions 中手动运行发布构建。推送与包版本一致的 `vX.Y.Z` 标签时，工作流会测试安装包与 Windows 探针，并将 wheel、Windows x64 完整版、探针精简包和 SHA256SUMS 附在 Release 草稿中。[发布工作流](.github/workflows/release.yml)
 
 ## 许可证
 

@@ -1,0 +1,63 @@
+{
+  "kind": "readback",
+  "schema_version": 1,
+  "target": "rk3588",
+  "artifact_sha256": "96279c27602f80e79c98b574b167771b00385cfeced27cf2e9295629e0c77536",
+  "runtime": {
+    "kind": "runtime",
+    "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+    "driver": "0.8.8",
+    "artifact_sha256": "96279c27602f80e79c98b574b167771b00385cfeced27cf2e9295629e0c77536",
+    "inputs": [
+      {
+        "dtype": "FP16",
+        "index": 0,
+        "layout": "NHWC",
+        "name": "image",
+        "quantization": "AFFINE",
+        "scale": 1,
+        "shape": [
+          1,
+          32,
+          32,
+          3
+        ],
+        "zero_point": 0
+      }
+    ],
+    "outputs": [
+      {
+        "dtype": "FP16",
+        "index": 0,
+        "layout": "NCHW",
+        "name": "luma/result",
+        "quantization": "AFFINE",
+        "scale": 1,
+        "shape": [
+          1,
+          1,
+          32,
+          32
+        ],
+        "zero_point": 0
+      },
+      {
+        "dtype": "FP16",
+        "index": 1,
+        "layout": "NCHW",
+        "name": "edges",
+        "quantization": "AFFINE",
+        "scale": 1,
+        "shape": [
+          1,
+          1,
+          30,
+          30
+        ],
+        "zero_point": 0
+      }
+    ]
+  },
+  "passed": true,
+  "differences": []
+}

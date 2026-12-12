@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rknn-bridge"
-version = "0.8.0"
+version = "0.9.0"
 description = "Convert ONNX to RKNN, search mixed precision and verify the result on independent data."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -27,7 +27,9 @@ pdf = ["pypdf>=5,<8"]
 rknn-bridge = "rknn_bridge.cli:run"
 
 [tool.setuptools]
-packages = ["rknn_bridge"]
+packages = ["rknn_bridge", "rknn_bridge.studio"]
+include-package-data = false
 
 [tool.setuptools.package-data]
+"rknn_bridge.studio" = ["web/*.html", "web/*.js", "web/*.css", "web/*.svg", "case/*.json", "case/*.csv", "case/exports/*.json"]
 rknn_bridge = ["environments/*/*", "lab_ui/*.html", "lab_ui/*.js", "lab_ui/*.css", "lab_guide.md", "knowledge/*.md", "lab_*.json", "lab_board.csv", "native_audio/CMakeLists.txt", "native_audio/*.cpp", "native_audio/probe_contract.py", "native_runner/CMakeLists.txt", "native_runner/*.cpp", "native_runner/*.hpp"]

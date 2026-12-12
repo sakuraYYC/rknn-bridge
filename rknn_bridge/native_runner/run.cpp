@@ -135,6 +135,9 @@ struct Job {
         auto readback = read_json(dir / "readback.json");
         require(readback["passed"] == true && readback["artifact_sha256"] == observed["artifact_sha256"],
                 "failed hardware audit");
+        require(readback["runtime"]["api"] == observed["api"] &&
+                readback["runtime"]["driver"] == observed["driver"],
+                "runtime version changed since device audit");
         for (auto key : {"inputs", "outputs"})
             require(equivalent(readback["runtime"][key], observed[key]), "runtime port mismatch");
         info["artifact_sha256"] = observed["artifact_sha256"];
@@ -155,7 +158,7 @@ struct Job {
             samples.push_back(load_sample(batch.empty() ? dir : batch.parent_path(), contract["inputs"], sample));
     }
 
-    JsonValue run(unsigned index, Clock::time_point requested, bool scores) {
+    JsonValue run(unsigned index, Clock::time_point requested, bool scores, size_t* remaining = nullptr) {
         auto started = Clock::now();
         auto output = npu.run(samples.at(index), contract["inputs"]);
         auto transfer = Clock::now();
@@ -169,7 +172,7 @@ struct Job {
         result["run_ms"] = elapsed(started, finished);
         result["total_ms"] = elapsed(requested, finished);
         if (budget) result["timeout"] = elapsed(requested, finished) > budget;
-        if (scores) result["outputs"] = predictions(output);
+        if (scores) result["outputs"] = predictions(output, remaining);
         return result;
     }
 };
@@ -267,16 +270,57 @@ JsonValue schedule(const fs::path& path) {
     for (unsigned i = 0; i < count; ++i) out["rounds"].append(dispatch(jobs, i == 0));
     return out;
 }
+
+// Single-context measurement. Cycle through the sealed samples evenly. File IO,
+// model setup, JSON creation and the warm-up loop stay outside run_ms.
+JsonValue profile(const fs::path& dir, const std::string& runner) {
+    const auto check = local(dir, "board-check.json");
+    require(fs::is_regular_file(check), "run board-check and use its verified package before profiling");
+    const auto evidence = sha256(check);
+    Job job(dir, 0, 0);
+    require(!job.samples.empty() && job.samples.size() <= 1024, "invalid profile sample count");
+    const auto expected = read_json(dir / "readback.json")["runtime"];
+    const auto n = static_cast<unsigned>(job.samples.size());
+    const auto warmup = ((32 + n - 1) / n) * n;
+    const auto count = ((256 + n - 1) / n) * n;
+    JsonValue out;
+    out["kind"] = "board_profile";
+    out["schema_version"] = 1;
+    out["stamp_sha256"] = job.info["stamp_sha256"];
+    out["artifact_sha256"] = job.info["artifact_sha256"];
+    out["board_check_sha256"] = evidence;
+    const auto validation = read_json(check);
+    if (validation.isMember("runner_sha256")) {
+        require(validation["runner_sha256"] == runner, "use the binary that performed the verified replay");
+        out["runner_sha256"] = runner;
+    }
+    out["api"] = expected["api"];
+    out["driver"] = expected["driver"];
+    out["mask"] = 0;
+    out["warmup"] = warmup;
+    for (unsigned i = 0; i < warmup; ++i) job.run(i % n, Clock::now(), false);
+    for (unsigned i = 0; i < count; ++i) {
+        const auto row = job.run(i % n, Clock::now(), false);
+        JsonValue duration;
+        duration["sample"] = row["sample"];
+        duration["run_ms"] = row["run_ms"];
+        out["timings"].append(duration);
+    }
+    require(evidence == sha256(check) && job.info["stamp_sha256"] == sha256(dir / "stamp.json"),
+            "package changed during measurement");
+    return out;
+}
 } // namespace bridge
 
 int main(int argc, char** argv) try {
     using namespace bridge;
     const bool live = argc > 1 && std::string(argv[1]) == "infer";
     require(argc == (live ? 5 : 4), "usage: bridge-runner run PACKAGE RESULT.json | "
-            "infer PACKAGE INPUTS.json RESULT.json | schedule PLAN.json RESULT.json");
+            "infer PACKAGE INPUTS.json RESULT.json | schedule PLAN.json RESULT.json | bench PACKAGE RESULT.json");
     require(!fs::exists(argv[argc - 1]), "result path already exists");
     JsonValue out;
     if (std::string(argv[1]) == "schedule") out = schedule(argv[2]);
+    else if (std::string(argv[1]) == "bench") out = profile(argv[2], sha256("/proc/self/exe"));
     else {
         require(live || std::string(argv[1]) == "run", "unknown command");
         const auto start = Clock::now();
@@ -285,7 +329,10 @@ int main(int argc, char** argv) try {
         out["kind"] = live ? "live_inference" : "board_replay";
         out["schema_version"] = 1;
         out["load_ms"] = elapsed(start);
-        for (unsigned i = 0; i < job.samples.size(); ++i) out["samples"].append(job.run(i, Clock::now(), true));
+        if (!live) out["runner_sha256"] = sha256("/proc/self/exe");
+        size_t remaining = 32u * 1024 * 1024;
+        for (unsigned i = 0; i < job.samples.size(); ++i)
+            out["samples"].append(job.run(i, Clock::now(), true, live ? nullptr : &remaining));
     }
     save(argv[argc - 1], out);
     return 0;

@@ -1,0 +1,53 @@
+{
+  "kind": "board_check",
+  "schema_version": 1,
+  "artifact_sha256": "96279c27602f80e79c98b574b167771b00385cfeced27cf2e9295629e0c77536",
+  "stamp_sha256": "02e483de06cd13831e816631371bd7f44b946c5222e6e52767eccd576ccd7a20",
+  "runtime_sha256": "2573f9a6fa993bdf187d63b93961409e74873b9cf54eda65f50b57d0274ba61e",
+  "reference_sha256": "80514902dabefa686305f8caadc0264408e387023721038136293fc6accbd5a9",
+  "outputs": {
+    "luma/result": {
+      "name": "luma/result",
+      "elements": 8192,
+      "mae": 0.023598062223754823,
+      "rmse": 0.02962129465566588,
+      "max_abs": 0.08099365234375,
+      "squared_error_peak": {
+        "sample": 3,
+        "share": 0.12935926227213373
+      },
+      "cosine": 0.9999999766900977,
+      "worst_sample": 1,
+      "worst_sample_mae": 0.023962203413248062
+    },
+    "edges": {
+      "name": "edges",
+      "elements": 7200,
+      "mae": 0.0,
+      "rmse": 0.0,
+      "max_abs": 0.0,
+      "squared_error_peak": {
+        "sample": 1,
+        "share": 0.0
+      },
+      "cosine": 0.9999999999999999,
+      "worst_sample": 1,
+      "worst_sample_mae": 0.0
+    }
+  },
+  "samples": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "full_holdout": true,
+  "classification": false,
+  "class_disagreements": [],
+  "new_errors": [],
+  "passed": true
+}

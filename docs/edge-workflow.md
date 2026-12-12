@@ -2,6 +2,8 @@
 
 想先看结果，可以直接打开[离线实验库](http://127.0.0.1:8765/#records/mnist)。下表对应 [0.8.0 随包记录](../rknn_bridge/lab_records.json)。开发机使用 RKNN-Toolkit2 2.5.0。实机是 Orange Pi 5 Plus，RK3588、Linux 5.10.160、aarch64、librknnrt 2.3.2、RKNPU 0.8.8。涉及切图时在 ARM 上使用 ONNX Runtime 1.18.1。
 
+0.9.0 还可以从 [Studio 的搜索任务](studio.md#从-pc-到开发板)下载回读工具、导入设备日志、装配部署包、试算时延预算并管理同芯计划。下文用命令行说明相同的设备交接步骤。
+
 | 实验 | 采样范围 | 结果 |
 | --- | --- | --- |
 | MNIST-12 对照 | 官方测试 10,000 张，每张两份配方 | PTQ 和自动混合在板上均答对 9,891 张，均复现 #3559、#6561 的新增错误，纠正 #620、#4202、#6174 |
@@ -162,7 +164,9 @@ ship(Path("build/digits/search"), "build/full/stress",
 rknn-bridge board-check build/fleet/stress build/run.json --reference build/digits/digits.onnx --experiment build/digits/search -o build/fleet/stress/board-check.json
 ```
 
-`full_holdout` 标明是否覆盖全部留出样本。样本顺序、模型指纹或参考图不符时拒绝比较。目前板端数值对照要求每个输出至多 1,024 个元素。运行器按合同显式转置 NCHW 到设备要求的 NHWC，SDK 执行已编入模型的归一化。在测试的 2.3.2 环境中，直接按原始 NCHW 送入曾出现归一化报错，即使调用返回成功也必须复核输出。
+`full_holdout` 标明是否覆盖全部留出样本。样本顺序、模型指纹或参考图不符时拒绝比较。运行器按合同显式转置 NCHW 到设备要求的 NHWC，SDK 执行已编入模型的归一化。在测试的 2.3.2 环境中，直接按原始 NCHW 送入曾出现归一化报错，即使调用返回成功也必须复核输出。
+
+0.9.0 的 `run` 会为每个大于 1,024 个元素的输出保存小端 float32 字节的 Base64 和 SHA-256。每次重放的大张量原始字节合计不超过 32 MiB，小张量沿用数值数组。工作台在装配前估算可选样本数，最多 128 个，板端重放日志上传上限为 64 MiB。超限时请减少编号。比较前还会核对元素数量、编码、数值有限性和 argmax。`infer` 和 `schedule` 仍保留精简输出。[512 × 512 逐元素复核](studio.md#大张量实测)
 
 实测误差或新增错例超限时，命令返回 3，在包内写入 `board-block.json`。提供 `--experiment` 后，同时封锁验收戳一致的源实验，禁止重新装配与回灌。此标记独立于 `-o` 指定的报告，之后的成功复测也不会自动清除。工作台还会排除同一实验库中持有相同验收戳的副本。请修正方案并换用独立数据重新验收。
 
@@ -179,6 +183,16 @@ rknn-bridge replay-package build/pc-energy -o build/pc-two.json
 ```
 
 以上两种方式都复用了封装的留出输入，报告中 `ran_packaged_binary=false`。PC 模式不会冒充板端实测，也不能绕过装配前的真实回读。含模拟器附件的目录包含 ONNX 权重和校准样本。普通部署包也有选中的输入张量和可能含路径的报告，分发前请检查授权和隐私。
+
+### 单模型计时
+
+把已经通过的 `board-check.json` 同步到板上的原包。使用与数值复核相同的运行器执行 `bin/bridge-runner bench fleet/stress profile-1.json`。新日志会校验 Linux 下运行器的文件摘要，重编或替换运行器需要重新复核。每轮用新的文件名。将可信日志带回开发机，按需要设置 P95 上限。
+
+```console
+rknn-bridge board-profile build/fleet/stress profile-1.json profile-2.json --max-p95-ms 2 -o profile.json
+```
+
+超限时仍生成报告，退出码为 3。相同的计时序列不重复统计。上限只约束单模型执行时延，不包括图像采集、文件加载和媒体前处理。
 
 ## 5. 同芯调度
 
@@ -215,7 +229,7 @@ P95 取 500 个总时延升序排列的第 475 个值。分核后每组音频仍
 
 ![切换任务和复测组，查看同核分核超时次数](lab-pairs.png)
 
-先在 PC 上准备同级的 `same.json` 与 `schedule.json`，后者沿用上方命令。同步整个 `fleet` 和 [schedule_pairs.py](../examples/schedule_pairs.py) 到板上，在板端用 Python 3.8 以上运行脚本。只使用标准库和本地编译的 C++ 运行器。
+先在 PC 上准备同级的 `same.json` 与 `schedule.json`，后者沿用上方命令。同步整个 `fleet` 和 [schedule_pairs.py](../rknn_bridge/schedule_pairs.py) 到板上，在板端用 Python 3.8 以上运行脚本。只使用标准库和本地编译的 C++ 运行器。
 
 ```console
 rknn-bridge schedule --entry build/fleet/stress 1 2 --entry build/fleet/energy 1 2 --rounds 50 -o build/fleet/same.json

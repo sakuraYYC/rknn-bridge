@@ -1,9 +1,36 @@
-# RKNN Bridge 0.8.0 Windows x64 演示包
+# RKNN Bridge 0.9.0 · Windows x64
 
-完整解压 `rknn-voice-lab-0.8.0-windows-x64.zip`，在解压目录打开 PowerShell。需要 Python 3.10 或以上，首次安装时 pip 可能需要联网下载 Python 依赖。包内已有 C++ 探针、压力实验、量化知识库和示例报告。安装后可离线查看。瑞芯微 SDK、厂商 PDF 和模型权重需要另备。
+## 完整版，解压后双击
+
+1. 从 [Host tests](https://github.com/sakuraYYC/rknn-bridge/actions/workflows/tests.yml) 的 main 成功构建下载 `rknn-bridge-windows-x64`。先解开 GitHub 打包的外层 ZIP。应能看到 `rknn-bridge-0.9.0-windows-x64.zip`、同名的 `.zip.sha256` 和 Python wheel。若下载的是发布构建，使用随包的 `SHA256SUMS`。
+2. 在 PowerShell 执行 `Get-FileHash .\rknn-bridge-0.9.0-windows-x64.zip -Algorithm SHA256`，对照所下载清单中同名文件的哈希。此版本没有 Windows 代码签名。请检查上传者、构建来源和文件完整性。
+3. 将内层 ZIP 全部解压到本机普通目录，保留 `_internal` 文件夹，双击 `rknn-bridge.exe`。使用期间保留控制台窗口。没有自动打开浏览器时访问 [127.0.0.1:8766](http://127.0.0.1:8766/)。结束服务按 Ctrl+C。
+4. 点击「试用示例项目」和「先在 CPU 上试跑」。再到「实机回放」看双输出、512 × 512 大张量与同芯调度。已有实测可离线查看，不需要额外安装 Python。
+
+首次编译时准备本地 Linux Docker 引擎，在解压目录的 PowerShell 中执行以下命令。这里只以 RK3588 为例。镜像构建可能需要联网下载厂商工具包。
 
 ```powershell
-python -m pip install ./rknn_bridge-0.8.0-py3-none-any.whl
+.\rknn-bridge.exe doctor
+.\rknn-bridge.exe doctor --prepare rk3588
+.\rknn-bridge.exe doctor --require-sdk rk3588
+```
+
+工作区默认位于 `%LOCALAPPDATA%\RKNN Bridge\Studio`。升级时先停止服务，建议备份工作区，再把新版解压到另一个目录。用 `.\rknn-bridge.exe studio --port 0 --open` 可自动分配空闲端口。需要本地 Qwen 时，先启动本机 Ollama，到「运行环境」选择模型并试问。
+
+详见 [Studio 使用指南](https://github.com/sakuraYYC/rknn-bridge/blob/main/docs/studio.md)。完整版附带 C++ 音频探针、ONNX Runtime 和 PDF 文本解析功能。模型权重、Docker、厂商 SDK 及开发板系统由使用者准备。
+
+## 精简包，已有 Python 时使用
+
+发布构建另有 `rknn-voice-lab-0.9.0-windows-x64.zip`。完整解压后在目录中打开 PowerShell。需要 Python 3.10 或以上，首次安装时 pip 可能需要联网下载 Python 依赖。
+
+```powershell
+python -m pip install "./rknn_bridge-0.9.0-py3-none-any.whl[experiment,pdf]"
+python -m rknn_bridge studio --probe ./rknn-audio-probe.exe --open
+```
+
+只运行旧版实验库与录音界面也可以使用以下命令。
+
+```powershell
 python -m rknn_bridge voice-lab --probe ./rknn-audio-probe.exe
 ```
 
@@ -11,8 +38,8 @@ python -m rknn_bridge voice-lab --probe ./rknn-audio-probe.exe
 
 想查看自己的记录，可在启动命令后加上 `--library 目录`。内置案例只读，生成调度计划需要两个同级且带有效验收戳的本机部署包。[部署与回灌](https://github.com/sakuraYYC/rknn-bridge/blob/main/docs/edge-workflow.md)
 
-1. 在“精度实验”中展开“压力曲线”，切换 1、16 和 32 倍。比较 PTQ、SDK 自动混合、预算搜索与均衡后 PTQ。问“哪些分支组合起来才达标？”，查看各组撤销后的误差变化。自行做权重均衡时安装 `python -m pip install "./rknn_bridge-0.8.0-py3-none-any.whl[equalize]"`。
-2. 将右侧分析对象换为“本地知识库”，提问“两个分支都使用 FP16 后文件有多大？”，展开引用并下载回答 JSON。可给启动命令加 `--knowledge-dir .\notes`，加载本地 UTF-8 文档。读取文字 PDF 时安装 `python -m pip install "./rknn_bridge-0.8.0-py3-none-any.whl[pdf]"`。
+1. 在“精度实验”中展开“压力曲线”，切换 1、16 和 32 倍。比较 PTQ、SDK 自动混合、预算搜索与均衡后 PTQ。问“哪些分支组合起来才达标？”，查看各组撤销后的误差变化。
+2. 将右侧分析对象换为“本地知识库”，提问“两个分支都使用 FP16 后文件有多大？”，展开引用并下载回答 JSON。可给启动命令加 `--knowledge-dir .\notes`，加载本地 UTF-8 文档与文字 PDF。
 3. 在“量化报告”中点“MNIST · 1 万张”，确认模型的 Top-1 都是 98.90%，查看数字 5 的首个新错，再点“查看 CNN 留出复核”。也可以载入双输出示例，给 `luma/result` 填写 RMSE 上限 `0.05`，改为 `0.01` 后观察结论如何变化。
 4. 切换到“录音对比”，点“运行诊断”和“模拟降低增益并复测”。比较满幅样点、RMS 和活动帧。点“导出记录”保存这次实验的 Markdown 文件。
 

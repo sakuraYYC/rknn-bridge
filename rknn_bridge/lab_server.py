@@ -100,6 +100,13 @@ class _Handler(BaseHTTPRequestHandler):
     server_version = "RKNN-Bridge-Lab"
     timeout = 15
 
+    def handle(self):
+        # Browsers can cancel pending report downloads when changing tabs.
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            self.close_connection = True
+
     def _send(self, status, content, media_type):
         self.send_response(status)
         self.send_header("Content-Type", media_type)
@@ -126,7 +133,7 @@ class _Handler(BaseHTTPRequestHandler):
         if origins and origins != ["http://" + host[0].lower()]:
             raise _Problem(403, "此接口仅接受来自本机工作台的请求。")
 
-    def _body(self, media_types, limit):
+    def _content_length(self, media_types, limit):
         if self.headers.get("Transfer-Encoding"):
             raise _Problem(400, "请使用 Content-Length 指定请求大小。")
         if self.headers.get_content_type() not in media_types:
@@ -142,6 +149,10 @@ class _Handler(BaseHTTPRequestHandler):
         size = int(length)
         if not size:
             raise _Problem(400, "请求内容为空。")
+        return size
+
+    def _body(self, media_types, limit):
+        size = self._content_length(media_types, limit)
         try:
             content = self.rfile.read(size)
         except TimeoutError as exc:
@@ -427,7 +438,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self._finish_oversize()
 
 
-def create_server(port=8765, probe=None, model=None, knowledge_dir=None, library=None):
+def create_server(port=8765, probe=None, model=None, knowledge_dir=None, library=None, *,
+                  server_class=ThreadingHTTPServer, handler_class=_Handler):
     from .library import Library
     catalog = Library(library)
     command = "rknn-audio-probe"
@@ -438,7 +450,7 @@ def create_server(port=8765, probe=None, model=None, knowledge_dir=None, library
     if probe is not None and executable is None:
         raise ValueError(f"找不到音频探针可执行文件：{probe}")
     knowledge = KnowledgeBase(knowledge_dir) if knowledge_dir else bundled()
-    server = ThreadingHTTPServer(("127.0.0.1", port), _Handler)
+    server = server_class(("127.0.0.1", port), handler_class)
     server.knowledge = knowledge
     server.probe = os.path.abspath(executable) if executable is not None else None
     server.model = model if model is not None else os.environ.get("RKNN_LAB_OLLAMA_MODEL")

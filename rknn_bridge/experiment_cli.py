@@ -90,6 +90,11 @@ def register(sub):
     p.add_argument("result", type=Path)
     p.add_argument("--reference", type=Path, required=True)
     p.add_argument("--experiment", type=Path, help="源实验目录，板端失败时同时禁止该实验再次装配")
+    p = command("board-profile", "核对实机计时日志，按原始调用计算 P50、P95、P99 和超预算次数", output=False)
+    p.add_argument("package", type=Path)
+    p.add_argument("logs", type=Path, nargs="+")
+    p.add_argument("--max-p95-ms", type=float, help="单模型运行器 P95 上限，超过时退出码为 3")
+    p.add_argument("-o", "--output", type=Path, help="写入新的 JSON 文件，默认打印")
     p = command("schedule", "按给定顺序安排 RK3588 多模型任务，计划和模型目录同级")
     p.add_argument("--entry", nargs=3, metavar=("PACKAGE", "MASK", "BUDGET_MS"), action="append", required=True)
     p.add_argument("--rounds", type=int, default=20)
@@ -155,6 +160,12 @@ def run(args):
         value = deployment.verify_package(**kwargs)
     elif command == "board-check":
         value, passed = board.check_device(output=output, **kwargs)
+    elif command == "board-profile":
+        from .profiling import board_profile
+        value = board_profile(**kwargs)
+        passed = value.get("passed", True)
+        if output:
+            value = write_json_new(output, value)
     elif command in ("adapt", "board-probe", "ship", "prepare-media", "prepare-input"):
         if command == "ship" and not kwargs["samples"]:
             kwargs["samples"] = [1]
