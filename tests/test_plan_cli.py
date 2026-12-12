@@ -1,5 +1,8 @@
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 
 import onnx
 from onnx import TensorProto, helper
@@ -7,6 +10,20 @@ import pytest
 
 from rknn_bridge.cli import main
 from rknn_bridge.plan import make_plan
+
+
+def test_redirected_cli_json_uses_utf8_on_legacy_codepages(tmp_path):
+    answer = tmp_path / "answer.json"
+    env = dict(os.environ, PYTHONUTF8="0", PYTHONIOENCODING="cp1252", RKNN_LAB_OLLAMA_MODEL="")
+    proc = subprocess.run(
+        [sys.executable, "-m", "rknn_bridge", "ask", "SDK auto-hybrid Top-1",
+         "--digits", "32", "-o", str(answer)],
+        capture_output=True, env=env, timeout=30,
+    )
+    assert proc.returncode == 0, proc.stderr
+    text = proc.stdout.decode("utf-8")
+    assert not text.isascii()
+    assert json.loads(text) == json.loads(answer.read_text(encoding="utf-8"))
 
 
 def write_model(path, shape):

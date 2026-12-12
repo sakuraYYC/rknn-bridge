@@ -14,6 +14,14 @@ from .runner import convert, list_layers
 from .wizard import quantize
 
 
+def run():
+    """Keep JSON and diagnostics UTF-8 when a Windows shell redirects output."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    return main()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="rknn-bridge", description="读取 ONNX 并按目标芯片选择 RKNN 编译器。")
     sub = parser.add_subparsers(dest="command", required=True)

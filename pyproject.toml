@@ -24,7 +24,7 @@ experiment = ["onnxruntime>=1.18,<2"]
 pdf = ["pypdf>=5,<8"]
 
 [project.scripts]
-rknn-bridge = "rknn_bridge.cli:main"
+rknn-bridge = "rknn_bridge.cli:run"
 
 [tool.setuptools]
 packages = ["rknn_bridge"]
