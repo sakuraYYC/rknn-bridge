@@ -1195,6 +1195,137 @@
       }
     },
     {
+      "id": "B-a1ece453d0dae18d",
+      "title": "帧能量回灌 · 第二次续搜",
+      "facts": {
+        "ingest": {
+          "schema_version": 1,
+          "kind": "ingest",
+          "batch": "B-a1ece453d0dae18d",
+          "requires_labels": false,
+          "max_new_errors": 0,
+          "model_sha256": "611060e3839750a3404bfd0575a5e11a3453af0e7a9fc10c0a01561709dab1be",
+          "artifact_sha256": "651b6f02bf69bdd70ff52792f5fc4096daa3c9d21c2da75f34eb1bc7539b355f",
+          "calibration_sha256": "2a955053bf2ec1540f8aa765d58c83986f5dc7931722b68278527766faf5cf37",
+          "recipe_sha256": "37542bcfd3cb25f39ddb247c2e42353435025dd3f664eef90a35c114974c06e9",
+          "backend": "RKNN-Toolkit2 PC simulator",
+          "replay_builds": 1,
+          "sample_hashes": [
+            "f38cb02e8bd1c7dbd281d1d5cf5dcc5c3345afc1955433e33507d63787ecbfd3"
+          ],
+          "new_samples": [
+            1
+          ],
+          "distribution": {
+            "threshold": 3,
+            "features": [
+              "mean",
+              "std",
+              "min",
+              "max",
+              "mean_absolute_difference"
+            ],
+            "mean": [
+              -9.1552734375e-07,
+              0.36315630995114173,
+              -0.5533345540364584,
+              0.5533294677734375,
+              0.03977170226886739
+            ],
+            "std": [
+              2.0471813758848173e-06,
+              0.21248467484392802,
+              0.30340990389287475,
+              0.30340241626221914,
+              0.025185302995819586
+            ],
+            "shifted": [
+              {
+                "sample": 1,
+                "feature": "mean",
+                "z": 30.366734829437764
+              }
+            ]
+          },
+          "transforms": [
+            {}
+          ],
+          "rmse": {
+            "energy": 0.3273206022272388
+          },
+          "new_errors": null,
+          "limits": {
+            "rmse": {
+              "energy": 0.01
+            },
+            "bytes": null,
+            "fp16_groups": null
+          },
+          "passed": false,
+          "reasons": [
+            "energy"
+          ],
+          "report_sha256": "e3aef1d33476f6348602defccdf99f310735cee2238b15428014f449a4113a6e",
+          "continuation": {
+            "budget": 2,
+            "used": 2,
+            "batch": "B-a1ece453d0dae18d",
+            "prior_sha256": "170fee4a71e153fb26c142b633b821c91782b6966e15ba0f5e019f3c0606a212",
+            "prior_frontier": [
+              "T00",
+              "T02",
+              "T04"
+            ],
+            "trials": [
+              {
+                "id": "T05",
+                "groups": [
+                  0,
+                  1,
+                  2
+                ],
+                "parent": "T04",
+                "bytes": 45557,
+                "rmse": {
+                  "energy": 0.0005805479679739955
+                },
+                "elapsed_ms": 1865
+              },
+              {
+                "id": "T06",
+                "groups": [
+                  1,
+                  2,
+                  3
+                ],
+                "parent": "T04",
+                "bytes": 43458,
+                "rmse": {
+                  "energy": 0.0005476756490458555
+                },
+                "elapsed_ms": 1830
+              }
+            ],
+            "frontier": [
+              "T00",
+              "T02",
+              "T04",
+              "T06"
+            ],
+            "status": "needs_new_holdout",
+            "validation_sha256": "7885a9623ebd8ae7adc5bb982a11e968fb928b437d9a23ee8a6782589ee76360"
+          }
+        },
+        "delivery": {
+          "verified": false
+        }
+      },
+      "sources": {
+        "ingest": "batch.json + report.json + continuation.json",
+        "delivery": "stamp.json（未核验）"
+      }
+    },
+    {
       "id": "split",
       "title": "NPU 编码器 → ARM 分类头",
       "facts": {

@@ -29,7 +29,7 @@ def intent(question):
         ("schedule_pairs", "同核.*分核|分核.*同核|(?:多次|复测|交替|重复|稳定).*(?:核|超时|调度|排队)|"
                            "(?:分核|超时|调度|排队).*(?:多次|复测|交替|重复|稳定)"),
         ("schedule", "超时|排队|绑核|分核|不同核|调度|核心掩码"),
-        ("ingest", "现场|回灌|批次|哪些样本是新|这批"),
+        ("ingest", "现场|回灌|批次|哪些样本是新|这批|续搜|沿用.*前沿"),
         ("partition", "留在.*CPU|切图|切点|拆图|前半段|后半段"),
         ("patch", "改.*节点|补丁|图适配|原图|改写"),
         ("rkllm", "困惑度|PPL|token|RKLLM|hybrid.rate|语言模型|显存"),
@@ -162,8 +162,11 @@ def render(op, data, question=""):
         if data.get("reasons"):
             text += "未满足 " + "、".join(data["reasons"]) + "。"
         if continuation := data.get("continuation"):
+            old = _ids(continuation["prior_frontier"])
+            new = _ids(continuation["frontier"])
+            items.append(("Pareto 前沿", old + " → " + new))
             text += (f"续搜消耗 {continuation['used']}/{continuation['budget']} 次编译，"
-                     "沿用原验证集，候选仍须独立复核。")
+                     f"沿用原验证集，前沿从 {old} 变为 {new}。候选仍须独立复核。")
     elif op == "delivery":
         text = ("已验证部署目录的验收戳、报告和模型哈希，可交付。" if data.get("verified")
                 else "没有可核验的部署目录和有效验收戳，不能确认可交付。")

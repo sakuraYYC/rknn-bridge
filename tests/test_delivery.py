@@ -335,6 +335,7 @@ def test_ingest_uses_frozen_winner_and_resumes_only_on_old_validation(tmp_path, 
                                                            "labels": {incoming.name: 1}})
     before = file_digest(accepted / "recommended.json")
     digest = read_json(accepted / "study.json")["splits"]["calibration"]["sha256"]
+    builds = []
 
     def fake_assess(recipe, manifest, **kwargs):
         from rknn_bridge.classification import attach
@@ -352,8 +353,9 @@ def test_ingest_uses_frozen_winner_and_resumes_only_on_old_validation(tmp_path, 
     def resume(plan, calibration, parent, filename, *, validation_dir):
         assert [Path(r[0]).name for r in calibration] == ["0.npy", "1.npy"]
         assert {tuple(np.load(f)[0]) for f in validation_dir.rglob("*.npy")} == {(3., 6.), (4., 5.)}
-        assert plan["hybrid_layers"] == ["a", "b"]
-        path = write_json_new(tmp_path / filename, {"samples": 2, "outputs": [{"name": "y", "rmse": .004}]})
+        builds.append(plan["hybrid_layers"])
+        path = write_json_new(tmp_path / f"{len(builds)}-{filename}",
+                              {"samples": 2, "outputs": [{"name": "y", "rmse": .004}]})
         path.with_suffix(".rknn").write_bytes(b"RKNN")
         yield path
 
@@ -368,6 +370,28 @@ def test_ingest_uses_frozen_winner_and_resumes_only_on_old_validation(tmp_path, 
     assert file_digest(accepted / "recommended.json") == before
     with pytest.raises(ValueError, match="重复"):
         field.ingest(accepted, [incoming], budget=0)
+    assert builds == [["a", "b"]]
+    np.save(incoming, np.array([[125., 165.]], np.float32))
+    batch2 = field.ingest(accepted, [incoming], labels=new_labels, budget=2)
+    more = read_json(batch2.parent / "continuation.json")
+    assert more["prior_frontier"] == extra["frontier"]
+    assert more["budget"] == 2 and more["used"] == 1  # No untested subsets remain.
+    assert more["trials"][0]["id"] == "T03" and builds == [["a", "b"], ["b"]]
+    study = deployment.accepted(accepted)[0]
+    assert [r["id"] for r in field.recover_trials(accepted, study)] == ["T00", "T01", "T02", "T03"]
+    assert file_digest(accepted / "recommended.json") == before
+    history = batch2.parent / "continuation.json"
+    for key, value in [("prior_sha256", "0" * 64), ("validation_sha256", "0" * 64),
+                       ("prior_frontier", ["T99"]), ("frontier", ["T99"]), ("used", True)]:
+        history.write_text(json.dumps(dict(more, **{key: value})))
+        with pytest.raises(ValueError):
+            field.recover_trials(accepted, study)
+    forged = dict(more, trials=[dict(more["trials"][0], groups=[0, 1])])
+    history.write_text(json.dumps(forged))
+    with pytest.raises(ValueError, match="重复组合"):
+        field.recover_trials(accepted, study)
+    history.write_text(json.dumps(more))
+    assert not any("recommended" in p.name for p in batch2.parent.iterdir())
     (accepted / "field-block.json").unlink()
     with pytest.raises(ValueError, match="回灌记录未通过"):
         deployment.ship(accepted, tmp_path / "attempt", holdout=tmp_path / "source/hold.txt")

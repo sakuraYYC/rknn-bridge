@@ -76,7 +76,7 @@ def _safe(root, filename):
     return read_json(path)
 
 
-def _experiment(root):
+def _experiment(root, *, scope=None):
     files = {p.name for p in root.iterdir() if p.is_file() and not p.is_symlink()}
     data = {}
     if "study.json" in files:
@@ -128,7 +128,7 @@ def _experiment(root):
         patch.pop("search", None)
         data["patch"] = ("patch.json", patch)
     elif "batch.json" in files:
-        from .field import validate_batch
+        from .field import validate_batch, validate_continuation
         batch = _safe(root, "batch.json")
         report = _safe(root, "report.json")
         if file_digest(root / "report.json") != batch["report_sha256"]:
@@ -136,9 +136,12 @@ def _experiment(root):
         validate_batch(batch, report)
         if "continuation.json" in files:
             history = _safe(root, "continuation.json")
-            if (batch["passed"] or history["used"] != len(history["trials"])
-                    or not 0 <= history["used"] <= history["budget"] or history["status"] != "needs_new_holdout"):
-                raise ValueError("续搜预算或复核状态不一致。")
+            validate_continuation(batch, history)
+            parent = root.parent.parent
+            if (scope and root.parent.name == "field-batches" and parent.resolve().is_relative_to(scope)
+                    and (parent / "study.json").is_file()):
+                from .field import recover_trials
+                recover_trials(parent, validate_study(_safe(parent, "study.json")))
             batch["continuation"] = history
         data["ingest"] = ("batch.json", batch)
     elif "rkllm.json" in files:
@@ -268,5 +271,5 @@ class Library:
     def _load(self, key, folder):
         if not folder.resolve(strict=True).is_relative_to(self.root):
             raise ValueError("记录位置已变化。")
-        data = _experiment(folder)
+        data = _experiment(folder, scope=self.root)
         return make_record(key, folder.name, data)

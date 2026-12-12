@@ -202,13 +202,9 @@ def ship(root, output, *, holdout, labels=None, samples=(1,), include_simulator=
     verified_readback(root, study, compiler)
     if (root / "field-block.json").exists():
         raise ValueError("现场批次未通过复核，须用独立数据重新验收。")
-    for batch in (root / "field-batches").glob("*/batch.json"):
-        from .field import validate_batch
-        report = batch.parent / "report.json"
-        if batch.is_symlink() or report.is_symlink() or batch.parent.is_symlink():
-            raise ValueError("回灌记录不允许通过符号链接挂入。")
-        data = validate_batch(read_json(batch), read_json(report), study=study)
-        if not data["passed"] or data["report_sha256"] != file_digest(report):
+    from .field import past_batches
+    for _, data in past_batches(root, study):
+        if not data["passed"]:
             raise ValueError("回灌记录未通过，拒绝装配。")
     classes = study["confirmation"].get("classification", {}).get("classes")
     names = read_json(labels) if labels else [str(i) for i in range(classes or 0)]

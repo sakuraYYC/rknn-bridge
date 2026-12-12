@@ -2,6 +2,7 @@
 
 import math
 from pathlib import Path
+import re
 from subprocess import CalledProcessError
 import tempfile
 import time
@@ -15,9 +16,10 @@ from .json_input import canonical_digest, read_json
 from .plan import read_dataset
 from .preprocessing import prepare_one
 from .recipe import read_recipe, save_recipe, write_json_new
+from .report_checks import _output_errors
 from .runner import worker_result
 from .search import MAX_BUDGET, layer_names, next_groups, rank
-from .study import decide
+from .study import _errors, _sha256, _uint, validate_limits
 from .validation import _read_tensor, prepare_validation, tensor_keys
 
 FEATURES = ("mean", "std", "min", "max", "mean_absolute_difference")
@@ -59,14 +61,47 @@ def _old_splits(root, plan, study, calibration):
             seen.update(t.hex() for t in tensor_keys(materialized, plan["inputs"], False, prepared=True))
             if name == "validation":
                 validation = rows
-    for prior in (root / "field-batches").glob("*/batch.json"):
-        if prior.parent.is_symlink() or prior.is_symlink():
-            raise ValueError("历史批次不允许使用符号链接。")
-        doc = read_json(prior)
-        if doc["batch"] != prior.parent.name or doc["artifact_sha256"] != study["artifact_sha256"]:
-            raise ValueError("历史批次与冻结模型不一致。")
+    return seen, validation, recover_trials(root, study, seen)
+
+
+def recover_trials(root, study, seen=None):
+    previous = []
+    seen = set() if seen is None else seen
+    for folder, doc in past_batches(root, study):
+        if seen.intersection(doc["sample_hashes"]):
+            raise ValueError("历史回灌样本与其他批次或原始数据重复。")
         seen.update(doc["sample_hashes"])
-    return seen, validation
+        path = folder / "continuation.json"
+        if path.is_symlink():
+            raise ValueError("续搜记录不允许使用符号链接。")
+        if path.exists():
+            history = read_json(path)
+            validate_continuation(doc, history)
+            if history["used"]:
+                previous.append(history)
+    return replay_frontiers(study, previous)
+
+
+def past_batches(root, study):
+    """Validate the whole batch before it can authorize shipment or inform another search."""
+    parent = root / "field-batches"
+    recipe = root / "recommended.json"
+    if parent.is_symlink() or recipe.is_symlink():
+        raise ValueError("历史批次不允许使用符号链接。")
+    recipe_hash = file_digest(recipe)
+    for folder in sorted(parent.glob("*")):
+        if folder.is_symlink():
+            raise ValueError("历史批次不允许使用符号链接。")
+        if not folder.name.startswith("B-") and not (folder / "batch.json").is_file():
+            continue
+        metadata, report = folder / "batch.json", folder / "report.json"
+        if metadata.is_symlink() or report.is_symlink() or not metadata.is_file() or not report.is_file():
+            raise ValueError("历史回灌批次不完整或含有符号链接。")
+        batch = validate_batch(read_json(metadata), read_json(report), study=study)
+        if (batch["batch"] != folder.name or batch["report_sha256"] != file_digest(report)
+                or batch["recipe_sha256"] != recipe_hash):
+            raise ValueError("历史批次与评估报告或冻结配方不一致。")
+        yield folder, batch
 
 
 def validate_batch(batch, report, *, study=None):
@@ -74,15 +109,30 @@ def validate_batch(batch, report, *, study=None):
     from .classification import summarize
 
     hashes = batch["sample_hashes"]
+    if not isinstance(hashes, list) or not hashes or not all(_sha256(v) for v in hashes):
+        raise ValueError("历史批次缺少有效的张量指纹。")
     expected = "B-" + canonical_digest([batch["artifact_sha256"], hashes])[:16]
     run = report["candidate"]
     if (batch["kind"] != "ingest" or batch["schema_version"] != 1 or batch["batch"] != expected
             or report["validation_manifest"] != expected or batch["model_sha256"] != report["model_sha256"]
             or run["calibration_content_sha256"] != batch["calibration_sha256"]
-            or run["validation_rows_matching_calibration_tensors"] != 0 or not hashes or len(hashes) != len(set(hashes))
-            or run["samples"] != len(hashes) or batch["new_samples"] != list(range(1, len(hashes) + 1))
+            or run["validation_rows_matching_calibration_tensors"] != 0 or len(hashes) != len(set(hashes))
+            or run["samples"] != len(hashes) or not isinstance(batch["new_samples"], list)
+            or not all(type(i) is int and i == n for n, i in enumerate(batch["new_samples"], 1))
+            or len(batch["new_samples"]) != len(hashes)
             or len(batch["transforms"]) != len(hashes) or batch["replay_builds"] != 1):
         raise ValueError("回灌批次编号、样本或冻结输入有误。")
+    shift = batch["distribution"]
+    threshold = shift["threshold"]
+    if (shift["features"] != list(FEATURES) or type(threshold) not in (float, int)
+            or not 0 < threshold < math.inf or not isinstance(shift["shifted"], list)):
+        raise ValueError("现场偏移统计或阈值无效。")
+    last = 0
+    for row in shift["shifted"]:
+        if (not _uint(row["sample"], last + 1, len(hashes)) or row["feature"] not in FEATURES
+                or type(row["z"]) not in (float, int) or not threshold < row["z"] < math.inf):
+            raise ValueError("偏移样本的编号或偏移量不匹配。")
+        last = row["sample"]
     limits = batch["limits"]
     cap = batch.get("max_new_errors", 0)
     needs_labels = batch.get("requires_labels", False)
@@ -92,9 +142,9 @@ def validate_batch(batch, report, *, study=None):
                   or study["model_sha256"] != batch["model_sha256"]
                   or study["splits"]["calibration"]["sha256"] != batch["calibration_sha256"]):
         raise ValueError("现场批次的模型、校准或验收条件与原实验不符。")
-    rmse = {v["name"]: v["rmse"] for v in run["outputs"]}
-    if (not rmse or any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in rmse.values())
-            or type(cap) is not int or cap < 0 or type(needs_labels) is not bool):
+    rmse = _output_errors(run)
+    validate_limits(limits, rmse)
+    if type(cap) is not int or cap < 0 or type(needs_labels) is not bool:
         raise ValueError("回灌批次的判定指标无效。")
     reasons = [k for k, limit in limits["rmse"].items() if rmse[k] > limit]
     errors = None
@@ -129,9 +179,56 @@ def next_frontier(study, trials):
     return option, None
 
 
-def resume(study, plan, calibration, dataset, validation, budget, output):
+def validate_continuation(batch, history):
+    if (batch["passed"] or history.get("status") != "needs_new_holdout"
+            or not _uint(history.get("budget"), 0, MAX_BUDGET)
+            or not _uint(history.get("used"), 0, history["budget"])
+            or not isinstance(history.get("trials"), list) or history["used"] != len(history["trials"])
+            or not _sha256(history.get("validation_sha256"))
+            or history.get("batch", batch["batch"]) != batch["batch"]):
+        raise ValueError("续搜预算或复核状态不一致。")
+    for key in ("prior_frontier", "frontier"):
+        ids = history.get(key)
+        if (not isinstance(ids, list) or not ids
+                or any(not isinstance(t, str) or not re.fullmatch(r"T[0-9]{2,}", t) for t in ids)
+                or len(ids) != len(set(ids))):
+            raise ValueError("续搜的 Pareto 前沿编号无效。")
+
+
+def replay_frontiers(study, previous):
+    """Recover the deterministic expansion order. Do not rank holdout or field metrics."""
+    trials = list(study["trials"])
+    try:
+        ordered = sorted(previous, key=lambda h: int(h["trials"][0]["id"][1:]))
+        for entry in ordered:
+            if (entry["validation_sha256"] != study["splits"]["validation"]["sha256"]
+                    or entry["prior_frontier"] != rank(trials, study["limits"])["frontier"]
+                    or ("prior_sha256" in entry and entry["prior_sha256"] != canonical_digest(trials))):
+                raise ValueError("续搜记录的验证集或前沿与已有实验不一致。")
+            for row in entry["trials"]:
+                indices, parent = next_frontier(study, trials)
+                if (indices is None or row["id"] != f"T{len(trials):02d}" or row["parent"] != parent
+                        or canonical_digest(row["groups"]) != canonical_digest(indices)
+                        or not _uint(row["elapsed_ms"])):
+                    raise ValueError("历史续搜存在重复组合、跳号或前沿来源不匹配。")
+                if "error" in row:
+                    if (row["error"] not in ("ValueError", "RuntimeError", "CalledProcessError", "GraphImportError")
+                            or "bytes" in row or "rmse" in row):
+                        raise ValueError("历史续搜的失败记录不完整。")
+                else:
+                    _errors(row["rmse"], trials[0]["rmse"])
+                    if not _uint(row["bytes"], 1):
+                        raise ValueError("历史续搜的模型大小无效。")
+                trials.append(row)
+            if entry["frontier"] != rank(trials, study["limits"])["frontier"]:
+                raise ValueError("续搜后的 Pareto 前沿与复算结果不一致。")
+    except (KeyError, TypeError, IndexError) as exc:
+        raise ValueError("历史续搜记录不完整。") from exc
+    return trials
+
+
+def resume(study, plan, calibration, dataset, validation, budget, output, *, prior):
     """No field manifest or sample path is passed to this routine or its SDK process."""
-    prior = study["trials"]
     trials = list(prior)
     plan = dict(plan, quant_mode="ptq")
     plan.pop("hybrid_layers", None)
@@ -157,14 +254,16 @@ def resume(study, plan, calibration, dataset, validation, budget, output):
                     metrics = read_json(path)
                     if metrics["samples"] != len(validation):
                         raise ValueError("续搜样本数不匹配。")
-                    row.update(bytes=path.with_suffix(".rknn").stat().st_size,
-                               rmse={m["name"]: m["rmse"] for m in metrics["outputs"]})
+                    values = _output_errors(metrics)
+                    _errors(values, trials[0]["rmse"])
+                    row.update(bytes=path.with_suffix(".rknn").stat().st_size, rmse=values)
             except (ValueError, RuntimeError, CalledProcessError) as exc:
                 row["error"] = type(exc).__name__
             row["elapsed_ms"] = round(1000 * (time.perf_counter() - start))
             trials.append(row)
     ranked = rank(trials, study["limits"])
-    return {"budget": budget, "used": len(trials) - len(prior), "prior_frontier": decide(study)["frontier"],
+    return {"budget": budget, "used": len(trials) - len(prior), "batch": output.name,
+            "prior_sha256": canonical_digest(prior), "prior_frontier": rank(prior, study["limits"])["frontier"],
             "trials": trials[len(prior):], "frontier": ranked["frontier"], "status": "needs_new_holdout",
             "validation_sha256": study["splits"]["validation"]["sha256"]}
 
@@ -182,7 +281,7 @@ def ingest(root, sources, *, labels=None, threshold=3.0, budget=2):
         raise ValueError("冻结模型或校准数据发生变化，禁止回灌。")
     if len(plan["inputs"]) != 1 or not sources:
         raise ValueError("现场回灌目前支持单输入图像、录音或张量批次。")
-    seen, validation = _old_splits(root, plan, study, calibration)
+    seen, validation, prior = _old_splits(root, plan, study, calibration)
     paths = [Path(p).resolve(strict=True) for p in sources]
     media, port = compiler.get("media"), plan["inputs"][0]
     baseline = [features(_read_tensor(row[0], port, study["resize"])) for row in calibration]
@@ -238,11 +337,12 @@ def ingest(root, sources, *, labels=None, threshold=3.0, budget=2):
             report["candidate"]["recipe"] = "recommended.json"
             write_json_new(stage / "report.json", report)
             batch["report_sha256"] = file_digest(stage / "report.json")
+            validate_batch(batch, report, study=study)
             write_json_new(stage / "batch.json", batch)
     if reasons:
         if not (root / "field-block.json").exists():
             write_json_new(root / "field-block.json", {"batch": batch_id, "reasons": reasons})
         if reasons != ["missing_labels"]:
-            history = resume(study, plan, calibration, dataset, validation, budget, folder)
+            history = resume(study, plan, calibration, dataset, validation, budget, folder, prior=prior)
             write_json_new(folder / "continuation.json", history)
     return folder / "batch.json"

@@ -1,4 +1,4 @@
-"""Deterministic, one-second energy test and two new audio batches. No microphone needed."""
+"""Deterministic, one-second energy test and three audio batches. No microphone needed."""
 
 import argparse
 from pathlib import Path
@@ -24,7 +24,8 @@ def prepare(folder):
     (folder / "holdout.txt").write_text("\n".join(names) + "\n", encoding="ascii")
     # Use a near-full-scale square wave as a controlled distribution shift.
     for name, signal in (("held", np.sin(2 * np.pi * 497 * np.arange(RATE) / RATE) * .453),
-                         ("clipped", np.sign(np.sin(2 * np.pi * 485 * np.arange(RATE) / RATE)) * .995)):
+                         ("clipped", np.sign(np.sin(2 * np.pi * 485 * np.arange(RATE) / RATE)) * .995),
+                         ("clipped-2", np.sign(np.sin(2 * np.pi * 571 * np.arange(RATE) / RATE)) * .98)):
         with wave.open(str(folder / f"{name}.wav"), "wb") as audio:
             audio.setparams((1, 2, RATE, RATE, "NONE", "not compressed"))
             audio.writeframes(np.rint(signal * 32768).astype("<i2").tobytes())
