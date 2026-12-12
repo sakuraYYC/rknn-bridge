@@ -65,6 +65,51 @@ def test_different_preprocessing_fails_before_compilation(experiment, monkeypatc
     sdk.assert_not_called()
 
 
+def test_tensor_overlap_and_strict_mode_on_unreadable_calibration(experiment, monkeypatch):
+    from PIL import Image
+    from rknn_bridge.lab_report import summarize_report
+    from rknn_bridge.report_checks import check_report
+
+    @contextmanager
+    def sdk(plan, samples, parent, filename, validation_dir):
+        artifact = validation_dir / "mock.json"
+        artifact.write_text(json.dumps({"samples": 1, "outputs": [
+            {"name": "y", "rmse": 0.01, "worst_sample": 1}]}))
+        yield artifact
+
+    monkeypatch.setattr(assessment, "worker_result", sdk)
+    path = experiment / "report.json"
+    (experiment / "cal.txt").write_text("cal.png")
+    config = json.loads((experiment / "mixed.json").read_text())
+    # Explicit Conv makes the input layout unambiguous for the host.
+    m = onnx.load(experiment / "m.onnx")
+    m.graph.initializer.append(helper.make_tensor("w", TensorProto.FLOAT, [3, 3, 2, 2], [0.] * 36))
+    del m.graph.node[:]
+    m.graph.node.append(helper.make_node("Conv", ["x", "w"], ["y"]))
+    onnx.save(m, experiment / "cal.onnx")
+    recipe = experiment / "image.json"
+    recipe.write_text(json.dumps({**config, "model": "cal.onnx"}))
+    for size in (2, 4):
+        # The SDK accepts this image in the mock. The host can compare it
+        # against the NPY validation tensor only at the original resolution.
+        Image.new("RGB", (size, size)).save(experiment / "cal.png")
+        report = assessment.assess(recipe, experiment / "val.txt")
+        path.write_text(json.dumps(report))
+        run = report["candidate"]
+        assert run["validation_rows_matching_calibration_content"] == 0
+        summary = summarize_report(report)
+        if size == 2:
+            assert run["validation_rows_matching_calibration_tensors"] == 1
+            assert summary["overlap_rows"] == 1 and summary["overlap_basis"] == "tensors"
+            assert not check_report(path, disjoint=True)["passed"]
+            assert cli.main(["check-report", str(path), "--require-tensor-disjoint"]) == 3
+        else:
+            assert run["validation_rows_matching_calibration_tensors"] is None
+            assert summary["overlap_basis"] == "files"
+            assert cli.main(["check-report", str(path), "--require-tensor-disjoint"]) == 1
+            assert check_report(path, disjoint=True)["passed"]
+
+
 def test_replay_uses_saved_target_and_selectors(experiment, monkeypatch):
     sdk = Mock(return_value=experiment / "mixed.rknn")
     monkeypatch.setenv("RKNN_TARGET", "rv1126")

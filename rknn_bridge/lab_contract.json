@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RKNN Bridge offline answer v1",
+  "type": "object",
+  "required": ["schema_version", "kind", "mode", "status", "answer", "actions", "sources", "question_sha256"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "question_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "study_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "requested_limits": {"type": "object", "required": ["rmse"]},
+    "kind": {"enum": ["knowledge", "study"]},
+    "mode": {"enum": ["llm", "rules", "extractive"]},
+    "status": {"enum": ["answered", "insufficient_evidence", "fallback"]},
+    "answer": {"type": "string", "minLength": 1},
+    "model": {"type": "string", "minLength": 1},
+    "elapsed_ms": {"type": "integer", "minimum": 0},
+    "fallback_reason": {"type": "string"},
+    "action": {"enum": ["inspect", "plan", "dataset", "layers", "tune", "evaluate", "board", "none"]},
+    "operation": {"enum": ["selection", "one_group", "ptq_size", "interaction", "holdout", "board", "benchmark"]},
+    "comparison": {
+      "type": "object", "required": ["scale", "test_rows", "test_sha256", "model_sha256", "methods", "equalization"],
+      "properties": {
+        "scale": {"type": "integer", "minimum": 1},
+        "test_rows": {"type": "integer", "minimum": 1},
+        "methods": {"type": "object", "required": ["ptq", "auto-hybrid", "tune", "cle-ptq"]},
+        "equalization": {"type": "object", "required": ["model_sha256", "verification", "pairs"]}
+      }
+    },
+    "strategy_replay": {"type": "object", "required": ["sensitivity", "greedy"]},
+    "ablation": {
+      "type": "object", "required": ["combination", "removals"],
+      "properties": {
+        "combination": {"type": "string", "pattern": "^T[0-9]{2,3}$"},
+        "removals": {
+          "type": "array", "minItems": 2,
+          "items": {
+            "type": "object", "required": ["removed_group", "without", "status"],
+            "properties": {
+              "removed_group": {"type": "string"},
+              "without": {"type": ["string", "null"]},
+              "status": {"enum": ["measured", "failed", "unmeasured"]},
+              "feasible": {"type": "boolean"},
+              "bytes_delta": {"type": "integer"},
+              "rmse_delta": {"type": "object", "additionalProperties": {"type": "number"}}
+            },
+            "if": {"properties": {"status": {"const": "measured"}}},
+            "then": {"required": ["feasible", "bytes_delta", "rmse_delta"], "properties": {"without": {"type": "string"}}}
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array", "items": {
+        "type": "object", "required": ["id", "label", "value"],
+        "properties": {"id": {"type": "string"}, "label": {"type": "string"}, "value": {"type": "string"}}
+      }
+    },
+    "proposed_limits": {"type": ["object", "null"]},
+    "retrieved": {"type": "integer", "minimum": 0, "maximum": 8},
+    "actions": {
+      "type": "array",
+      "items": {"type": "object", "required": ["id", "title", "detail"]}
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "kind", "document", "page", "lines", "sha256", "excerpt", "score"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^K[1-8]$"},
+          "kind": {"enum": ["guide", "case", "local"]},
+          "title": {"type": "string"},
+          "document": {"type": "string"},
+          "lines": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2},
+          "page": {"type": ["integer", "null"], "minimum": 1},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "score": {"type": ["number", "null"], "minimum": 0},
+          "match": {"enum": ["scale", "class"]},
+          "excerpt": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["ref", "text"],
+        "properties": {"ref": {"type": "string", "pattern": "^K[1-8]$"}, "text": {"type": "string"}}
+      }
+    },
+    "decision": {
+      "type": "object",
+      "required": ["selected", "recommended", "limits", "coverage", "status", "preview", "feasible", "frontier", "violations"],
+      "properties": {
+        "status": {"enum": ["confirmed", "validation_only", "preview", "rejected", "no_match"]},
+        "selected": {"type": ["string", "null"]},
+        "recommended": {"type": ["string", "null"]},
+        "preview": {"type": "boolean"},
+        "coverage": {"type": "object", "required": ["attempted", "failed", "exhaustive", "search_space"]}
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"mode": {"const": "llm"}}}, "then": {"required": ["model", "elapsed_ms"]}},
+    {"if": {"properties": {"status": {"const": "fallback"}}}, "then": {"required": ["fallback_reason"]}},
+    {"if": {"properties": {"kind": {"const": "knowledge"}}},
+      "then": {"required": ["action", "claims", "retrieved"]},
+      "else": {"required": ["operation", "decision", "study_sha256", "requested_limits", "proposed_limits", "evidence"]}}
+  ]
+}

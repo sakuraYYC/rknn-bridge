@@ -118,12 +118,16 @@ def save_recipe(path, plan, dataset=None):
 
 def write_json_new(path, value):
     """Atomically publish a new UTF-8 JSON file alongside existing user files."""
+    payload = json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    return write_text_new(path, payload)
+
+
+def write_text_new(path, payload):
     path = Path(path).absolute()
     if os.path.lexists(path):
-        raise FileExistsError(f"JSON 文件已存在：{path}")
-    payload = json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+        raise FileExistsError(f"文件已存在：{path}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, staging = tempfile.mkstemp(dir=path.parent, prefix=".rknn-json-", suffix=".tmp")
+    fd, staging = tempfile.mkstemp(dir=path.parent, prefix=".rknn-text-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
             stream.write(payload)

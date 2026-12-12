@@ -1,25 +1,66 @@
 # RKNN Bridge
 
-给定一个 ONNX 模型和一块目标板，用一条命令生成对应的 `.rknn`。程序读取图的输入、输出和 opset，根据目标 SoC 选择固定版本的瑞芯微编译器，并在独立的 Linux 容器中运行。开发机可以使用 Windows 或 Linux。
+RKNN Bridge 面向 Windows 和 Linux 开发机，按目标芯片选择隔离的瑞芯微编译器，将 ONNX 转成 RKNN。给出精度要求和编译预算后，工具可以搜索混合精度分支，在未参与选优的数据上复核，并导出可重放配方。可选的本地 Qwen 用来查询文档、选择分析工具和复算已有实验。
 
-## 端侧诊断工作台（0.6.0）
+## 先看一个能复现的问题
 
-想知道保留某个分支的高精度是否值得？导入 `evaluate` 报告，选择输出并填写允许的 RMSE 上限。工作台按输出名对齐两套方案，重新计算差值，列出最差样本和校准集重叠情况。也可以直接载入双输出示例，试着将灰度分支的上限从 `0.05` 收紧到 `0.01`。
+一个手写数字分类器的三个分组单独提高精度都未达到误差目标。将其中两组一起提高精度，验证集 logits RMSE 从 0.13180 降至 0.00635，重新编译后的留出集 RMSE 为 0.00191。再用 245 个带标签样本对照，PTQ 答对 227 个，SDK 默认自动混合量化答对 228 个，预算搜索答对 235 个。
+
+如果允许改写 ONNX 权重，先对 ReLU 两侧做[跨层均衡](docs/equalization.md)，再做普通 PTQ，同样答对 235 个，文件比搜索方案小 4,659 字节。搜索方案的验证误差更低。工作台保留了两条路径的证据和逐例新增错误。
+
+**实验边界**　这是在一个隐藏通道放大 32 倍、下游权重同步补偿的压力模型上测得的。普通模型直接用 PTQ 也答对 235 个。结果来自 RK3588 的 Toolkit2 PC 模拟器，板端性能仍需实测。
+
+**换成公开 CNN 会怎样？** [MNIST-12 的 10,000 张实测](docs/mnist-audit.md)保留了原始权重。三个对照的 Top-1 都是 98.90%，但量化后相对 ONNX 纠正两例，又新增两例错误。独立复核时，一个样本贡献了 32.92% 的平方误差，入选方案因整体 RMSE 超限被驳回。工作台可查看逐类召回率、错例行号和完整的候选记录。
+
+[三分钟演示](docs/showcase.md) · [真实编译与搜索算法](docs/precision-search.md) · [本地 Qwen、知识库与 JSON 接口](docs/offline-qa.md) · [录音和报告](docs/voice-lab.md)
+
+![手写数字压力实验。单组均超限，组合方案在独立留出集复核通过](docs/lab-search.png)
+
+## 本地工作台（0.7.0 源码版）
+
+在仓库根目录运行以下命令，打开终端显示的本机地址。启动后可直接查看手写数字压力曲线、MNIST CNN 和双输出实验，无需 Docker、开发板或大模型。
 
 ```console
 python -m pip install .
-rknn-bridge voice-lab
+python -m rknn_bridge voice-lab
 ```
 
-在仓库根目录运行以上命令，打开终端显示的本机地址。需要分析录音时，加 `--build` 用 CMake 和 C++17 编译器构建探针，或用 `--probe` 指定现成的可执行文件。内置削波示例支持一键降低采集增益并复测。配套的 `voice-demo` 会生成帧能量 ONNX、校准集和独立验证集。
+在“精度实验”中展开“压力曲线”，切换 1 到 128 倍的八档实测记录，对比四种量化方案。点图例可以隐藏重叠的曲线。把 FP16 组数上限从 2 改为 1，查看超限原因。切到双输出示例可以分别修改每个输出的上限。变更条件只预览已测数据，原始独立复核结论保持不变。分析对象切换到“本地知识库”后，回答可展开原文和位置，还能下载 JSON。
 
-本机 Ollama 已安装 Qwen3 8B 时，运行 `rknn-bridge voice-lab --model qwen3:8b`。也可以使用 `qwen2.5:3b`。程序负责测量和判定阈值，模型结合实测证据和手册解释取舍、选择复测方法与控制变量，并回答追问。模型不可用时仍可查看规则结论，导出带证据的 Markdown 记录。[演示、实测与 HTTP API](docs/voice-lab.md) · [Windows 演示包说明](docs/windows-demo.md)
+已在本机部署 Qwen3 8B 时，用下面的命令接入。工作台复算候选、检查阈值，Qwen 从允许的分析操作和检索到的证据句中选择。还可以加 `--knowledge-dir` 指定本地资料目录。
+
+```console
+python -m rknn_bridge voice-lab --model qwen3:8b
+python -m rknn_bridge ask "两个分支都用 FP16 后文件有多大？" --model qwen3:8b
+python -m rknn_bridge ask "与 SDK 自动混合量化相比，准确率和体积怎样？" --digits 32 --model qwen3:8b --require-llm -o rknn-answer-demo.json
+python -m rknn_bridge check-answer rknn-answer-demo.json --digits 32 --question "与 SDK 自动混合量化相比，准确率和体积怎样？" --expect-operation benchmark --require-llm
+python -m rknn_bridge ask "最多保留一个高精度分支，还能达标吗？" --study rknn_bridge/lab_study.json
+```
+
+`check-answer` 无需模型服务。它用原始问题与当前知识库重新定位证据，或按实验记录重算分析结果。更改过的数字、错误的实验和工具选择不符会导致验收失败。[离线安装、PDF 引用、HTTP 接口与评测错题](docs/offline-qa.md)
+
+### 从零运行搜索
+
+启动本地 Linux Docker 引擎后执行下面两条命令。首次使用会按需构建 Toolkit2 镜像。仅准备 ONNX、数据和基线配方可给第一条命令加 `--prepare-only`，无需 Docker。
+
+```console
+python -m rknn_bridge tune-demo -o trial
+python -m rknn_bridge review-study trial/search/study.json --require-confirmed --verify-model trial/search/recommended.rknn
+```
+
+### 量化报告和录音对比
+
+选“MNIST · 1 万张”，查看第 3559 组发生了什么。点“查看 CNN 留出复核”，核对为什么验证达标的方案没有推荐模型。还可把报告导出为本地知识库案例，按案例名和类别查询。用自己的报告做自动验收时，可给 `check-report` 加 `--max-recall-drop 5=0` 限制真实类别 5 相对 ONNX 的召回率下降。
+
+想知道保留某个分支的高精度是否值得？导入 `evaluate` 报告，选择输出并填写允许的 RMSE 上限。工作台按输出名对齐两套方案，重新计算差值，列出最差样本和校准集重叠情况。也可以直接载入双输出示例，试着将灰度分支的上限从 `0.05` 收紧到 `0.01`。
+
+需要分析录音时，给 `voice-lab` 加 `--build` 用 CMake 和 C++17 编译器构建探针，或用 `--probe` 指定现成的可执行文件。内置削波示例支持一键降低采集增益并复测。配套的 `voice-demo` 会生成帧能量 ONNX、校准集和独立验证集。[演示、实测与 HTTP API](docs/voice-lab.md) · [Windows 演示包说明](docs/windows-demo.md)
 
 ![工作台用四组验证输入比较两个输出，并按所选输出的 RMSE 上限核验结果](docs/lab-quantization.png)
 
 ## 第一次转换
 
-宿主机需要 Python 3.10 或以上。如果手头已经有 ONNX 模型，可以从 [GitHub Releases](https://github.com/sakuraYYC/rknn-bridge/releases/latest) 的 Assets 下载 `.whl`。在下载目录安装对应文件，下面以 0.5.0 为例。
+宿主机需要 Python 3.10 或以上。基础转换也可使用 [GitHub Releases](https://github.com/sakuraYYC/rknn-bridge/releases/latest) 的 `.whl`。下面以 0.5.0 为例，该旧包不含精度搜索和本地知识库。如果已安装当前源码版，请跳过第一行。
 
 ```console
 python -m pip install ./rknn_bridge-0.5.0-py3-none-any.whl
@@ -88,8 +129,10 @@ rknn-bridge quantize detector.onnx --target rk3588
 ```
 
 1. **准备校准样本。** 在系统文件选择器中批量选图，或输入图片目录。程序递归读取 JPEG、PNG 和 BMP，检查图片能否解码，按文件内容去重，将原始图片和 `dataset.txt` 保存到新目录。下次可以直接复用这份清单。多输入模型使用已有清单，每行按输入顺序配对样本。
-2. **选择量化方式。** 全模型训练后量化（PTQ）使用统一的基础量化设置。混合量化允许为不同层请求不同精度。向导根据芯片显示可用的数据类型、校准算法和量化粒度，回车使用 SDK 默认值。
-3. **选择分支。** 在混合量化模式下，SDK 先校准并列出编译器能设置精度的层。可选择“这些层用基础量化”或“这些层用高精度”。单层输入编号，多层可输入 `1,3-5`。若分类头各层的名称都以 `/head/cls/` 开头，一次输入 `/head/cls/*` 即可选中该前缀下的候选层。程序会列出选中的层名。SDK 优化、融合会改变层名；日志中的最终算子表可用于核对实际精度。
+2. **选择量化方式。** 全模型训练后量化（PTQ）使用统一的基础量化设置。手动混合量化允许为不同层请求不同精度。部分 Toolkit2 目标还支持 SDK 自动混合量化（`auto-hybrid`）。向导按芯片列出数据类型、校准算法和量化粒度，回车使用 SDK 默认值。
+3. **手动指定分支。** 选择手动混合量化时，SDK 先校准并列出编译器能设置精度的层。可选择“这些层用基础量化”或“这些层用高精度”。单层输入编号，多层可输入 `1,3-5`。若分类头各层的名称都以 `/head/cls/` 开头，一次输入 `/head/cls/*` 即可选中该前缀下的候选层。程序会列出选中的层名。SDK 优化、融合会改变层名，日志中的最终算子表可用于核对实际精度。
+
+`--quant-mode auto` 根据是否提供校准清单决定是否做 PTQ。`--quant-mode auto-hybrid` 让已支持的 Toolkit2 平台按 SDK 默认阈值自动混合量化。要指定每个输出的误差上限和编译次数，使用 [`tune` 的预算搜索与独立复核](docs/precision-search.md)。
 
 ### 单独制作数据集
 
@@ -156,7 +199,7 @@ rknn-bridge evaluate hybrid.json --against ptq.json --validation images/validati
 rknn-bridge replay hybrid.json -o heads.rk3588.rknn
 ```
 
-**看报告。** 每个 ONNX 输出都有平均绝对误差（MAE）、均方根误差（RMSE）、最大绝对误差、余弦相似度，以及单样本 MAE 最差的样本编号和文件路径。给出 `--against` 时，程序对两套配置复用同一批输入张量，报告中 `rmse_delta` 是当前方案减去基线的 RMSE，负数表示该输出更接近 ONNX。误差按输出统计，每个输出保留原有数值单位。报告还记录模型、校准数据、验证张量的 SHA-256，并统计校准与验证中整组输入字节相同的样本数。
+**看报告。** 每个 ONNX 输出都有平均绝对误差（MAE）、均方根误差（RMSE）、最大绝对误差、余弦相似度，以及单样本 MAE 最差的样本编号和文件路径。给出 `--against` 时，程序对两套配置复用同一批输入张量，报告中 `rmse_delta` 是当前方案减去基线的 RMSE，负数表示该输出更接近 ONNX。误差按输出统计，每个输出保留原有数值单位。报告还记录模型、校准数据、验证张量的 SHA-256。校准样本可按相同约定解码时，会比较整组张量的字节内容，识别例如 PNG 和 NPY 保存的相同输入。
 
 从 0.4.0 起，可以在开发机或 CI 中对已有报告执行 `check-report`，包括 0.3.0 生成的报告。这个例子要求灰度头的 RMSE 不超过 0.05、边缘头的 RMSE 不高于基线，并检查两种配置的校准集与验证集是否存在整行内容相同的样本。
 
@@ -165,6 +208,8 @@ rknn-bridge check-report comparison.json --max-rmse "luma/result=0.05" --max-rms
 ```
 
 每个输出可用各自的上限。请按模型的输出单位和业务容忍度设定阈值。命令将实际值、上限和判定写成 JSON。全部通过返回 0，超限返回 3，报告或规则无效返回错误。检查已有报告无需 Docker。
+
+`--require-disjoint` 优先检查张量，遇到旧报告或无法按模型约定解码的校准集时退回文件字节比较，`basis` 会注明依据。使用 `--require-tensor-disjoint` 可要求必须有张量级证据。分类任务可传 `evaluate --class-labels labels.json`，用 `check-report --min-top1 0.90 --max-top1-drop 0.02 --max-regressions 2` 同时限制准确率、相对 ONNX 的降幅和新增错误数。[标签格式、对照设计与自动验收](docs/precision-search.md)
 
 **准备输入。** 单张图片可用于布局已知、batch 为 1、通道数为 1 或 3 的四维输入。默认要求图片尺寸与输入一致；`--resize` 允许双线性拉伸。需要 letterbox、特殊通道顺序、特征向量或多输入配对时，用按原始 ONNX 轴序、类型准备的 `.npy`，每组一行。验证数据应处在配置的 mean/std **之前**的数值域，评估器会在 ONNX 参考端计入同一项外部归一化。提供给程序的图像或数组应与实际部署的前处理一致。
 

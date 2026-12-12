@@ -8,3 +8,6 @@ build/
 *.onnx
 *.rknn
 .rknn-*/
+local-knowledge/
+*.case.md
+rknn-answer-*.json

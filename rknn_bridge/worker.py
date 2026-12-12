@@ -120,21 +120,26 @@ def resolve_layers(selectors, candidates):
 
 
 def save_result(sdk, job, staged):
-    if job.get("operation") == "evaluate":
+    if job.get("operation") in ("evaluate", "trial"):
         if __package__:
             from .sdk_evaluate import evaluate
         else:  # Standalone worker mounted into the SDK container.
             from sdk_evaluate import evaluate
+        if job["operation"] == "trial":
+            artifact = Path(job["output"]).with_suffix(".rknn")
+            run_stage(sdk, "export_rknn", str(artifact))
+            if not artifact.is_file() or not artifact.stat().st_size:
+                raise RuntimeError("Empty RKNN trial artifact")
         report = evaluate(sdk, job)
         staged.write_text(json.dumps(report, allow_nan=False), encoding="utf-8")
     else:
         run_stage(sdk, "export_rknn", str(staged))
 
 
-def stage_hybrid(job, config, sdk_class, directory, staged):
+def stage_hybrid(job, config, sdk_class, directory, staged, prepared=None):
     from ruamel.yaml import YAML
 
-    model, data, cfg_path, cfg, key, candidates = hybrid_files(job["family"], directory)
+    model, data, cfg_path, cfg, key, candidates = prepared or hybrid_files(job["family"], directory)
     legacy = job["family"] == "toolkit1"
     if job.get("operation") == "hybrid-list":
         report = {"layers": candidates, "precision": "int16" if legacy else "float16"}
@@ -171,7 +176,7 @@ def stage_hybrid(job, config, sdk_class, directory, staged):
 
 def convert(job):
     family = job["family"]
-    if job.get("operation") == "evaluate" and family != "toolkit2":
+    if job.get("operation") in ("evaluate", "trial", "tune") and family != "toolkit2":
         raise ValueError("Toolkit 1.7.5 requires hardware for inference")
     target = job["target"]
     config = {"target_platform": [target] if family == "toolkit1" else target}
@@ -192,7 +197,10 @@ def convert(job):
     dataset = job.get("dataset")
     sdk_class = load_sdk(family, job["version"])
     output = Path(job["output"]).absolute()
-    hybrid = job.get("operation") == "hybrid-list" or "hybrid_layers" in job or "quantize_layers" in job
+    hybrid = job.get("operation") in ("hybrid-list", "tune") or "hybrid_layers" in job or "quantize_layers" in job
+    sdk_auto = job.get("quant_mode") == "auto-hybrid"
+    if sdk_auto and (family != "toolkit2" or not dataset or hybrid or config.get("quantized_dtype", "w8a8") != "w8a8"):
+        raise ValueError("auto-hybrid requires a Toolkit2 W8A8 calibration dataset and no manual overrides")
     if hybrid and not dataset:
         raise ValueError("Hybrid quantization requires a calibration dataset")
     if "hybrid_layers" in job and "quantize_layers" in job:
@@ -210,6 +218,8 @@ def convert(job):
             build = {"do_quantization": bool(dataset)}
             if dataset:
                 build["dataset"] = dataset
+            if sdk_auto:
+                build["auto_hybrid"] = True
             sdk = sdk_class(verbose=True)
             try:
                 run_stage(sdk, "config", **config)
@@ -221,7 +231,13 @@ def convert(job):
                     save_result(sdk, job, staged)
             finally:
                 sdk.release()
-            if hybrid:
+            if job.get("operation") == "tune":
+                if __package__:
+                    from .sdk_tune import run_search
+                else:
+                    from sdk_tune import run_search
+                run_search(job, config, sdk_class, Path(scratch), staged)
+            elif hybrid:
                 stage_hybrid(job, config, sdk_class, Path(scratch), staged)
         if not staged.is_file() or staged.stat().st_size == 0:
             raise RuntimeError("export_rknn did not produce a nonempty model")

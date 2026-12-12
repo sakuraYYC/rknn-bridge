@@ -1,0 +1,146 @@
+{
+  "model": null,
+  "questions": 10,
+  "matched": 10,
+  "replayed": 10,
+  "rows": [
+    {
+      "query": "@{MnistTest12} 类别 5 有哪些新增错误？",
+      "mode": "extractive",
+      "lines": [
+        11,
+        11
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "@{MnistTest12} 类别 9 有哪些新增错误？",
+      "mode": "extractive",
+      "lines": [
+        15,
+        15
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "@{MnistTest12} 类别 0 有哪些新增错误？",
+      "mode": "extractive",
+      "lines": [
+        19,
+        19
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "@{MnistTest12} 类别 2 有哪些新增错误？",
+      "mode": "extractive",
+      "lines": [
+        23,
+        23
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "@{MnistTest12} 类别 3 有哪些新增错误？",
+      "mode": "extractive",
+      "lines": [
+        27,
+        27
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "@{MnistTest12} 类别 4 有哪些新增错误？",
+      "mode": "extractive",
+      "lines": [
+        31,
+        31
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "@{MnistTest12} 类别 6 有哪些新增错误？",
+      "mode": "extractive",
+      "lines": [
+        35,
+        35
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "@{MnistTest12} 类别 7 有哪些新增错误？",
+      "mode": "extractive",
+      "lines": [
+        39,
+        39
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "@{MnistTest12} 类别 8 有哪些新增错误？",
+      "mode": "extractive",
+      "lines": [
+        43,
+        43
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "@{MnistTest12} 类别 1 有哪些新增错误？",
+      "mode": "extractive",
+      "lines": [
+        47,
+        47
+      ],
+      "matched": true,
+      "replayed": true
+    }
+  ],
+  "negatives": {
+    "@{MnistTest12} 类别 10 有哪些新增错误？": "insufficient_evidence",
+    "@{MnistTest12} 类别 5 与类别 9": "insufficient_evidence",
+    "@{MnistTest13} 类别 5 的召回率": "insufficient_evidence"
+  },
+  "documents": [
+    {
+      "document": "lab_guide.md",
+      "kind": "guide",
+      "sha256": "a885462b99199f87ca08392f7f9d3b434d59c70d5b999d4975b444d7c02ecd67",
+      "chunks": 7
+    },
+    {
+      "document": "cases.md",
+      "kind": "case",
+      "sha256": "df1ba214ed3be53c8ec0fad80a82720cd005a53abe5241d722cf2b4b0545ef45",
+      "chunks": 9
+    },
+    {
+      "document": "quantization.md",
+      "kind": "guide",
+      "sha256": "73efd75236e6420351eccb2d0556956d77f2d88cc8890c4566929da417811d3d",
+      "chunks": 15
+    },
+    {
+      "document": "scale-results.md",
+      "kind": "case",
+      "sha256": "b465ea38c9db6bf6ac0cd02a20a35bb459bb0c3064df4408dea26c34300b1fd3",
+      "chunks": 8
+    },
+    {
+      "document": "MnistTest12.case.md",
+      "kind": "case",
+      "sha256": "b2d38f0c24959d058ea11fdce608f2c05509eae238a0182967e4880d0b52af96",
+      "chunks": 13,
+      "case_name": "MnistTest12"
+    }
+  ]
+}

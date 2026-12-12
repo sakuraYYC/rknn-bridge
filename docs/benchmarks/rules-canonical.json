@@ -1,0 +1,333 @@
+{
+  "model": null,
+  "paraphrases": false,
+  "transfer": false,
+  "metrics": {
+    "questions": 20,
+    "tool_questions": 7,
+    "unknown_questions": 3,
+    "top1": 20,
+    "top3": 20,
+    "mrr_at_3": 1.0,
+    "answer_contains_expected_fact": 20,
+    "literal_citations": 20,
+    "median_claim_characters": 154.0,
+    "replayed_answers": 27,
+    "correct_tools": 7,
+    "abstained": 3,
+    "used_llm": 0
+  },
+  "questions": [
+    {
+      "query": "怎么给 RK3588 选择 Toolkit 版本？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "芯片和 Toolkit",
+      "expected_literal": "2.5.0",
+      "mode": "extractive",
+      "characters": 196,
+      "replayed": true
+    },
+    {
+      "query": "动态尺寸的输入要怎么固定？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "动态尺寸",
+      "expected_literal": "--shape",
+      "mode": "extractive",
+      "characters": 140,
+      "replayed": true
+    },
+    {
+      "query": "如何识别 NCHW、NHWC 的输入布局？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "NCHW 和 NHWC",
+      "expected_literal": "Conv",
+      "mode": "extractive",
+      "characters": 141,
+      "replayed": true
+    },
+    {
+      "query": "NHWC 转置后形状错误怎么排查？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "NHWC 模拟器",
+      "expected_literal": "nchw",
+      "mode": "extractive",
+      "characters": 165,
+      "replayed": true
+    },
+    {
+      "query": "为什么图内和图外不能都做归一化？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "归一化和颜色",
+      "expected_literal": "重复",
+      "mode": "extractive",
+      "characters": 148,
+      "replayed": true
+    },
+    {
+      "query": "PTQ 校准算法有哪些选择？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "PTQ 校准算法",
+      "expected_literal": "mmse",
+      "mode": "extractive",
+      "characters": 149,
+      "replayed": true
+    },
+    {
+      "query": "如何按层选择混合量化分支？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "混合量化候选",
+      "expected_literal": "--keep-layer",
+      "mode": "extractive",
+      "characters": 154,
+      "replayed": true
+    },
+    {
+      "query": "误差容忍度怎么用退出码检查？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "退出码",
+      "expected_literal": "3",
+      "mode": "extractive",
+      "characters": 179,
+      "replayed": true
+    },
+    {
+      "query": "为什么留出集不参与选优？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "留出集复核",
+      "expected_literal": "独立",
+      "mode": "extractive",
+      "characters": 183,
+      "replayed": true
+    },
+    {
+      "query": "校准集和验证集重叠怎么办？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "量化校准集",
+      "expected_literal": "重新",
+      "mode": "extractive",
+      "characters": 165,
+      "replayed": true
+    },
+    {
+      "query": "16 位 PNG 能直接用来验证吗？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "PNG 位深",
+      "expected_literal": "NPY",
+      "mode": "extractive",
+      "characters": 164,
+      "replayed": true
+    },
+    {
+      "query": "编译次数预算包括哪些操作？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "自动搜索",
+      "expected_literal": "失败",
+      "mode": "extractive",
+      "characters": 164,
+      "replayed": true
+    },
+    {
+      "query": "Pareto 前沿如何比较模型体积？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "Pareto",
+      "expected_literal": "支配",
+      "mode": "extractive",
+      "characters": 130,
+      "replayed": true
+    },
+    {
+      "query": "双输出模型的两个分支都用 FP16 后文件有多大？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "文件更小",
+      "expected_literal": "28061",
+      "mode": "extractive",
+      "characters": 166,
+      "replayed": true
+    },
+    {
+      "query": "手写数字压力实验实际纠正了几个分类错误？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "单个分支",
+      "expected_literal": "纠正 8",
+      "mode": "extractive",
+      "characters": 269,
+      "replayed": true
+    },
+    {
+      "query": "Top-1 准确率和 RMSE 有什么区别？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "量化误差与分类",
+      "expected_literal": "真实标签",
+      "mode": "extractive",
+      "characters": 142,
+      "replayed": true
+    },
+    {
+      "query": "为什么没有生成 recommended.rknn？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "超限或没有",
+      "expected_literal": "no_match",
+      "mode": "extractive",
+      "characters": 133,
+      "replayed": true
+    },
+    {
+      "query": "如何测量板端延迟 P95？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "板端延迟与模拟器",
+      "expected_literal": "预热",
+      "mode": "extractive",
+      "characters": 127,
+      "replayed": true
+    },
+    {
+      "query": "削波后调低音量能恢复波峰吗？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "削波与峰值",
+      "expected_literal": "无法恢复",
+      "mode": "extractive",
+      "characters": 154,
+      "replayed": true
+    },
+    {
+      "query": "输入采样率怎么改到 16 kHz？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "采样率与输入",
+      "expected_literal": "重采样",
+      "mode": "extractive",
+      "characters": 117,
+      "replayed": true
+    }
+  ],
+  "tools": [
+    {
+      "query": "最多保留一个高精度分支，还能达标吗？",
+      "expected": "one_group",
+      "actual": "one_group",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "不能增加模型体积，能满足约束吗？",
+      "expected": "ptq_size",
+      "actual": "ptq_size",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "哪些分支组合起来才达标？",
+      "expected": "interaction",
+      "actual": "interaction",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "独立留出集复核通过了吗？",
+      "expected": "holdout",
+      "actual": "holdout",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "这个配置在开发板上跑得更快吗？",
+      "expected": "board",
+      "actual": "board",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "按当前条件哪个方案达标？",
+      "expected": "selection",
+      "actual": "selection",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "与 SDK 自动混合量化相比，准确率和体积怎样？",
+      "expected": "benchmark",
+      "actual": "benchmark",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    }
+  ],
+  "documents": [
+    {
+      "document": "lab_guide.md",
+      "kind": "guide",
+      "sha256": "a885462b99199f87ca08392f7f9d3b434d59c70d5b999d4975b444d7c02ecd67",
+      "chunks": 7
+    },
+    {
+      "document": "cases.md",
+      "kind": "case",
+      "sha256": "df1ba214ed3be53c8ec0fad80a82720cd005a53abe5241d722cf2b4b0545ef45",
+      "chunks": 9
+    },
+    {
+      "document": "quantization.md",
+      "kind": "guide",
+      "sha256": "73efd75236e6420351eccb2d0556956d77f2d88cc8890c4566929da417811d3d",
+      "chunks": 15
+    },
+    {
+      "document": "scale-results.md",
+      "kind": "case",
+      "sha256": "b465ea38c9db6bf6ac0cd02a20a35bb459bb0c3064df4408dea26c34300b1fd3",
+      "chunks": 8
+    }
+  ]
+}

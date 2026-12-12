@@ -1,0 +1,175 @@
+"""Host orchestration for a reproducible search followed by a single independent retest."""
+
+import json
+import os
+import shutil
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+from .assessment import describe_run, evaluation_report, write_manifest
+from .dataset import _publish
+from .fingerprints import DatasetFingerprints, dataset_signature, file_digest
+from .plan import read_dataset
+from .quantization import available_modes
+from .recipe import read_recipe, save_recipe, write_json_new
+from .report_checks import _output_errors, parse_limits
+from .runner import worker_result
+from .search import MAX_BUDGET, MAX_GROUPS, STRATEGIES, layer_names, rank
+from .study import KIND, decide, validate_limits, validate_study
+from .validation import prepare_validation, tensor_keys
+
+
+@dataclass
+class _Split:
+    manifest: Path
+    rows: list
+    tensors: list
+    digest: str
+
+    @classmethod
+    def prepare(cls, plan, manifest, folder, resize):
+        manifest = Path(manifest).resolve()
+        rows = read_dataset(manifest, len(plan["inputs"]))
+        tensors = prepare_validation(plan, rows, folder, resize=resize)
+        digest = dataset_signature(DatasetFingerprints().rows(tensors))
+        return cls(manifest, rows, tensors, digest)
+
+
+def _check_splits(plan, calibration, splits, resize):
+    seen = set(tensor_keys(calibration, plan["inputs"], resize))
+    for name, split in splits.items():
+        keys = set(tensor_keys(split.tensors, plan["inputs"], resize, prepared=True))
+        if seen.intersection(keys):
+            raise ValueError(f"{name} 与前面的数据集存在相同输入张量，请重新划分样本。")
+        if len(keys) != len(split.rows):
+            raise ValueError(f"{name} 存在重复的输入张量，请去重后再运行。")
+        seen.update(keys)
+
+
+def _artifact(report_path, destination, expected=None):
+    artifact = report_path.with_suffix(".rknn")
+    if (artifact.is_symlink() or not artifact.is_file() or not artifact.stat().st_size
+            or expected is not None and artifact.stat().st_size != expected):
+        raise RuntimeError("SDK 导出的模型文件缺失或大小不符。")
+    shutil.copyfile(artifact, destination)
+
+
+def _run_metrics(recipe, plan, metrics, split, cal_keys):
+    run = describe_run(recipe, plan, metrics, split.rows, split.manifest, cal_keys, 0)
+    run["validation_rows_matching_calibration_tensors"] = 0  # _check_splits ran before search.
+    return run, _output_errors(run)
+
+
+def _save_trials(raw, study, selection, plan, dataset, cal_keys, staging, output):
+    plans, runs = {}, {}
+    for trial in raw["trials"]:
+        ident = trial["id"]
+        layers = layer_names(study["groups"], trial["groups"])
+        variant = dict(plan, quant_mode="hybrid", hybrid_layers=layers) if layers else plan
+        plans[ident] = variant
+        name = f"{ident}.json"
+        save_recipe(staging / name, variant, dataset)
+        if "error" not in trial:
+            run, errors = _run_metrics(output / name, variant, trial.pop("metrics"), selection, cal_keys)
+            if errors != trial["rmse"]:
+                raise RuntimeError("SDK 报告与试验的逐输出误差不一致。")
+            runs[ident] = run
+        study["trials"].append(trial)
+    choice = rank(study["trials"], study["limits"])
+    if choice["selected"] != raw["selected"]:
+        raise RuntimeError("宿主机与 SDK 的选优结果不一致。")
+    pick = choice["selected"] or choice["closest"]
+    return plans[pick], runs[pick], runs["T00"], choice["selected"]
+
+
+def _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys, staging, output):
+    validation = splits["validation"]
+    folder = root / "selection"
+    write_manifest(folder, validation.tensors)
+    model = staging / "recommended.rknn"
+    # Only the selection split is mounted here. The search cannot read holdout tensors.
+    with worker_result(dict(plan, operation="tune", search=spec), calibration, None, "study.json",
+                       validation_dir=folder) as path:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        study["groups"] = raw["groups"]
+        chosen, candidate, baseline, selected = _save_trials(
+            raw, study, validation, plan, dataset, cal_keys, staging, output)
+        if selected and not spec["confirm"]:
+            winner = next(row for row in study["trials"] if row["id"] == selected)
+            _artifact(path, model, winner["bytes"])
+
+    if selected and spec["confirm"]:
+        # Freeze the recipe, then rebuild it in a fresh SDK process. Re-evaluate
+        # both splits on that same build. A failed retest never triggers reselection.
+        holdout = splits["holdout"]
+        write_manifest(root, validation.tensors)
+        write_manifest(root, holdout.tensors, "holdout")
+        final = dict(chosen, operation="trial", holdout_dataset="/validation/holdout.txt")
+        with worker_result(final, calibration, None, "recheck.json", validation_dir=root) as path:
+            metrics = json.loads(path.read_text(encoding="utf-8"))
+            _artifact(path, model)
+        recipe = output / f"{selected}.json"
+        result, unseen = _run_metrics(recipe, chosen, metrics.pop("holdout"), holdout, cal_keys)
+        candidate, retested = _run_metrics(recipe, chosen, metrics, validation, cal_keys)
+        study["confirmation"] = {"id": selected, "bytes": model.stat().st_size,
+                                 "validation": retested, "holdout": unseen}
+        write_json_new(staging / "holdout.json", evaluation_report(
+            study["model_sha256"], holdout.manifest, holdout.digest, study["resize"], result))
+    write_json_new(staging / "validation.json", evaluation_report(
+        study["model_sha256"], validation.manifest, validation.digest, study["resize"], candidate, baseline))
+    study = validate_study(study)
+    study["decision"] = decide(study)
+    if study["decision"]["recommended"]:
+        save_recipe(staging / "recommended.json", chosen, dataset)
+        study["artifact_sha256"] = file_digest(model)
+    else:
+        model.unlink(missing_ok=True)
+    write_json_new(staging / "study.json", study)
+    return study
+
+
+def tune(recipe, validation, output, *, max_rmse, groups=(), budget=8, max_bytes=None,
+         max_fp16_groups=None, holdout=None, resize=False, strategy="sensitivity"):
+    output = Path(output).absolute()
+    if os.path.lexists(output):
+        raise FileExistsError(f"输出目录已存在，请指定新目录：{output}")
+    plan, calibration, dataset = read_recipe(recipe, include_dataset=True)
+    if (plan["family"] != "toolkit2" or "hybrid" not in available_modes(plan["target"])
+            or plan["quant_mode"] != "ptq"):
+        raise ValueError("tune 需要支持混合量化的 Toolkit2 芯片和一份带校准集的 PTQ 配方。")
+    minimum = 2 + int(holdout is not None)
+    if type(budget) is not int or not minimum <= budget <= MAX_BUDGET:
+        raise ValueError(f"编译预算须为 {minimum} 到 {MAX_BUDGET}，含 PTQ 基线和可选复核。")
+    if strategy not in STRATEGIES:
+        raise ValueError("搜索策略需要 sensitivity 或 greedy。")
+    if len(groups) > MAX_GROUPS or any(not isinstance(s, str) or not s.strip() for s in groups):
+        raise ValueError(f"请指定最多 {MAX_GROUPS} 组非空候选层名或前缀。")
+    outputs = {v["name"]: v for v in plan["outputs"]}
+    limits = {"rmse": parse_limits(max_rmse, outputs), "bytes": max_bytes, "fp16_groups": max_fp16_groups}
+    validate_limits(limits, outputs)
+    spec = {"groups": list(groups), "limits": limits, "attempts": budget - int(holdout is not None),
+            "confirm": holdout is not None, "strategy": strategy}
+    model_hash = file_digest(plan["model"])
+    cal_keys = DatasetFingerprints().rows(calibration)
+    study = {"kind": KIND, "schema_version": 1, "target": plan["target"], "sdk_version": plan["version"],
+             "model_sha256": model_hash, "budget": budget, "resize": resize, "strategy": strategy,
+             "limits": limits, "trials": [],
+             "splits": {"calibration": {"rows": len(cal_keys), "sha256": dataset_signature(cal_keys)}}}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="tune-") as scratch:
+        root = Path(scratch)
+        splits = {"validation": _Split.prepare(plan, validation, root / "selection", resize)}
+        if holdout is not None:
+            splits["holdout"] = _Split.prepare(plan, holdout, root / "unseen", resize)
+        _check_splits(plan, calibration, splits, resize)
+        for name, split in splits.items():
+            study["splits"][name] = {"rows": len(split.rows), "sha256": split.digest}
+        with tempfile.TemporaryDirectory(dir=output.parent, prefix=".rknn-tune-") as directory:
+            staging = Path(directory)
+            study = _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys, staging, output)
+            if (file_digest(plan["model"]) != model_hash or
+                    DatasetFingerprints().rows(read_dataset(dataset, len(plan["inputs"]))) != cal_keys):
+                raise ValueError("实验期间模型或校准数据发生变化，已取消发布结果。")
+            _publish(staging, output)
+    return study

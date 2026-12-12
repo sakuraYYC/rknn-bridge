@@ -1,0 +1,353 @@
+{
+  "model": "qwen3:8b",
+  "paraphrases": true,
+  "transfer": false,
+  "metrics": {
+    "questions": 10,
+    "tool_questions": 21,
+    "unknown_questions": 3,
+    "top1": 10,
+    "top3": 10,
+    "mrr_at_3": 1.0,
+    "answer_contains_expected_fact": 8,
+    "literal_citations": 10,
+    "median_claim_characters": 75.0,
+    "replayed_answers": 31,
+    "correct_tools": 20,
+    "abstained": 3,
+    "used_llm": 31,
+    "answer_call_median_ms": 453.5,
+    "answer_call_p95_ms": 739,
+    "tool_call_median_ms": 189,
+    "tool_call_p95_ms": 214
+  },
+  "questions": [
+    {
+      "query": "RV1126B 和 RV1126 可以用同一代编译器吗？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "芯片和 Toolkit",
+      "expected_literal": "1.7.5",
+      "mode": "llm",
+      "characters": 100,
+      "replayed": true
+    },
+    {
+      "query": "ONNX 里面已经处理 mean/std，还得传一遍吗？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "归一化和颜色",
+      "expected_literal": "重复",
+      "mode": "llm",
+      "characters": 25,
+      "replayed": true
+    },
+    {
+      "query": "验证用的深度图超过 8bit，存成什么格式合适？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "PNG 位深",
+      "expected_literal": "NPY",
+      "mode": "llm",
+      "characters": 75,
+      "replayed": true
+    },
+    {
+      "query": "怎样给某个检测头保留高精度？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "混合量化候选",
+      "expected_literal": "--keep-layer",
+      "mode": "llm",
+      "characters": 167,
+      "replayed": true
+    },
+    {
+      "query": "混精之后还能直接拿 PC 耗时当 NPU 帧率吗？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": false,
+      "expected_title": "板端延迟与模拟器",
+      "expected_literal": "开发板",
+      "mode": "llm",
+      "characters": 75,
+      "replayed": true
+    },
+    {
+      "query": "如何防止对最后验收的图片反复调参？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "留出集复核",
+      "expected_literal": "独立",
+      "mode": "llm",
+      "characters": 100,
+      "replayed": true
+    },
+    {
+      "query": "全 INT8 之外，灰度分支保持浮点需要多少字节？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "文件更小",
+      "expected_literal": "39799",
+      "mode": "llm",
+      "characters": 63,
+      "replayed": true
+    },
+    {
+      "query": "修改声音文件头里的 Hz 可以改变采样频率吗？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "采样率与输入",
+      "expected_literal": "音高",
+      "mode": "llm",
+      "characters": 75,
+      "replayed": true
+    },
+    {
+      "query": "如何统计新增错误和纠正的类别？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": false,
+      "expected_title": "量化误差与分类",
+      "expected_literal": "分类",
+      "mode": "llm",
+      "characters": 146,
+      "replayed": true
+    },
+    {
+      "query": "改了单个隐藏通道以后，手写数字 PTQ 比混合配方少识别了几个？",
+      "rank": 1,
+      "attributed": true,
+      "fact_hit": true,
+      "expected_title": "单个分支",
+      "expected_literal": "8 个",
+      "mode": "llm",
+      "characters": 57,
+      "replayed": true
+    }
+  ],
+  "tools": [
+    {
+      "query": "我没有改筛选条件，建议拿哪一份文件去复测？",
+      "expected": "selection",
+      "actual": "selection",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 213
+    },
+    {
+      "query": "目前的误差要求下体积最小的是哪个编号？",
+      "expected": "selection",
+      "actual": "ptq_size",
+      "correct": false,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 188
+    },
+    {
+      "query": "按现在的限制，有几个候选是合格的？",
+      "expected": "selection",
+      "actual": "selection",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 236
+    },
+    {
+      "query": "硬件资源紧张，FP16 的名额只有一个，怎么选？",
+      "expected": "one_group",
+      "actual": "one_group",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 175
+    },
+    {
+      "query": "只让一个检测头保留浮点，其他都量化，结果还能接受吗？",
+      "expected": "one_group",
+      "actual": "one_group",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 197
+    },
+    {
+      "query": "高精度最多能给一条支路，帮我按这个条件再筛一遍。",
+      "expected": "one_group",
+      "actual": "one_group",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 199
+    },
+    {
+      "query": "存储刚好可以放下原来的 PTQ 文件，新模型放得下吗？",
+      "expected": "ptq_size",
+      "actual": "ptq_size",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 214
+    },
+    {
+      "query": "我不想比全量化版本多占一个字节，有合适的吗？",
+      "expected": "ptq_size",
+      "actual": "ptq_size",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 188
+    },
+    {
+      "query": "按基线的字节数卡住体积，再看还有谁达标。",
+      "expected": "ptq_size",
+      "actual": "ptq_size",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 186
+    },
+    {
+      "query": "这两个头是缺一不可，还是只改其中之一就够了？",
+      "expected": "interaction",
+      "actual": "interaction",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 214
+    },
+    {
+      "query": "把编码器和最后一层分别从高精度里撤掉，误差怎么变？",
+      "expected": "interaction",
+      "actual": "interaction",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 210
+    },
+    {
+      "query": "某一层单改几乎没收益，它和其他层可能有协同吗？",
+      "expected": "interaction",
+      "actual": "interaction",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 189
+    },
+    {
+      "query": "最后有没有用一批从没参与挑选的数据再测？",
+      "expected": "holdout",
+      "actual": "holdout",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 196
+    },
+    {
+      "query": "推荐的那份重新编译之后，在预留的图片上还过关吗？",
+      "expected": "holdout",
+      "actual": "holdout",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 173
+    },
+    {
+      "query": "能看到最终独立验收的实测误差吗？",
+      "expected": "holdout",
+      "actual": "holdout",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 200
+    },
+    {
+      "query": "模型文件更小，是否就能推断每秒处理更多帧？",
+      "expected": "board",
+      "actual": "board",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 170
+    },
+    {
+      "query": "从这里的结果能估计在 RK3588 上一帧需要几毫秒吗？",
+      "expected": "board",
+      "actual": "board",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 167
+    },
+    {
+      "query": "上线前还应该如何在目标设备上验证吞吐？",
+      "expected": "board",
+      "actual": "board",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 150
+    },
+    {
+      "query": "和厂商自带的方案比，多认对了几张，文件大了多少？",
+      "expected": "benchmark",
+      "actual": "benchmark",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 199
+    },
+    {
+      "query": "默认 auto_hybrid 和你搜出来的结果哪个错得少？",
+      "expected": "benchmark",
+      "actual": "benchmark",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 177
+    },
+    {
+      "query": "比较这三种做法在有标签的图片上分别答对几例。",
+      "expected": "benchmark",
+      "actual": "benchmark",
+      "correct": true,
+      "mode": "llm",
+      "replayed": true,
+      "elapsed_ms": 189
+    }
+  ],
+  "documents": [
+    {
+      "document": "lab_guide.md",
+      "kind": "guide",
+      "sha256": "a885462b99199f87ca08392f7f9d3b434d59c70d5b999d4975b444d7c02ecd67",
+      "chunks": 7
+    },
+    {
+      "document": "cases.md",
+      "kind": "case",
+      "sha256": "df1ba214ed3be53c8ec0fad80a82720cd005a53abe5241d722cf2b4b0545ef45",
+      "chunks": 9
+    },
+    {
+      "document": "quantization.md",
+      "kind": "guide",
+      "sha256": "73efd75236e6420351eccb2d0556956d77f2d88cc8890c4566929da417811d3d",
+      "chunks": 15
+    },
+    {
+      "document": "scale-results.md",
+      "kind": "case",
+      "sha256": "b465ea38c9db6bf6ac0cd02a20a35bb459bb0c3064df4408dea26c34300b1fd3",
+      "chunks": 8
+    }
+  ]
+}

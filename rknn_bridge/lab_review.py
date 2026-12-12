@@ -121,7 +121,11 @@ def report_case(report, output, max_rmse=None):
     counts = f"共 {report['samples']} 组，当前方案重叠 {overlap} 组"
     if prior is not None:
         counts += f"，基线重叠 {prior} 组"
-    facts = [("验证与校准", counts, "校准与验证样本有重叠，先重新划分" if overlap or prior else "校准与验证样本无重叠")]
+    full = report.get("overlap_basis") == "tensors" and (
+        prior is None or report.get("baseline_overlap_basis") == "tensors")
+    counts += "（已比较输入张量）" if full else "（部分或全部仅比较文件字节）"
+    note = "输入张量未发现重复" if full else "未发现重复，尚需核对输入张量"
+    facts = [("验证与校准", counts, "校准与验证样本有重叠，先重新划分" if overlap or prior else note)]
     actions, conclusions = [], []
     if overlap or prior:
         conclusions.append("校准与验证存在重叠，应先换用独立验证集。")
@@ -129,6 +133,9 @@ def report_case(report, output, max_rmse=None):
         alias = chr(i)
         delta = row["rmse_delta"]
         measurement = f"当前 RMSE {row['rmse']:.6g}，当前单样本 MAE 最大的是第 {row['worst_sample']} 组"
+        peak = row.get("squared_error_peak")
+        if peak and peak["share"]:
+            measurement += f"，第 {peak['sample']} 组占当前平方误差总和的 {peak['share']:.2%}"
         if delta is not None:
             direction = _direction(delta)
             measurement += f"，基线 RMSE {row['baseline_rmse']:.6g}，变化 {delta:+.6g}（{direction}）"
@@ -142,6 +149,27 @@ def report_case(report, output, max_rmse=None):
             verdict += "，基线达标" if row["baseline_rmse"] <= max_rmse else "，基线超限"
         facts.append(("所选输出的 RMSE 上限", f"{max_rmse}，{verdict}", "按用户设定的 RMSE 上限，" + verdict))
         conclusions.append(f"按指定上限，{verdict}。")
+    classes = report.get("classification")
+    if classes and (output is None or output == classes["output"]):
+        rates = classes["top1"]
+        base = "baseline" if "baseline" in rates else "reference"
+        paired = classes["vs_" + base]
+        reference = "基线" if base == "baseline" else "ONNX"
+        diff = f"相对{reference}，Top-1 准确率{_direction(rates['candidate'] - rates[base])}"
+        value = f"当前 {rates['candidate']:.2%}，ONNX {rates['reference']:.2%}"
+        if base == "baseline":
+            value += f"，基线 {rates[base]:.2%}"
+        conclusions.append(f"{diff}，纠正 {paired['rescued']} 例，新增错误 {paired['regressed']} 例。")
+        if classes.get("per_class"):
+            first = classes["per_class"][0]
+            vs = first["vs_reference"]
+            if vs["regressed"]:
+                lost = vs["first_regression"]
+                detail = (f"类别 {first['label']} 共 {first['samples']} 例，相对 ONNX 纠正 {vs['rescued']} 例，"
+                          f"新增错误 {vs['regressed']} 例，第 {lost['row']} 组误判为 {lost['predicted']}。")
+                value += "。" + detail
+                conclusions.append(detail)
+        facts.append(("有标注的 Top-1", value, diff))
     if overlap or prior:
         return Case("report", facts, ["split"], "".join(conclusions))
     if prior is None:
@@ -159,7 +187,7 @@ def report_case(report, output, max_rmse=None):
 def _review(question, evidence, case, previous, sources, model):
     # Only server-computed observations enter the prompt. Keep names and exact
     # numbers on the server for display so a small model needn't transcribe them.
-    facts = {e["id"]: row[2] for e, row in zip(evidence, case.facts)}
+    facts = {e["id"]: row[2] for e, row in zip(evidence, case.facts, strict=True)}
     choices = case.choices
     if case.comparison and previous and re.search("还|另|其他|代价|遗漏|除此", question):
         choices = [key for key in choices if _ACTIONS[key][0] != previous["建议"]]

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(rknn_audio_probe VERSION 0.6.0 LANGUAGES CXX)
+project(rknn_audio_probe VERSION 0.7.0 LANGUAGES CXX)
 
 add_executable(rknn-audio-probe audio_probe.cpp)
 target_compile_features(rknn-audio-probe PRIVATE cxx_std_17)

@@ -4,20 +4,23 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rknn-bridge"
-version = "0.6.0"
-description = "Inspect ONNX inputs and select an isolated Rockchip compiler for the target SoC."
+version = "0.7.0"
+description = "Convert ONNX to RKNN, search mixed precision and verify the result on independent data."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["onnx>=1.16,<2", "Pillow>=10"]
+dependencies = ["numpy>=1.23,<3", "onnx>=1.16,<2", "Pillow>=10"]
 
 [project.urls]
 Repository = "https://github.com/sakuraYYC/rknn-bridge"
 Issues = "https://github.com/sakuraYYC/rknn-bridge/issues"
 
 [project.optional-dependencies]
-test = ["pytest>=8,<10", "ruamel.yaml>=0.17,<0.19"]
+test = ["pytest>=8,<10", "ruamel.yaml>=0.17,<0.19", "jsonschema>=4.18,<5", "pypdf>=5,<8", "onnxruntime>=1.18,<2"]
+benchmark = ["scikit-learn>=1.4,<2", "onnxruntime>=1.18,<2"]
+equalize = ["onnxruntime>=1.18,<2"]
+pdf = ["pypdf>=5,<8"]
 
 [project.scripts]
 rknn-bridge = "rknn_bridge.cli:main"
@@ -26,4 +29,4 @@ rknn-bridge = "rknn_bridge.cli:main"
 packages = ["rknn_bridge"]
 
 [tool.setuptools.package-data]
-rknn_bridge = ["environments/*/*", "lab_ui/*.html", "lab_guide.md", "lab_example.json", "native_audio/CMakeLists.txt", "native_audio/*.cpp", "native_audio/probe_contract.py"]
+rknn_bridge = ["environments/*/*", "lab_ui/*.html", "lab_ui/*.js", "lab_ui/*.css", "lab_guide.md", "knowledge/*.md", "lab_*.json", "native_audio/CMakeLists.txt", "native_audio/*.cpp", "native_audio/probe_contract.py"]

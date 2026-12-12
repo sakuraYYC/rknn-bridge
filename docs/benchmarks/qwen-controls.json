@@ -1,0 +1,354 @@
+{
+  "model": "qwen3:8b",
+  "questions": 32,
+  "matched": 32,
+  "replayed": 32,
+  "rows": [
+    {
+      "query": "1 倍手写数字实验，原始 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        4,
+        4
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "1 倍手写数字实验，SDK 自动混合量化 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        5,
+        5
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "1 倍手写数字实验，混合精度搜索 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        6,
+        6
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "1 倍手写数字实验，均衡后 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        7,
+        7
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "2 倍手写数字实验，原始 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        10,
+        10
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "2 倍手写数字实验，SDK 自动混合量化 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        11,
+        11
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "2 倍手写数字实验，混合精度搜索 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        12,
+        12
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "2 倍手写数字实验，均衡后 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        13,
+        13
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "4 倍手写数字实验，原始 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        16,
+        16
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "4 倍手写数字实验，SDK 自动混合量化 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        17,
+        17
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "4 倍手写数字实验，混合精度搜索 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        18,
+        18
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "4 倍手写数字实验，均衡后 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        19,
+        19
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "8 倍手写数字实验，原始 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        22,
+        22
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "8 倍手写数字实验，SDK 自动混合量化 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        23,
+        23
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "8 倍手写数字实验，混合精度搜索 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        24,
+        24
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "8 倍手写数字实验，均衡后 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        25,
+        25
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "16 倍手写数字实验，原始 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        28,
+        28
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "16 倍手写数字实验，SDK 自动混合量化 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        29,
+        29
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "16 倍手写数字实验，混合精度搜索 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        30,
+        30
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "16 倍手写数字实验，均衡后 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        31,
+        31
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "32 倍手写数字实验，原始 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        34,
+        34
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "32 倍手写数字实验，SDK 自动混合量化 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        35,
+        35
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "32 倍手写数字实验，混合精度搜索 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        36,
+        36
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "32 倍手写数字实验，均衡后 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        37,
+        37
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "64 倍手写数字实验，原始 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        40,
+        40
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "64 倍手写数字实验，SDK 自动混合量化 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        41,
+        41
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "64 倍手写数字实验，混合精度搜索 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        42,
+        42
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "64 倍手写数字实验，均衡后 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        43,
+        43
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "128 倍手写数字实验，原始 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        46,
+        46
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "128 倍手写数字实验，SDK 自动混合量化 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        47,
+        47
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "128 倍手写数字实验，混合精度搜索 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        48,
+        48
+      ],
+      "matched": true,
+      "replayed": true
+    },
+    {
+      "query": "128 倍手写数字实验，均衡后 PTQ 答对几例，文件多大？",
+      "mode": "llm",
+      "lines": [
+        49,
+        49
+      ],
+      "matched": true,
+      "replayed": true
+    }
+  ],
+  "documents": [
+    {
+      "document": "lab_guide.md",
+      "kind": "guide",
+      "sha256": "a885462b99199f87ca08392f7f9d3b434d59c70d5b999d4975b444d7c02ecd67",
+      "chunks": 7
+    },
+    {
+      "document": "cases.md",
+      "kind": "case",
+      "sha256": "df1ba214ed3be53c8ec0fad80a82720cd005a53abe5241d722cf2b4b0545ef45",
+      "chunks": 9
+    },
+    {
+      "document": "quantization.md",
+      "kind": "guide",
+      "sha256": "73efd75236e6420351eccb2d0556956d77f2d88cc8890c4566929da417811d3d",
+      "chunks": 15
+    },
+    {
+      "document": "scale-results.md",
+      "kind": "case",
+      "sha256": "b465ea38c9db6bf6ac0cd02a20a35bb459bb0c3064df4408dea26c34300b1fd3",
+      "chunks": 8
+    }
+  ]
+}

@@ -55,6 +55,19 @@ jobs:
           for chip, family in (("rv1126", "toolkit1"), ("rk3588", "toolkit2")):
               assert targets[chip].split()[0] == family
               assert files("rknn_bridge").joinpath("environments", family, "Dockerfile").is_file()
+          from rknn_bridge.knowledge_base import bundled
+          from rknn_bridge.json_input import read_json
+          from rknn_bridge.study import decide, validate_study
+          from rknn_bridge.lab_sweep import digits
+          assert len(bundled().documents) >= 4 and len(bundled().scale_pages) == 8
+          assert len(digits("32")[1]["comparison"]["methods"]) == 4
+          for item in ("lab_ui/study.js", "lab_ui/sweep.js", "lab_ui/study.css", "lab_contract.json", "lab_digits.json", "lab_mnist.json"):
+              assert files("rknn_bridge").joinpath(item).is_file()
+          cnn = read_json(files("rknn_bridge").joinpath("lab_mnist.json"))
+          assert decide(validate_study(cnn["study"]))["status"] == "rejected"
+          assert cnn["report"]["classification"]["vs_reference"]["regressed"] == 2
+          study = read_json(files("rknn_bridge").joinpath("lab_study.json"))
+          assert decide(validate_study(study))["status"] == "confirmed"
           PY
           "$venv/bin/python" -m pip install "${wheels[0]}[test]"
           cd "$GITHUB_WORKSPACE"

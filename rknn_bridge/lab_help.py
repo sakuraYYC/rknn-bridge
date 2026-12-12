@@ -2,57 +2,19 @@
 
 import http.client
 import json
-import math
 import os
 import re
 import time
-from collections import Counter
-from functools import lru_cache
-from pathlib import Path
+
+from .knowledge_base import bundled
 
 
 class ModelUnavailable(RuntimeError):
     """A short local diagnostic that can be displayed alongside retrieved sources."""
 
 
-def _tokens(text):
-    result = []
-    for word in re.findall(r"[a-z0-9_]+|[\u3400-\u9fff]+", text.lower()):
-        if word.isascii() or len(word) == 1:
-            result.append(word)
-        else:
-            result.extend(word[i:i+2] for i in range(len(word) - 1))
-    return result
-
-
-@lru_cache(maxsize=1)
-def _index():
-    guide = Path(__file__).with_name("lab_guide.md").read_text(encoding="utf-8")
-    docs = []
-    frequencies = Counter()
-    for section in guide.split("\n## ")[1:]:
-        title, excerpt = section.strip().split("\n", 1)
-        counts = Counter(_tokens(title + " " + title + " " + excerpt))
-        frequencies.update(counts.keys())
-        docs.append((title, excerpt, counts, sum(counts.values())))
-    return docs, frequencies
-
-
 def _retrieve(question, *, titles=None):
-    docs, frequencies = _index()
-    avg_len = sum(doc[3] for doc in docs) / len(docs)
-    ranked = []
-    terms = set(_tokens(question))
-    for title, excerpt, counts, length in docs:
-        if titles is not None and title not in titles:
-            continue
-        score = 0.0
-        for term in terms.intersection(counts):
-            idf = math.log1p((len(docs) - frequencies[term] + 0.5) / (frequencies[term] + 0.5))
-            score += idf * counts[term] * 2.2 / (counts[term] + 1.2 * (0.25 + 0.75 * length / avg_len))
-        if score > 0:
-            ranked.append((score, title, excerpt))
-    return [{"title": title, "excerpt": excerpt} for _, title, excerpt in sorted(ranked, reverse=True)[:2]]
+    return bundled().search(question[:1000], k=2, titles=titles)
 
 
 def _generate(question, sources, model):
@@ -70,6 +32,8 @@ def _port():
 
 
 def chat(model, system, prompt, schema=None):
+    if re.search(r"(^|[:./_-])cloud(?:$|[:./_-])", model, re.IGNORECASE):
+        raise ModelUnavailable("离线工作台不使用 cloud 模型，请指定已下载的本地模型。")
     body = {"model": model, "stream": False, "options": {"temperature": 0, "num_predict": 256},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
     # Qwen3 otherwise spends the small structured-response budget on thinking.

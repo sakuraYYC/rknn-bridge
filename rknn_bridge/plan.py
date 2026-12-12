@@ -1,7 +1,7 @@
 """Translate ONNX metadata and deployment choices into a compiler job."""
 
 import json
-import math
+import sys
 from pathlib import Path
 
 from .inspect_model import inspect_model
@@ -48,13 +48,14 @@ def normalization(raw, inputs, positive):
     values = json.loads(raw)
     if not isinstance(values, list) or len(values) != len(inputs):
         raise ValueError("归一化参数按 ONNX 输入顺序排列，每个输入对应一个数值列表。")
-    for row, tensor in zip(values, inputs):
+    for row, tensor in zip(values, inputs, strict=True):
         if tensor["layout"] == "NHWC":
             raise ValueError(f"{tensor['name']} 是 NHWC 源输入。请在模型图中完成逐通道归一化，"
                              "或在校准和部署时以相同方式预处理，然后省略 --mean 和 --std。")
         if not isinstance(row, list) or not row:
             raise ValueError("每个输入的归一化参数须为非空数组。")
-        if any(type(v) not in (float, int) or not math.isfinite(v) or (positive and v <= 0) for v in row):
+        if any(type(v) not in (float, int) or not abs(v) <= sys.float_info.max or (positive and v <= 0)
+               for v in row):
             raise ValueError("均值必须有限，标准差必须为有限正数。")
         if tensor["layout"] == "NCHW":
             if len(row) != tensor["shape"][1]:
@@ -86,7 +87,7 @@ def make_plan(model, target, shapes, dataset, mean=None, std=None, *,
         resolved = overrides.get(name, original)
         if len(resolved) != len(original):
             raise ValueError(f"{name} 的覆盖形状必须包含 {len(original)} 维。")
-        for before, after in zip(original, resolved):
+        for before, after in zip(original, resolved, strict=True):
             if not isinstance(after, int) or after <= 0:
                 raise ValueError(f"{name} 的形状为 {original}，请用 --shape {name}=... 指定正整数尺寸。")
             if isinstance(before, int) and before != after:

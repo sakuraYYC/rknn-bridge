@@ -175,6 +175,7 @@
     .scope-meta {font-size:10px}
   }
 </style>
+<link rel="stylesheet" href="/study.css">
 </head>
 <body>
 <header class="bar">
@@ -188,6 +189,7 @@
   <a class="jump" href="#help">诊断助手 ↓</a>
   <div class="row">
     <div class="tabs row" role="group" aria-label="切换诊断任务">
+      <button type="button" id="studyTab" aria-pressed="false" aria-controls="studyPanel">精度实验</button>
       <button type="button" id="audioTab" aria-pressed="true" aria-controls="audioPanel">录音对比</button>
       <button type="button" id="reportTab" aria-pressed="false" aria-controls="reportPanel">量化报告</button>
     </div>
@@ -195,6 +197,88 @@
   </div>
 </div>
 <main class="wrap">
+  <div id="studyPanel" hidden>
+    <section class="card" id="studyDrop" aria-labelledby="studyTitle">
+      <div class="row between">
+        <h2 id="studyTitle">混合精度搜索</h2>
+        <div class="row examples">
+          <button id="digitsDemo" type="button" class="line">手写数字</button>
+          <button id="cnnDemo" type="button" class="line">MNIST CNN</button>
+          <button id="studyDemo" type="button" class="line">双输出</button>
+          <label class="file">导入实验<input type="file" id="studyInput" accept=".json,application/json" aria-label="导入 study.json 文件"></label>
+        </div>
+      </div>
+      <p class="hint" id="studyCaption">导入 tune 生成的 study.json 或载入实测示例。</p>
+      <p id="studyNote" role="status" class="status"></p>
+      <div id="studyContent" hidden>
+        <section class="scoreboard" aria-label="实验结论">
+          <div class="row between">
+            <span class="mono" id="studyChip"></span>
+            <span id="decisionStatus" role="status"></span>
+          </div>
+          <div id="winnerTitle"></div>
+          <div id="studyFigures"></div>
+          <p id="studyFoot"></p>
+        </section>
+        <details id="sweepPanel" hidden>
+          <summary>压力曲线 · 8 档倍率与 4 种量化方案</summary>
+          <p class="hint">放大同一隐藏通道，同时按比例缩小下游权重。8 档共用同一批 245 个测试样本，ONNX 预测逐例一致。切换倍率会载入该档的原始实验。</p>
+          <div class="row between">
+            <div id="sweepLegend" role="group" aria-label="切换曲线显示"></div>
+            <select id="sweepMetric" aria-label="对比指标">
+              <option value="top1">测试 Top-1</option>
+              <option value="validation_rmse">验证 RMSE</option>
+              <option value="test_rmse">测试 RMSE</option>
+              <option value="regressed">新增错误数</option>
+              <option value="bytes">模型字节数</option>
+            </select>
+          </div>
+          <svg id="sweepPlot" viewBox="0 0 640 197" role="img" aria-label="四种量化方案随通道倍率变化"></svg>
+          <div id="sweepScales" role="group" aria-label="选择通道放大倍率"></div>
+          <div class="report-table" tabindex="0" aria-label="本档测试结果">
+            <table><thead><tr><th>方案</th><th>验证 RMSE</th><th>Top-1</th><th>新增错误</th><th>字节数</th></tr></thead>
+              <tbody id="sweepRows"></tbody>
+            </table>
+          </div>
+          <p id="sweepConclusion" class="hint"></p>
+          <p id="balanceConclusion" class="hint"></p>
+          <details id="balanceProof">
+            <summary>均衡前后核对了哪些数据？</summary>
+            <p class="hint" id="balanceExplanation"></p>
+            <div class="mono" id="balanceDigest"></div>
+          </details>
+          <a href="/api/study/sweep" download="rknn-sweep.json">下载 8 档实测数据与策略回放 JSON</a>
+        </details>
+        <div class="row between constraint-head">
+          <h3>用已测数据复算</h3>
+          <button type="button" class="text-button" id="restoreStudy">恢复原条件</button>
+        </div>
+        <div id="studyLimits">
+          <label>关注输出<select id="studyOutput"></select></label>
+          <label>RMSE 上限<input type="number" id="studyRmse" min="0" step="any" placeholder="不限"></label>
+          <label>FP16 组数上限<input type="number" min="0" max="512" step="1" id="studyGroups" placeholder="不限"></label>
+          <label>文件字节上限<input type="number" min="1" step="1" id="studySize" placeholder="不限"></label>
+        </div>
+        <p id="limitsNote" class="hint"></p>
+        <div class="row between trial-head"><h3>方案对照</h3><span class="mode" id="trialCount"></span></div>
+        <div class="report-table" id="trialTable" tabindex="0" aria-label="实际编译方案和误差">
+          <table><thead><tr><th>方案</th><th>高精度组</th><th>验证 RMSE</th><th>字节数</th><th>结果</th></tr></thead>
+            <tbody id="trials"></tbody></table>
+        </div>
+        <p class="hint">◆ 表示 Pareto 前沿。点击方案查看各输出与请求的 SDK 层。条形越短，所选输出的误差越小。</p>
+        <div id="trialDetail"></div>
+        <details id="saveCase">
+          <summary>保存到本地知识库</summary>
+          <p class="hint">按原始条件生成 Markdown，输出名用编号替代，省略层名和文件路径。将下载的 .case.md 放到 --knowledge-dir 指定的目录，重启工作台后可按案例名提问。</p>
+          <div class="row">
+            <input id="caseName" type="text" maxlength="48" aria-label="案例名" placeholder="案例名，留空按指纹命名">
+            <button type="button" id="saveCaseButton" class="line">下载案例</button>
+          </div>
+          <p class="status" id="saveCaseNote" role="status"></p>
+        </details>
+      </div>
+    </section>
+  </div>
   <div id="audioPanel">
     <section class="card" aria-label="音频输入">
       <figure class="scope" id="drop" aria-labelledby="waveTitle">
@@ -234,6 +318,7 @@
       <div class="report-start" id="reportDrop">
         <div class="row">
           <label class="file">导入报告<input type="file" accept=".json,application/json" id="reportInput" aria-label="导入 evaluate 报告"></label>
+          <button class="line" id="mnistReport">MNIST · 1 万张</button>
           <button class="primary" id="reportDemo">载入双输出示例</button>
         </div>
         <p class="hint">拖入或选择 evaluate 导出的 JSON 文件，最大 2 MiB。</p>
@@ -241,13 +326,34 @@
       </div>
       <div id="summary" hidden>
         <p id="reportMeta" class="report-meta"></p>
+        <div class="baseline" id="classification" hidden></div>
+        <section id="recallPanel" hidden aria-label="按真实类别检查退化">
+          <div class="row between"><h3>按真实类别复查</h3>
+            <button id="openMnistStudy" class="text-button" hidden>查看 CNN 留出复核 →</button>
+          </div>
+          <p id="recallStatus" class="hint"></p>
+          <div class="report-table" tabindex="0" aria-label="与 ONNX 逐类对照">
+            <table><thead><tr><th>类别</th><th>样本</th><th>ONNX 召回</th><th>当前召回</th><th>纠正 / 新错</th><th>首个新错</th></tr></thead>
+            <tbody id="recallRows"></tbody></table>
+          </div>
+        </section>
         <div class="report-table" tabindex="0" aria-label="各输出 RMSE 对比">
           <table><thead><tr><th>模型输出</th><th>基线 RMSE</th><th>当前 RMSE</th><th>变化</th><th>最差样本</th></tr></thead>
           <tbody id="outputs"></tbody></table>
         </div>
         <p class="hint">变化 = 当前 RMSE − 基线 RMSE。最差样本按当前方案的单样本 MAE 排序，以 1 为起始编号。</p>
         <p class="hint" id="barGuide">条形长度仅在同一行内比较。点击输出名可单独分析并设定上限。</p>
+        <p class="hint" id="errorShares" hidden></p>
         <p id="overlap" class="status"></p>
+        <details id="saveReportCase">
+          <summary>导出量化报告案例</summary>
+          <p class="hint">保留汇总、误差和表内类别，移除路径与输出名。将 .case.md 放入本地资料目录，重启工作台后可按案例名和类别提问。</p>
+          <div class="row">
+            <input id="reportCaseName" type="text" maxlength="48" aria-label="报告案例名" placeholder="案例名，留空按指纹命名">
+            <button type="button" id="saveReportButton" class="line">下载案例</button>
+          </div>
+          <p class="status" id="reportCaseNote" role="status"></p>
+        </details>
       </div>
     </section>
   </div>
@@ -274,6 +380,8 @@
     <div id="evidence" class="evidence"></div>
     <div id="actions" class="actions"></div>
     <div id="sources" class="sources"></div>
+    <button type="button" class="text-button" id="downloadAnswer" hidden>下载回答 JSON</button>
+    <details class="library"><summary id="libraryTitle">本地知识库</summary><div id="libraryDocs"></div></details>
   </section>
 </main>
 <script>
@@ -283,6 +391,7 @@ const maxSize = 8 * 1024 * 1024;
 let selected = null, revision = 0, ready = false, checkedHealth = false, analyzing = false;
 let sampleURL = null, audio = null, baseline = null, comparison = null;
 let report = null, reportRevision = 0, tab = 'audio', contextRevision = 0, exchange = null;
+let study = null, decision = null;
 const metricFields = [
   ['采样率','sample_rate_hz','Hz',1,0], ['时长','duration_ms','s',0.001,2],
   ['均方根电平','rms_dbfs','dBFS',1,1,'rms_delta_db','dB'], ['峰值电平','peak_dbfs','dBFS',1,1,'peak_delta_db','dB'],
@@ -385,7 +494,7 @@ function updateControls() {
   byId('retest').disabled = analyzing;
   byId('baseline').hidden = !baseline;
   byId('baselineName').textContent = baseline ? '基线 · '+baseline.name : '';
-  byId('export').disabled = !(tab==='audio' ? audio : report) && !exchange;
+  byId('export').disabled = !(tab==='study' ? decision : tab==='audio' ? audio : report) && !exchange;
 }
 function status(id,text,problem=false) {
   const node=byId(id);
@@ -577,7 +686,7 @@ function reportRow(item) {
   row.append(el('td',values[3],change>0?'higher':change<0?'lower':''),el('td',values[4]));
   return row;
 }
-async function importReport(file) {
+async function importReport(file,example='demo') {
   const current=++reportRevision;
   status('reportNote','正在读取评估报告…');
   report=null;byId('summary').hidden=true;byId('reportName').textContent='';
@@ -586,11 +695,20 @@ async function importReport(file) {
     if (file && file.size>2*1024*1024) throw Error('报告超过 2 MiB，请选择较小的 JSON。');
     const data=file
       ? await callApi('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:file})
-      : await callApi('/api/report/demo');
+      : await callApi('/api/report/'+example);
     if (current!==reportRevision) return;
     report=data;
-    byId('reportName').textContent=file?file.name:'双输出示例';
-    byId('reportMeta').textContent=data.samples+' 组验证输入 · '+data.outputs.length+' 个输出';
+    const cnn=!file && example==='mnist';
+    byId('reportName').textContent=file?file.name:cnn?'MNIST-12 · 公开 CNN':'双输出示例';
+    byId('reportMeta').textContent=cnn?'10,000 张测试图 · RK3588 PC 模拟器 · 基线为 PTQ，当前为 SDK 自动混合'
+      :data.samples+' 组验证输入 · '+data.outputs.length+' 个输出';
+    byId('openMnistStudy').hidden=!cnn;
+    byId('saveReportCase').open=false;
+    byId('reportCaseName').value=cnn?'MnistTest12':'';
+    status('reportCaseNote','');
+    showClassAudit(data);
+    byId('classification').hidden=!data.classification;
+    byId('classification').textContent=data.classification?classificationLine(data.classification,data.samples):'';
     byId('outputs').replaceChildren();
     byId('focus').replaceChildren();
     byId('limit').value='';
@@ -601,8 +719,9 @@ async function importReport(file) {
     }
     byId('barGuide').textContent=(data.baseline_overlap_rows==null?'':'条形长度仅在同一行内比较。')
       +'点击输出名可单独分析并设定上限。';
-    const overlap='当前方案与校准集重复 '+data.overlap_rows+' 组'
-      +(data.baseline_overlap_rows==null?'':'，基线方案重复 '+data.baseline_overlap_rows+' 组')+'。';
+    const basis=key=>key==='tensors'?'按输入张量':'仅按文件字节';
+    const overlap='当前方案与校准集重复 '+data.overlap_rows+' 组（'+basis(data.overlap_basis)+'）'
+      +(data.baseline_overlap_rows==null?'':'，基线方案重复 '+data.baseline_overlap_rows+' 组（'+basis(data.baseline_overlap_basis)+'）')+'。';
     byId('overlap').textContent=overlap;
     byId('overlap').classList.toggle('alert',data.overlap_rows>0 || data.baseline_overlap_rows>0);
     status('reportNote',data.outputs.length>6?'输出超过 6 个，请在诊断助手中选择一个输出进行分析。':'');
@@ -615,16 +734,19 @@ async function importReport(file) {
 }
 bindUpload('reportInput','reportDrop',importReport);
 byId('reportDemo').addEventListener('click',()=>importReport(null));
+byId('mnistReport').onclick=()=>importReport(null,'mnist');
+byId('openMnistStudy').onclick=()=>openTab('study','mnist');
 
-function openTab(next) {
+function openTab(next,preset=null) {
   if (next===tab) return;
   tab=next;
-  for (const type of ['audio','report']) {
+  for (const type of ['audio','report','study']) {
     byId(type+'Panel').hidden=type!==tab;
     byId(type+'Tab').setAttribute('aria-pressed',String(type===tab));
   }
   if (tab==='audio') drawWave();
   chooseContext();
+  if (tab==='study' && (preset||!study)) loadStudy(null,preset||'digits');
 }
 byId('audioTab').addEventListener('click',()=>openTab('audio'));
 byId('reportTab').addEventListener('click',()=>openTab('report'));
@@ -633,7 +755,8 @@ function chooseContext() {
   menu.replaceChildren();
   if (tab==='audio' && audio) menu.add(new Option(comparison?'本次录音与基线':'本次录音','audio'));
   if (tab==='report' && report) menu.add(new Option('量化评估报告','report'));
-  menu.add(new Option('项目手册','manual'));
+  if (tab==='study' && decision) menu.add(new Option('混合精度实验','study'));
+  menu.add(new Option('本地知识库','manual'));
   resetQuestion();
 }
 function selectedLimit() {
@@ -665,7 +788,7 @@ function updateLimit(context) {
   const verdict=max===null?'按任务容忍度设置，仅对所选输出生效。'
     :'当前 '+check(row.rmse)+'。'
       +(row.baseline_rmse===null?'没有基线。':'基线 '+check(row.baseline_rmse)+'。')
-      +(overlap?'校准与验证数据有重叠，请用独立验证集复核。':'校准与验证数据无重叠。');
+      +(overlap?'校准与验证数据有重叠，请用独立验证集复核。':'本次检查未发现重复样本。');
   status('limitInfo',verdict);
   byId('limitInfo').classList.toggle('alert',max!==null && (overlap || row.rmse>max));
 }
@@ -676,17 +799,23 @@ function resetQuestion() {
   const question=byId('question');
   byId('focusRow').hidden=context!=='report';
   byId('reset').hidden=true;
+  byId('downloadAnswer').hidden=true;
   byId('askButton').disabled=false;byId('askButton').textContent='提问';
+  if (context==='study' && !decision) byId('askButton').disabled=true;
   updateLimit(context);
   question.value='';question.disabled=false;
   byId('answerMode').classList.remove('busy');
   for (const id of ['asked','answer','evidence','actions','sources','presets']) byId(id).replaceChildren();
   const prompts={
-    manual:['削波后调低音量有用吗？','如何选择混合精度分支？'],
+    manual:tab==='audio'?['削波后调低音量有用吗？','如何选择混合精度分支？']:['单独提高精度无效时，组合分支有用吗？','为什么 FP16 文件会更小？','如何避免数据泄漏？'],
+    study:['最多保留一个高精度分支，还能达标吗？','哪些分支组合起来才达标？','不能增加模型体积，能满足约束吗？','独立留出集复核通过了吗？'],
     audio:comparison?['调整后哪些指标改善了？','两次录音可以直接比较吗？']:['这段录音的主要问题是什么？','下一次录音怎样验证改善？'],
     report:[!byId('focus').value?'哪些输出相对基线改善了？':
       selectedLimit()===null?'这个输出的量化误差如何？':'当前和基线是否满足 RMSE 上限？','应该优先复查哪个样本？']
   };
+  if (context==='study' && study?.test && decision && !decision.preview) {
+    prompts.study.splice(2,0,'与 SDK 自动混合量化相比，准确率和体积怎样？');
+  }
   question.placeholder=prompts[context][0];
   for (const prompt of prompts[context]) {
     const chip=el('button',prompt);
@@ -696,7 +825,8 @@ function resetQuestion() {
     byId('presets').append(chip);
   }
   const tips={
-    manual:tab==='audio'?'可先查询手册。运行诊断后，可结合本次录音的实测指标提问。':'导入报告后，可针对实际输出误差提问。',
+    manual:'优先引用本地手册与实验记录。没有匹配资料时会提示依据不足。',
+    study:'用已测数据复算约束，查看分支组合或复核证据。切换至本地知识库可查询文档。',
     audio:'提问时使用本次实测指标与项目手册，原始录音由本机探针处理。',
     report:byId('focus').value?'可核对误差与最差样本，或设置上限后查询是否达标。':'逐项对比各自基线。选择单个输出后，可设置 RMSE 上限。'
   };
@@ -723,6 +853,7 @@ function renderAnswer(data) {
     ? (data.control?'模型选择实验 · ':'本地模型 · ')+data.model+' · '+(data.elapsed_ms/1000).toFixed(1)+' 秒'
     : [data.mode==='rules'?'本地规则分析':'本地文档检索',data.fallback_reason].filter(Boolean).join(' · '));
   byId('asked').textContent=exchange.question;
+  byId('downloadAnswer').hidden=data.schema_version!==1;
   const answer=byId('answer');
   answer.replaceChildren();
   if (data.verified) {
@@ -750,9 +881,11 @@ function renderAnswer(data) {
   }
   for (const source of data.sources||[]) {
     const details=el('details');
-    details.append(el('summary','参考资料 · '+source.title),el('p',source.excerpt));
+    details.append(el('summary',(source.id?'['+source.id+'] ':'参考资料 · ')+source.title),quoteSource(source,data.claims));
+    if (source.document) details.append(el('p',sourceLocation(source),'hint'));
     byId('sources').append(details);
   }
+  if (data.operation) renderOperation(data);
 }
 byId('ask').addEventListener('submit', async event=>{
   event.preventDefault();
@@ -761,6 +894,11 @@ byId('ask').addEventListener('submit', async event=>{
   const current=contextRevision;
   const body={question};
   const type=byId('context').value;
+  if (type==='study') {
+    if (!decision) return;
+    body.study_id=study.study_id;
+    body.limits=decision.limits;
+  }
   if (type==='audio') {
     body.audio_id=audio.audio_id;
     if (comparison) body.baseline_id=baseline.audio_id;
@@ -782,19 +920,19 @@ byId('ask').addEventListener('submit', async event=>{
   byId('answerMode').classList.add('busy');waiting();
   const timer=setInterval(()=>{if(current===contextRevision) waiting();},1000);
   try {
-    const data=await postJson('/api/ask',body);
+    const data=await postJson(['manual','study'].includes(type)?'/api/knowledge/ask':'/api/ask',body);
     if (current!==contextRevision) return;
     exchange={question,data};
     renderAnswer(data);
     const follow=type!=='manual' && !!data.answer_id;
-    byId('reset').hidden=!follow;
+    byId('reset').hidden=!follow && !['manual','study'].includes(type);
     byId('askButton').textContent=follow?'追问':'提问';
     byId('question').value='';
     byId('question').placeholder=follow?'继续追问本次分析…':'输入另一个问题…';
     byId('presets').replaceChildren();
   } catch(error) {
     if (current!==contextRevision) return;
-    const expired=type==='report'?'报告已过期，请重新导入后再提问。':'数据已过期，请重新运行诊断并设置基线。';
+    const expired=['study','report'].includes(type)?'记录已过期，请重新导入后再提问。':'数据已过期，请重新运行诊断并设置基线。';
     status('answerMode',error.status===410?expired:error.message,true);
   } finally {
     clearInterval(timer);
@@ -815,6 +953,7 @@ function plain(value) {
 }
 function downloadRecord() {
   const lines=['# RKNN Bridge 诊断记录',new Date().toISOString()];
+  if (tab==='study' && decision) appendStudy(lines);
   if (tab==='audio' && audio) {
     lines.push('## 录音实测');
     for (const [label,key,unit,factor,digits,change,changeUnit] of metricFields) {
@@ -830,6 +969,15 @@ function downloadRecord() {
   }
   if (tab==='report' && report) {
     lines.push('## 量化评估',byId('reportMeta').textContent,byId('overlap').textContent);
+    if (report.classification) lines.push(plain(byId('classification').textContent));
+    if (!byId('recallPanel').hidden) {
+      lines.push(plain(byId('recallStatus').textContent));
+      for (const row of byId('recallRows').rows) {
+        const [label,n,ref,actual,changes,first]=Array.from(row.cells,c=>c.textContent);
+        lines.push('- 类别 '+label+' 共 '+n+' 例，召回率 '+ref+' → '+actual+'，纠正 / 新错 '+changes+'，首个新错 '+first);
+      }
+    }
+    if (!byId('errorShares').hidden) lines.push(plain(byId('errorShares').textContent));
     for (const item of report.outputs) {
       const [name,prior,current,delta,worst]=reportCells(item);
       lines.push('- '+plain(name)+' 的 RMSE 为 '+current+'，基线 '+prior+'，变化 '+delta+'，最差样本 '+worst);
@@ -847,7 +995,10 @@ function downloadRecord() {
     lines.push(plain(data.answer));
     for (const item of data.evidence||[]) lines.push('- '+plain(evidenceLabel(item))+' '+plain(item.value));
     for (const item of data.actions||[]) lines.push('- '+plain(item.title)+'　'+plain(item.detail));
-    for (const item of data.sources||[]) lines.push('### '+plain(item.title),plain(item.excerpt));
+    for (const item of data.sources||[]) {
+      lines.push('### '+plain((item.id||'')+' '+item.title),plain(item.excerpt));
+      if (item.document) lines.push(plain(sourceLocation(item)),'SHA-256 '+item.sha256);
+    }
   }
   const text=lines.filter(Boolean).join('\n\n');
   const link=el('a');
@@ -861,5 +1012,7 @@ if ('ResizeObserver' in window) new ResizeObserver(drawWave).observe(byId('wave'
 else window.addEventListener('resize',drawWave);
 selectFile(makeDemo(),'clipped').then(health);
 </script>
+<script src="/sweep.js"></script>
+<script src="/study.js"></script>
 </body>
 </html>

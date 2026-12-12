@@ -54,7 +54,7 @@ def _candidates(sources):
     return sorted(paths, key=lambda p: p.as_posix())
 
 
-def _check_image(path, source):
+def _check_image(path, source, *, pixels=False):
     try:
         with Image.open(path) as image:
             if image.format not in _FORMATS:
@@ -64,9 +64,19 @@ def _check_image(path, source):
         # verify() checks structure. load() forces decoding of the pixel data.
         with Image.open(path) as image:
             image.load()
+            if pixels:
+                if image.format == "PNG":
+                    with path.open("rb") as stream:
+                        if stream.read(25)[24:] == b"\x10":
+                            raise ValueError(f"16 位 PNG 无法按 8 位 RGB 像素去重：{source}")
+                digest = hashlib.sha256(f"{image.width},{image.height}:".encode("ascii"))
+                rgb = image.convert("RGB")
+                for top in range(0, image.height, 128):
+                    digest.update(rgb.crop((0, top, image.width, min(image.height, top + 128))).tobytes())
+                return suffix, digest.digest()
     except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
         raise ValueError(f"图片无法解码：{source}（{exc}）") from exc
-    return suffix
+    return suffix, None
 
 
 def _publish(staging, destination):
@@ -104,19 +114,25 @@ def _staging_path(parent):
     return Path("\\\\?\\" + absolute)
 
 
-def create_dataset(sources, output_dir, *, limit=None, seed=0, validation_count=0):
-    """Return dataset.txt and optionally write a disjoint validation.txt beside it."""
+def create_dataset(sources, output_dir, *, limit=None, seed=0, validation_count=0,
+                   holdout_count=0, dedup="bytes"):
+    """Return dataset.txt and optionally reserve two disjoint evaluation splits."""
     if limit is not None and (type(limit) is not int or limit < 1):
         raise ValueError("抽样上限必须是正整数。")
     if type(validation_count) is not int or validation_count < 0:
         raise ValueError("验证集图片数量必须是非负整数。")
+    if type(holdout_count) is not int or holdout_count < 0:
+        raise ValueError("留出集图片数量必须是非负整数。")
+    if dedup not in ("bytes", "pixels"):
+        raise ValueError("去重方式须为 bytes 或 pixels。")
+    reserved = validation_count + holdout_count
     destination = Path(output_dir).absolute()
     if os.path.lexists(destination):
         raise FileExistsError(f"输出目录已存在，请指定新目录：{destination}")
     if isinstance(sources, (str, os.PathLike)):
         sources = [sources]
     paths = _candidates(sources)
-    if validation_count or (limit is not None and limit < len(paths)):
+    if reserved or (limit is not None and limit < len(paths)):
         random.Random(seed).shuffle(paths)
 
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -125,7 +141,7 @@ def create_dataset(sources, output_dir, *, limit=None, seed=0, validation_count=
     try:
         (staging / "images").mkdir()
         temp_image = staging / "candidate"
-        seen = set()
+        seen, decoded = set(), set()
         entries = []
         for source in paths:
             digest = hashlib.sha256()
@@ -136,21 +152,25 @@ def create_dataset(sources, output_dir, *, limit=None, seed=0, validation_count=
             if digest.digest() in seen:
                 temp_image.unlink()
                 continue
-            suffix = _check_image(temp_image, source)
+            seen.add(digest.digest())
+            suffix, pixel_id = _check_image(temp_image, source, pixels=dedup == "pixels")
+            if pixel_id is not None:
+                if pixel_id in decoded:
+                    temp_image.unlink()
+                    continue
+                decoded.add(pixel_id)
             name = f"images/{len(entries) + 1:08d}{suffix}"
             temp_image.rename(staging / name)
             entries.append(name)
-            seen.add(digest.digest())
-            if limit is not None and len(entries) == limit + validation_count:
+            if limit is not None and len(entries) == limit + reserved:
                 break
-        if len(entries) <= validation_count:
-            raise ValueError(f"只有 {len(entries)} 张不同图片，预留 {validation_count} 张用于验证后，"
+        if len(entries) <= reserved:
+            raise ValueError(f"只有 {len(entries)} 张不同图片，预留 {reserved} 张用于验证和留出复核后，"
                              "还需要至少一张用于校准。")
-        calibration = entries[validation_count:]
-        (staging / "dataset.txt").write_text("\n".join(calibration) + "\n", encoding="ascii", newline="\n")
-        if validation_count:
-            validation = entries[:validation_count]
-            (staging / "validation.txt").write_text("\n".join(validation) + "\n", encoding="ascii", newline="\n")
+        for name, rows in (("dataset", entries[reserved:]), ("validation", entries[:validation_count]),
+                           ("holdout", entries[validation_count:reserved])):
+            if rows:
+                (staging / f"{name}.txt").write_text("\n".join(rows) + "\n", encoding="ascii", newline="\n")
         _publish(staging, destination)
     finally:
         if staging.exists():

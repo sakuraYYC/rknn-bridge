@@ -23,6 +23,8 @@ class OutputErrors:
         self.ref_scale = self.actual_scale = 0.0
         self.worst_sample = None
         self.worst_sample_mae = -1.0
+        self.peak_sample = None
+        self.peak_squared = 0.0
 
     def add(self, reference, actual, sample):
         reference = np.asarray(reference)
@@ -34,7 +36,7 @@ class OutputErrors:
             raise ValueError("Output {} must be a real numeric tensor".format(self.name))
         if reference.dtype.kind == "f" and actual.dtype.kind != "f":
             raise ValueError("Simulator returned integer codes for float output {}".format(self.name))
-        sample_abs = 0.0
+        sample_abs = sample_squared = 0.0
         for start in range(0, reference.size, 65536):
             end = start + 65536
             pair = (reference.flat[start:end], actual.flat[start:end])
@@ -57,7 +59,13 @@ class OutputErrors:
             abs_chunk = float(np.abs(delta).sum())
             self.abs_sum = self.abs_sum * error_ratio + abs_chunk
             sample_abs = sample_abs * error_ratio + abs_chunk
-            self.squared_error = self.squared_error * error_ratio ** 2 + float(np.dot(delta, delta))
+            # Keep all three in the same units as the scale grows, even
+            # halfway through a row. No tensor or list of rows is retained.
+            squared_chunk = float(np.dot(delta, delta))
+            ratio = error_ratio ** 2
+            self.squared_error = self.squared_error * ratio + squared_chunk
+            self.peak_squared *= ratio
+            sample_squared = sample_squared * ratio + squared_chunk
             self.dot = self.dot * ref_ratio * actual_ratio + float(np.dot(a, b))
             self.ref_squared = self.ref_squared * ref_ratio ** 2 + float(np.dot(a, a))
             self.actual_squared = self.actual_squared * actual_ratio ** 2 + float(np.dot(b, b))
@@ -65,6 +73,8 @@ class OutputErrors:
         sample_mae = self.max_abs * (sample_abs / reference.size)
         if sample_mae > self.worst_sample_mae:
             self.worst_sample, self.worst_sample_mae = sample, sample_mae
+        if self.peak_sample is None or sample_squared > self.peak_squared:
+            self.peak_sample, self.peak_squared = sample, sample_squared
 
     def report(self):
         if not all(math.isfinite(x) for x in (self.ref_squared, self.actual_squared,
@@ -75,8 +85,10 @@ class OutputErrors:
             cosine = min(1.0, max(-1.0, cosine))
         else:
             cosine = float(self.ref_squared == self.actual_squared)
+        share = self.peak_squared / self.squared_error if self.squared_error else 0.0
         return {"name": self.name, "elements": self.elements, "mae": self.max_abs * (self.abs_sum / self.elements),
                 "rmse": self.max_abs * math.sqrt(self.squared_error / self.elements), "max_abs": self.max_abs,
+                "squared_error_peak": {"sample": self.peak_sample, "share": share},
                 "cosine": cosine, "worst_sample": self.worst_sample,
                 "worst_sample_mae": self.worst_sample_mae}
 
@@ -149,11 +161,23 @@ def evaluate(sdk, job):
     formats = [attrs[n]["layout_ori"] if len(attrs[n]["shape"]) == 4 else "nchw" for n in in_order]
     if any(fmt not in ("nchw", "nhwc") for fmt in formats):
         raise ValueError("Unrecognized SDK input axis convention")
+    def run(manifest):
+        return _run_manifest(sdk, job, manifest, session, graph_inputs, graph_outputs,
+                             attrs, in_order, out_order, formats)
+
+    report = run(job["validation_dataset"])
+    if "holdout_dataset" in job:
+        report["holdout"] = run(job["holdout_dataset"])
+    return report
+
+
+def _run_manifest(sdk, job, manifest, session, graph_inputs, graph_outputs, attrs, in_order, out_order, formats):
     errors = {name: OutputErrors(name) for name in graph_outputs}
+    predictions = {"reference": [], "observed": []}
     means = job.get("mean_values") or [[0]] * len(graph_inputs)
     stds = job.get("std_values") or [[1]] * len(graph_inputs)
     samples = 0
-    with open(job["validation_dataset"], encoding="utf-8") as stream:
+    with open(manifest, encoding="utf-8") as stream:
         for line in stream:
             fields = line.split()
             if not fields:
@@ -162,7 +186,7 @@ def evaluate(sdk, job):
             if len(fields) != len(graph_inputs):
                 raise ValueError("Wrong number of validation inputs on sample {}".format(samples))
             raw, reference = {}, {}
-            for path, info, mean, std in zip(fields, job["inputs"], means, stds):
+            for path, info, mean, std in zip(fields, job["inputs"], means, stds, strict=True):
                 if Path(path).suffix.lower() != ".npy":
                     raise ValueError("Validation inputs must be .npy files")
                 name = info["name"]
@@ -175,9 +199,20 @@ def evaluate(sdk, job):
             observed = sdk.inference(inputs=[raw[n] for n in in_order], data_format=formats)
             if not isinstance(observed, (tuple, list)) or len(observed) != len(out_order):
                 raise RuntimeError("Incomplete simulator output at validation sample {}".format(samples))
-            outputs = dict(zip(out_order, observed))
-            for name, target in zip(graph_outputs, golden):
+            outputs = dict(zip(out_order, observed, strict=True))
+            for name, target in zip(graph_outputs, golden, strict=True):
                 errors[name].add(target, outputs[name], samples)
+                if name == job.get("class_output"):
+                    shape = target.shape
+                    if (len([d for d in shape if d != 1]) != 1 or target.size < 2
+                            or (len(shape) > 1 and shape[0] != 1)
+                            or predictions.setdefault("classes", target.size) != target.size):
+                        raise ValueError("Classification requires one fixed-size score vector per sample")
+                    predictions["reference"].append(int(np.argmax(target)))
+                    predictions["observed"].append(int(np.argmax(outputs[name])))
     if samples == 0:
         raise ValueError("Validation manifest contains no samples")
-    return {"samples": samples, "outputs": [errors[n].report() for n in graph_outputs]}
+    report = {"samples": samples, "outputs": [errors[n].report() for n in graph_outputs]}
+    if job.get("class_output"):
+        report["predictions"] = predictions
+    return report

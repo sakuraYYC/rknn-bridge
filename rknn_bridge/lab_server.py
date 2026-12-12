@@ -4,6 +4,7 @@ import json
 import os
 import secrets
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
@@ -15,6 +16,9 @@ from pathlib import Path
 from .lab_audio import clean_metrics, compare_audio
 from .lab_report import summarize_report
 from .lab_review import audio_case, report_case, review
+from .json_input import parse_json, read_json
+from .knowledge_base import KnowledgeBase, bundled
+from .study import decide, validate_study
 
 
 MAX_WAV_BYTES = 8 * 1024 * 1024
@@ -149,19 +153,77 @@ class _Handler(BaseHTTPRequestHandler):
     def _read_json(self, limit=16384):
         content = self._body(("application/json",), limit)
         try:
-            data = json.loads(content.decode("utf-8-sig"))
+            data = parse_json(content.decode("utf-8-sig"))
         except (ValueError, RecursionError) as exc:
             raise _Problem(400, "请求需要是 UTF-8 JSON 对象。") from exc
         if not isinstance(data, dict):
             raise _Problem(400, "请求需要是 JSON 对象。")
         return data
 
+    def _finish_oversize(self):
+        # A close with unread POST data on Windows can reset the connection,
+        # hiding the 413 the browser should receive. Flush the response first,
+        # then consume only a bounded amount of already arriving data.
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            until = time.monotonic() + 0.25
+            remaining = MAX_WAV_BYTES + 65536
+            while remaining and (timeout := until - time.monotonic()) > 0:
+                self.connection.settimeout(timeout)
+                block = self.rfile.read1(min(65536, remaining))
+                if not block:
+                    break
+                remaining -= len(block)
+        except OSError:
+            pass
+
     def _report(self, data):
         try:
             report = summarize_report(data)
         except ValueError as exc:
             raise _Problem(422, str(exc)) from exc
+        return self._store_report(report)
+
+    def _store_report(self, report):
         return {"report_id": self.server.records.put("report", report), **report}
+
+    def _study(self, data, *, benchmark=None):
+        try:
+            study = validate_study(data)
+            return {"study_id": self.server.records.put("study", (study, benchmark)),
+                    "study": study, "decision": decide(study)}
+        except ValueError as exc:
+            raise _Problem(422, str(exc)) from exc
+
+    def _study_action(self, data, question=None):
+        from .study_assistant import advise
+
+        if data.keys() - {"study_id", "limits"}:
+            raise _Problem(400, "仅接受实验编号与复算约束。")
+        study, benchmark = self.server.records.get(data.get("study_id"), "study")
+        limits = data.get("limits", study["limits"])
+        if not isinstance(limits, dict):
+            raise _Problem(400, "请提供有效的实验约束。")
+        try:
+            if question is None:
+                return decide(study, limits)
+            return advise(self.server.knowledge, question, study, limits, self.server.model, benchmark=benchmark)
+        except ValueError as exc:
+            raise _Problem(422, str(exc)) from exc
+
+    def _case_note(self, data, kind="study"):
+        from .case_note import case_note, report_note
+
+        key = kind + "_id"
+        if data.keys() - {key, "name"}:
+            raise _Problem(400, "案例仅接受原始记录编号与可选名称。")
+        record = self.server.records.get(data.get(key), kind)
+        try:
+            if kind == "report":
+                return report_note(record, data.get("name"))
+            return case_note(record[0], data.get("name"))
+        except ValueError as exc:
+            raise _Problem(422, str(exc)) from exc
 
     def _audio_pair(self, data):
         current = self.server.records.get(data.get("audio_id"), "audio")
@@ -201,11 +263,12 @@ class _Handler(BaseHTTPRequestHandler):
         result["answer_id"] = records.put("answer", (identity, turn))
         return result
 
-    def _ask(self):
+    def _ask(self, *, structured=False):
         from .lab_help import answer
 
         data = self._read_json()
-        context_keys = {"audio_id", "baseline_id", "report_id", "output", "previous_id", "max_rmse"}
+        context_keys = ({"study_id", "limits"} if structured else
+                        {"audio_id", "baseline_id", "report_id", "output", "previous_id", "max_rmse"})
         if data.keys() - context_keys - {"question"}:
             raise _Problem(400, "提问参数无效，请使用已生成的诊断或报告编号。")
         question = data.get("question")
@@ -218,6 +281,12 @@ class _Handler(BaseHTTPRequestHandler):
         if not self.server.question_slot.acquire(blocking=False):
             raise _Problem(429, "诊断助手正在处理另一个问题，请稍后重试。")
         try:
+            if structured:
+                from .rag import ask
+                if context_keys.intersection(data):
+                    data.pop("question")
+                    return self._study_action(data, question.strip())
+                return ask(self.server.knowledge, question.strip(), self.server.model)
             if context_keys.intersection(data):
                 return self._review(data, question.strip())
             return answer(question.strip(), model=self.server.model)
@@ -234,6 +303,9 @@ class _Handler(BaseHTTPRequestHandler):
                 except OSError as exc:
                     raise _Problem(500, "无法读取工作台页面。请检查安装包中的 lab_ui/index.html。") from exc
                 self._send(200, page, "text/html; charset=utf-8")
+            elif route in ("/study.js", "/study.css", "/sweep.js"):
+                media = "text/css" if route.endswith(".css") else "text/javascript"
+                self._send(200, INDEX.with_name(route[1:]).read_bytes(), media + "; charset=utf-8")
             elif route == "/api/health":
                 probe = self.server.probe
                 status = {"probe_available": bool(probe and os.access(probe, os.X_OK))}
@@ -242,6 +314,32 @@ class _Handler(BaseHTTPRequestHandler):
                 self._json(200, status)
             elif route == "/api/report/demo":
                 self._json(200, self._report(json.loads(EXAMPLE.read_text(encoding="utf-8"))))
+            elif route == "/api/report/mnist":
+                # Only the packaged, aggregated snapshot skips per-example
+                # recomputation. Never accept a summary via the upload route.
+                audit = read_json(EXAMPLE.with_name("lab_mnist.json"))
+                self._json(200, self._store_report(audit["report"]))
+            elif route == "/api/study/mnist":
+                audit = read_json(EXAMPLE.with_name("lab_mnist.json"))
+                self._json(200, {**self._study(audit["study"]), "holdout_report": audit.get("holdout")})
+            elif route == "/api/study/demo":
+                self._json(200, self._study(read_json(EXAMPLE.with_name("lab_study.json"))))
+            elif route == "/api/study/digits" or route.startswith("/api/study/digits/"):
+                from .lab_sweep import digits
+                scale = "32" if route == "/api/study/digits" else route.rsplit("/", 1)[-1]
+                if route.count("/") > 4:
+                    raise _Problem(404, "未找到实验。")
+                try:
+                    demo, test, sweep = digits(scale)
+                except ValueError as exc:
+                    raise _Problem(422, str(exc)) from exc
+                self._json(200, {**self._study(demo, benchmark=test), "test": test, "sweep": sweep})
+            elif route == "/api/study/sweep":
+                self._send(200, EXAMPLE.with_name("lab_digits.json").read_bytes(), "application/json; charset=utf-8")
+            elif route == "/api/knowledge":
+                self._json(200, self.server.knowledge.info())
+            elif route == "/api/knowledge/schema":
+                self._json(200, read_json(EXAMPLE.with_name("lab_contract.json")))
             else:
                 raise _Problem(404, "未找到接口。")
         except _Problem as exc:
@@ -270,6 +368,16 @@ class _Handler(BaseHTTPRequestHandler):
                 result = compare_audio(current["metrics"], prior["metrics"])
             elif route == "/api/report":
                 result = self._report(self._read_json(2 * 1024 * 1024))
+            elif route == "/api/report/case":
+                result = self._case_note(self._read_json(), "report")
+            elif route == "/api/study":
+                result = self._study(self._read_json(2 * 1024 * 1024))
+            elif route == "/api/study/review":
+                result = self._study_action(self._read_json(128 * 1024))
+            elif route == "/api/study/case":
+                result = self._case_note(self._read_json())
+            elif route == "/api/knowledge/ask":
+                result = self._ask(structured=True)
             elif route == "/api/ask":
                 result = self._ask()
             else:
@@ -277,9 +385,11 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(200, result)
         except _Problem as exc:
             self._json(exc.status, {"error": str(exc)})
+            if exc.status == 413:
+                self._finish_oversize()
 
 
-def create_server(port=8765, probe=None, model=None):
+def create_server(port=8765, probe=None, model=None, knowledge_dir=None):
     command = "rknn-audio-probe"
     if probe is not None:
         path = Path(probe)
@@ -287,7 +397,9 @@ def create_server(port=8765, probe=None, model=None):
     executable = shutil.which(command)
     if probe is not None and executable is None:
         raise ValueError(f"找不到音频探针可执行文件：{probe}")
+    knowledge = KnowledgeBase(knowledge_dir) if knowledge_dir else bundled()
     server = ThreadingHTTPServer(("127.0.0.1", port), _Handler)
+    server.knowledge = knowledge
     server.probe = os.path.abspath(executable) if executable is not None else None
     server.model = model if model is not None else os.environ.get("RKNN_LAB_OLLAMA_MODEL")
     server.analysis_slots = threading.BoundedSemaphore(2)
@@ -296,8 +408,8 @@ def create_server(port=8765, probe=None, model=None):
     return server
 
 
-def serve(port=8765, probe=None, model=None):
-    with create_server(port, probe, model) as server:
+def serve(port=8765, probe=None, model=None, knowledge_dir=None):
+    with create_server(port, probe, model, knowledge_dir) as server:
         print(f"http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()

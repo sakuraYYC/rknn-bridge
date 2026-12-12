@@ -18,6 +18,8 @@ def available_modes(target):
     if target in INT8_ONLY:
         return ("ptq",)
     if target in _HYBRID_TARGETS:
+        if get_profile(target).family == "toolkit2":
+            return ("none", "ptq", "hybrid", "auto-hybrid")
         return ("none", "ptq", "hybrid")
     return ("none", "ptq")
 

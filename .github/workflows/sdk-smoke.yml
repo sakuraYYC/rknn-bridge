@@ -40,6 +40,31 @@ jobs:
           docker run --rm --network none --platform linux/amd64 \
             --volume "$PWD/tests/sdk_nhwc.py:/check.py:ro" --workdir /tmp \
             --entrypoint python3 rknn-bridge/toolkit2:2.5.0 /check.py
+      - name: Search mixed precision and verify the independent holdout
+        if: matrix.target == 'rk3588'
+        run: |
+          rknn-bridge tune-demo -o experiment
+          rknn-bridge review-study experiment/search/study.json --require-confirmed \
+            --verify-model experiment/search/recommended.rknn
+          python -m pip install ".[benchmark]"
+          python examples/digits.py --run --stress --compare-sdk -o digits
+          rknn-bridge check-report digits/report.json --min-top1 0.90 --max-top1-drop 0.02 --max-regressions 2 --require-tensor-disjoint
+          rknn-bridge equalize digits/digits.onnx --validation digits/validation.txt -o balanced
+          rknn-bridge convert balanced/equalized.onnx --target rk3588 --dataset digits/dataset.txt --quant-mode ptq --save-recipe balanced/ptq.json -o balanced/ptq.rknn
+          rknn-bridge evaluate balanced/ptq.json --validation digits/test.txt --class-labels digits/labels.json -o balanced/report.json
+          rknn-bridge check-report balanced/report.json --require-tensor-disjoint --min-top1 0.90
+      - uses: actions/upload-artifact@v4
+        if: matrix.target == 'rk3588'
+        with:
+          name: precision-studies
+          path: |
+            experiment/search/study.json
+            digits/search/study.json
+            digits/comparison.json
+            digits/report.json
+            balanced/equalization.json
+            balanced/report.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: demo-${{ matrix.target }}

@@ -43,6 +43,9 @@ def test_signed_fixed_point_limits_algorithms():
     ("rk3588", 1, "none", {}),
     ("rv1126", 0, "ptq", {}),
     ("rk3588", 0, "hybrid", {}),
+    ("rk3588", 0, "auto-hybrid", {}),
+    ("rv1126", 1, "auto-hybrid", {}),
+    ("rv1106b", 1, "auto-hybrid", {}),
     ("rv1106", 0, "auto", {}),
     ("rv1106b", 1, "hybrid", {}),
     ("rk3588", 0, "none", {"algorithm": "normal"}),
@@ -64,3 +67,4 @@ def test_hybrid_routes_and_alias():
     assert "hybrid" in available_modes("rk3588s")
     assert "hybrid" in available_modes("rv1126")
     assert available_modes("rv1103") == ("ptq",)
+    assert apply_quantization(plan(), "auto-hybrid")["quant_mode"] == "auto-hybrid"

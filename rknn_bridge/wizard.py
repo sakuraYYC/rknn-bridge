@@ -92,10 +92,11 @@ def choose_layers(result):
 
 def quantize(args):
     target = canonical_target(args.target or input("目标芯片（如 rk3588）：").strip())
-    modes = [m for m in available_modes(target) if m in {"ptq", "hybrid"}]
+    modes = [m for m in available_modes(target) if m in {"ptq", "hybrid", "auto-hybrid"}]
     info = inspect_model(args.model)
     dataset = args.dataset or choose_dataset(args.model, info["inputs"])
-    labels = {"ptq": "全模型训练后量化（PTQ）", "hybrid": "混合量化，按层选择精度"}
+    labels = {"ptq": "全模型训练后量化（PTQ）", "hybrid": "混合量化，按层选择精度",
+              "auto-hybrid": "Toolkit2 内置自动混合量化（W8A8，SDK 默认阈值）"}
     mode = choose("量化方式", [(m, labels[m]) for m in modes])
     dtype = choose_setting("基础量化类型", available_dtypes(target, mode))
     algorithm = choose_setting("校准算法", available_algorithms(target, dtype))

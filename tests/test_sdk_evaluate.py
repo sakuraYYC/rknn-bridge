@@ -57,6 +57,30 @@ def test_error_scale_updates_within_one_sample():
     assert result["worst_sample_mae"] / 1e-200 == pytest.approx((65536 + 4) / ref.size)
 
 
+@pytest.mark.parametrize("scale", [1e-200, 1.0, 1e200])
+def test_peak_squared_error_scales_across_rows_and_chunk_boundaries(scale):
+    acc = OutputErrors("x")
+    ref = np.zeros(65537, dtype=np.float64)
+    first = ref.copy()
+    first[:4] = scale
+    acc.add(ref, first, 1)
+    second = ref.copy()
+    second[0], second[-1] = scale, 2.5 * scale
+    acc.add(ref, second, 2)
+    acc.add(ref, second, 3)
+    result = acc.report()
+    assert result["worst_sample"] == 1  # Largest MAE differs from largest squared error.
+    assert result["squared_error_peak"]["sample"] == 2
+    assert result["squared_error_peak"]["share"] == pytest.approx(7.25 / 18.5)
+
+
+def test_perfect_agreement_has_zero_squared_error_share():
+    acc = OutputErrors("x")
+    acc.add([0, 0], [0, 0], 1)
+    acc.add([1, 2], [1, 2], 2)
+    assert acc.report()["squared_error_peak"] == {"sample": 1, "share": 0.0}
+
+
 @pytest.mark.parametrize("values", [([np.inf], [2.]), ([0.5], [1]), ([100], [[100]]), ([], []),
                                     ([np.uint64(2 ** 53 + 1)], [0])])
 def test_metrics_reject_incomparable_outputs(values):
@@ -119,3 +143,33 @@ def test_maps_each_input_and_output_by_verified_name(tmp_path, monkeypatch):
     assert report["samples"] == 2
     assert [r["name"] for r in report["outputs"]] == out_names
     assert all(r["elements"] == 2 and r["mae"] == 0 for r in report["outputs"])
+
+
+def test_top1_resets_indices_for_separate_blind_recheck(tmp_path, monkeypatch):
+    session = Mock()
+    session.get_inputs.return_value = [SimpleNamespace(name="image")]
+    session.get_outputs.return_value = [SimpleNamespace(name="class")]
+    session.run.side_effect = lambda names, raw: [raw["image"]]
+    monkeypatch.setitem(sys.modules, "onnxruntime", SimpleNamespace(InferenceSession=lambda *a, **kw: session))
+    sdk = Mock()
+    sdk.init_runtime.return_value = 0
+    sim = sdk.rknn_base.simulator
+    sim.ir.inputs, sim.ir.outputs = ["image"], ["class"]
+    sim.inputs_meta = {"attrs": {
+        "image": {"idx": 0, "is_output": False, "shape": [1, 2], "mean": [0], "std": [1]},
+        "class": {"idx": 0, "is_output": True}}}
+    sdk.inference.side_effect = lambda inputs, data_format: [inputs[0][:, ::-1]]
+    monkeypatch.chdir(tmp_path)
+    np.save("a.npy", np.array([[0, 1]], dtype=np.float32))
+    np.save("b.npy", np.array([[2, 0]], dtype=np.float32))
+    (tmp_path / "select").write_text("a.npy\nb.npy\n")
+    (tmp_path / "confirm").write_text("b.npy\n")
+    job = {"family": "toolkit2", "model": "test.onnx", "validation_dataset": "select",
+           "holdout_dataset": "confirm", "class_output": "class",
+           "inputs": [{"name": "image", "dtype": "float32", "shape": [1, 2]}], "outputs": [{"name": "class"}]}
+    report = evaluate(sdk, job)
+    assert report["predictions"] == {"classes": 2, "reference": [1, 0], "observed": [0, 1]}
+    assert report["holdout"]["predictions"]["observed"] == [1]
+    assert report["outputs"][0]["worst_sample"] == 2
+    assert report["holdout"]["outputs"][0]["worst_sample"] == 1
+    sdk.init_runtime.assert_called_once()

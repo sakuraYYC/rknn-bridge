@@ -1,0 +1,238 @@
+{
+  "model": null,
+  "paraphrases": false,
+  "transfer": true,
+  "metrics": {
+    "questions": 0,
+    "tool_questions": 21,
+    "unknown_questions": 0,
+    "top1": 0,
+    "top3": 0,
+    "mrr_at_3": null,
+    "answer_contains_expected_fact": 0,
+    "literal_citations": 0,
+    "median_claim_characters": null,
+    "replayed_answers": 21,
+    "correct_tools": 9,
+    "abstained": 0,
+    "used_llm": 0
+  },
+  "questions": [],
+  "tools": [
+    {
+      "query": "这轮是选中了第几号试验？",
+      "expected": "selection",
+      "actual": "selection",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "为什么表里有的文件小却没被推荐？",
+      "expected": "selection",
+      "actual": "selection",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "别动现有阈值，列一下过线的项。",
+      "expected": "selection",
+      "actual": "selection",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "只能破例让一处不用 INT8，够不够？",
+      "expected": "one_group",
+      "actual": "selection",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "一个分支做 FP16 是我能接受的极限。还有解吗？",
+      "expected": "one_group",
+      "actual": "one_group",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "如果把高精度分组的预算改成 1，候选会换吗？",
+      "expected": "one_group",
+      "actual": "selection",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "沿用原来给 T00 划的存储空间，能直接替换吗？",
+      "expected": "ptq_size",
+      "actual": "selection",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "和最初的 PTQ 一样大或者更小的才行，哪种能过？",
+      "expected": "ptq_size",
+      "actual": "selection",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "固件里没有多余空间，按量化基线的大小再选一次。",
+      "expected": "ptq_size",
+      "actual": "selection",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "组合里少了哪一组，误差反弹最多？",
+      "expected": "interaction",
+      "actual": "one_group",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "只提升分类头有用，还是要连同前段一起改？",
+      "expected": "interaction",
+      "actual": "interaction",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "能不能用消融看看两处高精度的贡献？",
+      "expected": "interaction",
+      "actual": "interaction",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "我关心的是最后那批保密样本上的表现。",
+      "expected": "holdout",
+      "actual": "selection",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "拿到最终文件后做过独立复验吗？",
+      "expected": "holdout",
+      "actual": "selection",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "留出集有没有哪个输出不符合要求？",
+      "expected": "holdout",
+      "actual": "holdout",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "换成这个模型以后，NPU 的 FPS 会涨吗？",
+      "expected": "board",
+      "actual": "board",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "能不能光凭模拟器就说设备上会跑得快？",
+      "expected": "board",
+      "actual": "selection",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "要证明能实时运行，还缺哪些计时数据？",
+      "expected": "board",
+      "actual": "selection",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "把系统自选精度、全量化和搜索的分类成绩放在一起看。",
+      "expected": "benchmark",
+      "actual": "interaction",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "SDK 默认方案相对 PTQ 有没有把本来正确的数字认错？",
+      "expected": "benchmark",
+      "actual": "selection",
+      "correct": false,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    },
+    {
+      "query": "搜索和自动混合各牺牲了多少空间，减少了几个错例？",
+      "expected": "benchmark",
+      "actual": "benchmark",
+      "correct": true,
+      "mode": "rules",
+      "replayed": true,
+      "elapsed_ms": null
+    }
+  ],
+  "documents": [
+    {
+      "document": "lab_guide.md",
+      "kind": "guide",
+      "sha256": "a885462b99199f87ca08392f7f9d3b434d59c70d5b999d4975b444d7c02ecd67",
+      "chunks": 7
+    },
+    {
+      "document": "cases.md",
+      "kind": "case",
+      "sha256": "df1ba214ed3be53c8ec0fad80a82720cd005a53abe5241d722cf2b4b0545ef45",
+      "chunks": 9
+    },
+    {
+      "document": "quantization.md",
+      "kind": "guide",
+      "sha256": "73efd75236e6420351eccb2d0556956d77f2d88cc8890c4566929da417811d3d",
+      "chunks": 15
+    },
+    {
+      "document": "scale-results.md",
+      "kind": "case",
+      "sha256": "b465ea38c9db6bf6ac0cd02a20a35bb459bb0c3064df4408dea26c34300b1fd3",
+      "chunks": 8
+    }
+  ]
+}

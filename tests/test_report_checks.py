@@ -54,6 +54,17 @@ def test_mismatched_baseline_cannot_pass_disjoint_check(runs):
         check_report(runs, disjoint=True)
 
 
+def test_absolute_outlier_gate_is_inclusive_and_requires_measurements(runs):
+    with pytest.raises(ValueError):
+        check_report(runs, max_abs=["head=x=1"])
+    data = json.loads(runs.read_text())
+    data["candidate"]["outputs"][0]["max_abs"] = 2
+    runs.write_text(json.dumps(data))
+    assert main(["check-report", str(runs), "--max-abs", "head=x=2"]) == 0
+    assert main(["check-report", str(runs), "--max-abs", "head=x=1.9"]) == 3
+    assert main(["check-report", str(runs), "--max-abs", "head=x=-2"]) == 1
+
+
 @pytest.mark.parametrize("rmse", [None, True, float("nan"), -1])
 def test_malformed_output_is_not_accepted(runs, rmse):
     data = json.loads(runs.read_text())

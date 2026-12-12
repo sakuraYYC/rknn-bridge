@@ -63,6 +63,9 @@ def worker_result(plan, samples, parent, filename, *, validation_dir=None):
             job["validation_dataset"] = "/validation/validation.txt"
             shares.extend([(PACKAGE / "sdk_evaluate.py", "/bridge/sdk_evaluate.py", "ro"),
                            (validation_dir, "/validation", "ro")])
+            if plan.get("operation") == "tune":
+                shares.extend((PACKAGE / name, "/bridge/" + name, "ro")
+                              for name in ("sdk_tune.py", "search.py"))
         (job_dir / "job.json").write_text(json.dumps(job), encoding="utf-8")
         command = ["docker", "run", "--rm", "--network", "none", "--platform", "linux/amd64",
                    "--workdir", "/tmp", "--env", "HOME=/tmp"]

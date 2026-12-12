@@ -1,5 +1,6 @@
 """Prepare validation samples in their original ONNX axis order and element type."""
 
+import hashlib
 import shutil
 import tempfile
 from pathlib import Path
@@ -69,6 +70,26 @@ def _read_tensor(path, tensor, resize):
     return array if array.flags.c_contiguous else np.ascontiguousarray(array)
 
 
+def tensor_keys(rows, inputs, resize, *, prepared=False):
+    """Hash each ordered group of raw C-order values under the fixed input spec.
+
+    Re-encoding a PNG, changing its filename or using an NPY header must not
+    turn a calibration sample into independent validation data.
+    """
+    keys = []
+    for i, row in enumerate(rows, 1):
+        key = hashlib.sha256()
+        for path, spec in zip(row, inputs, strict=True):
+            try:
+                array = (np.load(path, mmap_mode="r", allow_pickle=False) if prepared
+                         else _read_tensor(path, spec, resize))
+            except (ValueError, EOFError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
+                raise ValueError(f"样本 {i} 无法按模型输入约定读取：{exc}") from exc
+            key.update(memoryview(array).cast("B"))
+        keys.append(key.digest())
+    return tuple(keys)
+
+
 def prepare_validation(plan, rows, directory, resize=False):
     """Write raw, unnormalized arrays under directory, returning absolute paths per sample."""
     if not rows:
@@ -83,7 +104,7 @@ def prepare_validation(plan, rows, directory, resize=False):
             if len(row) != len(inputs):
                 raise ValueError(f"验证清单第 {index} 行需要按模型输入顺序提供 {len(inputs)} 个文件。")
             paths = []
-            for column, (source, tensor) in enumerate(zip(row, inputs), 1):
+            for column, (source, tensor) in enumerate(zip(row, inputs, strict=True), 1):
                 try:
                     array = _read_tensor(Path(source), tensor, resize)
                 except (ValueError, OSError, EOFError, SyntaxError, Image.DecompressionBombError) as exc:

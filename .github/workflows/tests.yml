@@ -17,6 +17,22 @@ jobs:
       - run: python -m pip install ".[test]"
       - run: python -m pytest -q
       - run: rknn-bridge targets
+      - run: rknn-bridge review-study rknn_bridge/lab_study.json --require-confirmed
+      - run: rknn-bridge tune-demo -o build/offline --prepare-only
+      - run: rknn-bridge ask "SDK auto-hybrid Top-1" --digits 32 -o build/answer.json
+      - run: rknn-bridge check-answer build/answer.json --question "SDK auto-hybrid Top-1" --digits 32 --expect-operation benchmark
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install . "playwright>=1.48,<2"
+      - run: python -m playwright install --with-deps chromium
+      - run: python -I tests/lab_browser.py
 
   voice:
     strategy:

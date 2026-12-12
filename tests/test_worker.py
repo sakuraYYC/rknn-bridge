@@ -44,6 +44,20 @@ class WorkerTests(unittest.TestCase):
         self.sdk.release.assert_called_once_with()
         self.assertEqual(self.output.read_bytes(), b"model from mock SDK")
 
+    def test_sdk_auto_hybrid_is_an_explicit_build_flag(self):
+        self.job.update(quant_mode="auto-hybrid", dataset="/job/dataset.txt")
+        self.run_job()
+        self.sdk.build.assert_called_once_with(do_quantization=True, dataset="/job/dataset.txt", auto_hybrid=True)
+        self.sdk.hybrid_quantization_step1.assert_not_called()
+
+    def test_sdk_auto_hybrid_does_not_accept_manual_selection_or_legacy(self):
+        self.job.update(quant_mode="auto-hybrid", dataset="/job/dataset.txt")
+        for conflict in ({"family": "toolkit1"}, {"dataset": None}, {"hybrid_layers": ["x"]},
+                         {"quantized_dtype": "w4a16"}):
+            with self.loader, self.assertRaisesRegex(ValueError, "auto-hybrid"):
+                worker.convert(dict(self.job, **conflict))
+        self.sdk.build.assert_not_called()
+
     def test_quantized_specialization_keeps_full_shapes_in_graph_order(self):
         self.job.update(dataset="/job/dataset.txt", mean_values=[[0, 0, 0], [0]],
                         std_values=[[255, 255, 255], [1]])
@@ -220,3 +234,43 @@ def test_exact_sdk_name_wins_even_with_metacharacters():
 def test_unmatched_or_ambiguous_wildcards_fail(selector):
     with pytest.raises(ValueError):
         worker.resolve_layers([selector], ["head/box"])
+
+
+def test_tuning_reuses_calibration_but_replaces_the_full_override_set(hybrid_case, monkeypatch):
+    from rknn_bridge import sdk_evaluate
+    job, sdk, written = hybrid_case
+    spec = {"groups": [], "limits": {"rmse": {"y": 0.1}}, "attempts": 4, "confirm": False}
+    output = Path(job["output"]).with_suffix(".json")
+    selection = []
+
+    def evaluate(instance, trial):
+        assert instance is sdk
+        names = trial.get("hybrid_layers", [])
+        if names:
+            assert list(written) == names
+        selection.append(names)
+        value = 0.02 if len(names) == 2 else 0.3
+        return {"samples": 1, "outputs": [{"name": "y", "rmse": value}]}
+
+    def record_call(**kwargs):
+        written.clear()
+        with open(kwargs["model_quantization_cfg"], encoding="utf-8") as stream:
+            written.update(YAML(typ="safe").load(stream)["custom_quantize_layers"])
+        return 0
+
+    sdk.build.return_value = 0
+    sdk.hybrid_quantization_step2.side_effect = record_call
+    monkeypatch.setattr(sdk_evaluate, "evaluate", evaluate)
+    plan = dict(job, operation="tune", search=spec, output=str(output))
+    if job["family"] == "toolkit1":
+        with pytest.raises(ValueError, match="hardware"):
+            worker.convert(plan)
+        return
+    worker.convert(plan)
+    data = json.loads(output.read_bytes())
+    assert selection == [[], ["branch_a"], ["branch_b"], ["branch_a", "branch_b"]]
+    assert data["selected"] == "T03" and output.with_suffix(".rknn").read_bytes() == b"hybrid artifact"
+    assert sdk.hybrid_quantization_step1.call_count == 1
+    assert sdk.hybrid_quantization_step2.call_count == 3
+    assert sdk.build.call_count == 1 and sdk.export_rknn.call_count == 4
+    assert sdk.release.call_count == 5

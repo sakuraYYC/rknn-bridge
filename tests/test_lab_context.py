@@ -234,3 +234,97 @@ def test_bound_records_and_report_size(lab):
     api(lab, "ask", {"audio_id": old, "question": "如何复测？"}, 410)
     assert len(lab.records.entries) == 96
     api(lab, "report", {"comment": "x" * (2 * 1024 * 1024)}, 413)
+
+
+def test_study_http_recomputes_from_server_snapshot_and_hides_untrusted_fields(lab):
+    raw = json.loads(Path(lab_server.EXAMPLE).with_name("lab_study.json").read_bytes())
+    raw.update(extra_private_path="private.onnx", decision={"recommended": "FORGED"})
+    data = api(lab, "study", raw)
+    assert data["decision"]["recommended"] == "T03"
+    assert "FORGED" not in str(data) and "private.onnx" not in str(data)
+    limits = dict(data["study"]["limits"], fp16_groups=1)
+    body = {"study_id": data["study_id"], "limits": limits}
+    result = api(lab, "study/review", body)
+    assert result["selected"] == "T02" and result["status"] == "preview"
+    assert api(lab, "study/review", {"study_id": data["study_id"]})["recommended"] == "T03"
+    note = api(lab, "study/case", {"study_id": data["study_id"], "name": "Cedar17"})
+    assert note["filename"].endswith(".case.md") and "Cedar17" in note["markdown"]
+    assert "T03" in note["markdown"] and "FORGED" not in note["markdown"]
+    assert "luma/result" not in note["markdown"] and "private.onnx" not in note["markdown"]
+    api(lab, "study/case", body, 400)
+    api(lab, "study/case", {"study_id": data["study_id"], "name": "../file"}, 422)
+    api(lab, "study/review", dict(body, trials=[]), 400)
+    api(lab, "study/review", dict(body, limits={"rmse": {"nonexistent": 0}}), 422)
+    api(lab, "study/review", dict(body, study_id="x" * 24), 410)
+    api(lab, "study", {"kind": "wrong"}, 422)
+    api(lab, "study", {"comment": "x" * (2 * 1024 * 1024)}, 413)
+
+
+def test_public_cnn_keeps_failed_selection_separate_from_labelled_report(lab):
+    experiment = api(lab, "study/mnist")
+    selection = experiment["decision"]
+    assert len(selection["feasible"]) == 13
+    assert selection["status"] == "rejected" and selection["recommended"] is None
+    peak = experiment["holdout_report"]["outputs"][0]["squared_error_peak"]
+    assert peak == {"sample": 96, "share": pytest.approx(0.3292327658)}
+    report = api(lab, "report/mnist")
+    stats = report["classification"]
+    assert stats["top1"] == {"candidate": 0.989, "baseline": 0.989, "reference": 0.989}
+    assert stats["vs_reference"]["first_regressions"] == [3559, 6561]
+    assert stats["vs_baseline"]["changed"] == 0
+    assert stats["per_class"][0]["label"] == 5
+    assert sum(c["samples"] for c in stats["per_class"]) == report["samples"] == 10000
+    for key in ("candidate", "reference", "baseline"):
+        assert sum(c["correct"][key] for c in stats["per_class"]) == stats["correct"][key] == 9890
+    assert "truth" not in stats
+    api(lab, "report", report, 422)  # Summaries are not raw reports.
+    body = {"report_id": report["report_id"], "name": "MnistTest12"}
+    note = api(lab, "report/case", body)
+    assert "把 5 误判为 0" in note["markdown"] and "Plus214" not in note["markdown"]
+    api(lab, "report/case", dict(body, name="/private/path"), 422)
+    api(lab, "report/case", dict(body, classification={}), 400)
+    api(lab, "study/case", body, 400)
+
+
+def test_structured_qa_and_knowledge_api(lab):
+    assert api(lab, "knowledge")["chunks"] >= 20
+    assert api(lab, "knowledge/schema")["properties"]["schema_version"]["const"] == 1
+    assert api(lab, "study/demo")["decision"]["recommended"] == "T03"
+    study = api(lab, "study/digits")
+    assert study["test"]["classification"]["correct"]["candidate"] == 235
+    base = {"question": "哪些分支组合才能达标？", "study_id": study["study_id"]}
+    answer = api(lab, "knowledge/ask", base)
+    assert answer["operation"] == "interaction" and answer["mode"] == "rules"
+    assert "0/3" in answer["answer"]
+    info = api(lab, "knowledge/ask", {"question": "什么是 Top-1 和 RMSE？"})
+    assert info["kind"] == "knowledge" and info["sources"][0]["sha256"]
+    for bad in ({"knowledge_dir": "/"}, {"model": "untrusted"}, {"study": study["study"]}, {"rmse": 1}):
+        api(lab, "knowledge/ask", dict(base, **bad), 400)
+    api(lab, "knowledge/ask", dict(base, study="x" * 16384), 413)
+    assert lab.question_slot.acquire(blocking=False)
+    try:
+        api(lab, "knowledge/ask", base, 429)
+    finally:
+        lab.question_slot.release()
+
+
+def test_sweep_endpoint_only_uses_internal_benchmark_on_original_limits(lab):
+    data = api(lab, "study/digits/16")
+    assert data["test"]["scale"] == 16 and len(data["sweep"]) == 8
+    question = "与 SDK 自动混合量化相比，准确率和体积怎样？"
+    query = {"study_id": data["study_id"], "question": question}
+    answer = api(lab, "knowledge/ask", query)
+    assert answer["comparison"]["methods"]["auto-hybrid"]["correct"] == 232
+    assert answer["comparison"]["methods"]["cle-ptq"]["correct"] == 235
+    assert answer["comparison"]["equalization"]["verification"]["rows"] == 597
+    assert "均衡" in answer["answer"]
+    assert answer["strategy_replay"]["greedy"]["selected"] is None
+    assert "235" in answer["answer"]
+    limits = dict(data["study"]["limits"], fp16_groups=1)
+    preview = api(lab, "knowledge/ask", dict(query, limits=limits))
+    assert "comparison" not in preview and "预览" in preview["answer"]
+    uploaded = api(lab, "study", dict(data["study"], test=data["test"]))
+    unknown = api(lab, "knowledge/ask", dict(query, study_id=uploaded["study_id"]))
+    assert "comparison" not in unknown and "缺少" in unknown["answer"]
+    api(lab, "study/digits/3", expected=422)
+    assert len(api(lab, "study/sweep")["scales"]) == 8
