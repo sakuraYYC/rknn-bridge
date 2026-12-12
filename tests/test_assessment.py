@@ -80,6 +80,7 @@ def test_board_diagnosis_binds_binary_and_ports_to_same_sdk_evaluation(experimen
         path = validation_dir / "report.json"
         path.write_text(json.dumps({"samples": 1, "outputs": [{"name": "y", "worst_sample": 1,
                                                                "mae": .01, "rmse": .01}],
+                                    "top2": [[1, 1., 0, 0.]],
                                     "predictions": {"classes": 3, "reference": [0], "observed": [1]},
                                     "compiler_ports": ports}))
         path.with_suffix(".rknn").write_bytes(b"candidate" if samples else b"baseline")
@@ -94,6 +95,11 @@ def test_board_diagnosis_binds_binary_and_ports_to_same_sdk_evaluation(experimen
                                export_artifacts=dest, class_labels=labels)
     report_path = write_json_new(experiment / "result.json", report)
     plan = probe(recipe, manifest, experiment / "probe", [1], report=report_path, fallback_layout="NCHW")
+    all_plan = probe(recipe, manifest, experiment / "all", report=report_path, all_samples=True,
+                     fallback_layout="NCHW")
+    assert file_digest(all_plan) == file_digest(plan)
+    with pytest.raises(ValueError, match="全量探针"):
+        probe(recipe, manifest, experiment / "invalid", [1], all_samples=True)
     logs = {}
     for name in ("candidate", "baseline"):
         digest = file_digest(dest / f"{name}.rknn")
@@ -105,12 +111,72 @@ def test_board_diagnosis_binds_binary_and_ports_to_same_sdk_evaluation(experimen
     verified = compare_board(report_path, plan, **logs)
     assert verified["artifact_verified"] == {"candidate": True, "baseline": True}
     assert verified["all_match"] and verified["simulator_new_errors"] == [1]
+    from rknn_bridge.board import validate_comparison
+    from rknn_bridge.cli import main
+    path = experiment / "board-compare.json"
+    assert main(["board-compare", str(report_path), "--probe", str(plan), "--candidate", str(logs["candidate"]),
+                 "--baseline", str(logs["baseline"]), "--max-new-errors", "0", "-o", str(path)]) == 3
+    record = validate_comparison(json.loads(path.read_bytes()))
+    assert record["failures"] == ["new_errors"] and record["metrics"]["full"]
+    assert record["metrics"]["candidate"]["board"]["new_errors"]["samples"] == [1]
+    assert compare_board(report_path, plan, max_new_errors=1, **logs)["passed"]
+    with pytest.raises(ValueError, match="门禁"):
+        validate_comparison(dict(record, passed=True))
+    record["rows"][0]["candidate"]["board"] = 0
+    with pytest.raises(ValueError, match="不一致"):
+        validate_comparison(record)
     with pytest.raises(ValueError, match="产物或端口"):
         compare_board(report_path, plan, logs["baseline"], logs["candidate"])
+
+    # A tie can rescue the sample without passing a zero-tie policy.
+    tied = json.loads(logs["candidate"].read_bytes())
+    output = tied["samples"][0]["outputs"][0]
+    output.update(argmax=0, values=[1., 1., 0.])
+    tied_path = write_json_new(experiment / "tied.json", tied)
+    scored = experiment / "scores.json"
+    assert main(["board-compare", str(report_path), "--probe", str(plan), "--candidate", str(tied_path),
+                 "--top2-dir", str(dest), "--max-top1-ties", "0", "-o", str(scored)]) == 3
+    result = validate_comparison(json.loads(scored.read_bytes()))
+    assert result["failures"] == ["top1_ties"] and result["max_new_errors"] is None
+    assert result["rows"][0]["candidate"]["scores"] == {
+        "board": [0, 1., 1, 1.], "simulator": [1, 1., 0, 0.]}
+    assert result["metrics"]["candidate"]["board"]["new_errors"]["count"] == 0
+    assert compare_board(report_path, plan, tied_path, max_top1_ties=1, max_new_errors=0)["passed"]
+    from rknn_bridge.record_tools import render
+    text = render("board_cases", result)[0]
+    assert "并列超限" in text and "None" not in text
+    output.pop("values")
+    tied_path.write_text(json.dumps(tied))
+    assert compare_board(report_path, plan, tied_path, max_top1_ties=0)["failures"] == ["missing_scores"]
+    assert compare_board(report_path, plan, tied_path, max_new_errors=0)["passed"]
+    for values in ([1., True, 0.], [0., 2., 0.], [[1], [0], [0]]):
+        output["values"] = values
+        tied_path.write_text(json.dumps(tied))
+        with pytest.raises(ValueError, match="类别合同"):
+            compare_board(report_path, plan, tied_path)
+    (dest / "candidate-top2.csv").write_text("sample,forged\n")
+    with pytest.raises(ValueError, match="哈希"):
+        compare_board(report_path, plan, top2_dir=dest, **logs)
     log["inputs"][0]["zero_point"] = 12
     logs["baseline"].write_text(json.dumps(log))
     with pytest.raises(ValueError, match="产物或端口"):
         compare_board(report_path, plan, **logs)
+
+
+def test_board_subset_does_not_renumber_errors_or_pass_a_population_gate():
+    from rknn_bridge.board import board_metrics, board_gate
+    rows = [{"sample": 7, "truth": 2, "float": 2, "candidate": {"simulator": 2, "board": 1, "same": False}},
+            {"sample": 3, "truth": 1, "float": 2, "candidate": {"simulator": 2, "board": 1, "same": False}}]
+    m = board_metrics(rows, 8, 3, ["candidate"])
+    assert not m["full"] and m["total"] == 8 and m["samples"] == 2
+    assert m["candidate"]["disagreements"] == [7, 3]
+    assert m["candidate"]["board"]["new_errors"]["pairs"] == [{"float": 2, "quantized": 1, "samples": [7]}]
+    assert m["candidate"]["board"]["rescued"] == [3]
+    assert board_gate(m, {"candidate": True}, 2)["failures"] == ["partial_probe"]
+    assert board_gate(m, {"candidate": False}, 0)["failures"] == [
+        "partial_probe", "unverified_artifact", "new_errors"]
+    with pytest.raises(ValueError, match="非负整数"):
+        board_gate(m, {"candidate": True}, -1)
 
 
 def test_tensor_overlap_and_strict_mode_on_unreadable_calibration(experiment, monkeypatch):

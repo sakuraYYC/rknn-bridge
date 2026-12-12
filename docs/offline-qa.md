@@ -99,6 +99,7 @@ python -m rknn_bridge check-answer rknn-answer-96.json --record mnist --question
 | 记录编号 | 示例问题 | 来源 |
 | --- | --- | --- |
 | `mnist` | 类别 5 有哪些新增错误？这个样本误差主要来自哪一层？ | 逐例预测、单样本干预、板端对照 |
+| `mnist` | 样本 #620 的模拟器和板端结果一致吗？ | 类别、前两名分数与并列处理，下载的 JSON 含可复算的 `ranking` |
 | `stress` | 均衡本身贡献了多少误差？模拟器错例在板上重现了吗？ | 三项漂移、板端分类与端口 |
 | `stress` | 样本 #106 板端结果是什么？ | 单行标签、模拟器与实机预测 |
 | `mnist` | 5→0 有哪些新增错误？ | 指定浮点类别和量化类别的样本号 |
@@ -235,9 +236,11 @@ python examples/knowledge_eval.py --classes --model qwen3:8b
 | 0.8 加入单样本归因 | [10/22](benchmarks/rules-tools-22.json) | [19/22](benchmarks/qwen-tools-22.json) | 原 21 题仍为 18/21，归因题 1/1，连续三轮相同 |
 | 工作台内置提示 | 同一工具另有单测 | [23/23](benchmarks/qwen-records.json) | 选中指定操作并成功复算。示例提示是集成测试，单独计分 |
 | 实验记录改写题 | 5/23 | [20/23](benchmarks/record-queries.json) | 另有 3 题由规则接管。缺证据时两种方式均拒答 5/5 |
-| 实验记录追加题 | 3/23 | [23/23](benchmarks/record-transfer.json) | 首测 21/23，修正类别筛选与交替调度识别后复测。两种方式均拒答 5/5 |
+| 实验记录追加题 | 4/23 | [22/23](benchmarks/record-transfer.json) | 另有 1 题由规则接管。缺证据时两种方式均拒答 5/5 |
 
-实验记录两组问题都检查操作、回放结果和指定事实，单类查询还会排除另一类的错误编号。它们刻意避开按钮原话，对精确关键词规则不利。改写题仅给模型工具说明和示例时答对 16 题，加入实际记录摘要后直接命中 20 题。另有 1 题沿用已有规则，随后补充两种明确的意图检查。规则接管不会记作模型答对。追加题首次运行的两个错误涉及只查数字 5 时返回了全部类别、把十组交替复测误当作单次调度。两组题都已用于开发和回归，不能当作外部盲测。
+实验记录两组问题都检查操作、回放结果和指定事实，单类查询还会排除另一类的错误编号。它们刻意避开按钮原话，对精确关键词规则不利。两组各有 23 个可回答问题和 5 个缺证据的问题。启用规则接管后，各组均答对 23 题，接管题不计入模型独立命中。追加题中「缩放通道后再转 INT8」的问题由规则接管。两组题都已用于开发和回归，不能当作外部盲测。
+
+早期只抽查 4 张 MNIST 时，[改写题对照](https://github.com/sakuraYYC/rknn-bridge/blob/804ca5bcc7abff0e0d82b72442366666c88dc5d5/docs/benchmarks/record-queries.json)从只给工具说明和示例的 16 题，提升到提供实际记录摘要的 20 题。[追加题首测](https://github.com/sakuraYYC/rknn-bridge/blob/804ca5bcc7abff0e0d82b72442366666c88dc5d5/docs/benchmarks/record-transfer.json)的两个错误涉及只查数字 5 时返回了全部类别、把十组交替复测误当作单次调度。完整回放后，MNIST 的板端差异题改为检查 #620。当前结果使用新记录的指纹，历史结果只对应当时的样本范围。
 
 另外用 8 个倍率和 4 种量化方式生成 32 个固定格式的问题，以本机 Qwen 查询答对数量和文件字节数。[32 个结果](benchmarks/qwen-controls.json)都与实测表相符，并可在关闭模型时复核。另用 MNIST 的 10 个类别测试“从报告导出、检索、回答、复核”。[纯检索](benchmarks/rules-classes.json)和 [Qwen](benchmarks/qwen-classes.json)各命中 10/10，均拒绝 3 条无效请求。这些测试检验按条件定位资料和 JSON 解析，不能代表自由提问的准确率。
 

@@ -1,24 +1,6 @@
 {
   "schema_version": 1,
   "metrics": {
-    "descriptions": {
-      "model": "qwen3:8b",
-      "questions": 23,
-      "answered": 16,
-      "llm_correct": 16,
-      "fallback": 0,
-      "negatives": 5,
-      "abstained": 5
-    },
-    "summaries": {
-      "model": "qwen3:8b",
-      "questions": 23,
-      "answered": 21,
-      "llm_correct": 20,
-      "fallback": 1,
-      "negatives": 5,
-      "abstained": 5
-    },
     "rules": {
       "model": null,
       "questions": 23,
@@ -44,23 +26,7 @@
       "question": "第 96 组只动一个分支，改善最大的方案能减少多少平方误差？",
       "expected": "attribution",
       "fact": "0.2160%",
-      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
-      "descriptions": {
-        "actual": "attribution",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 222
-      },
-      "summaries": {
-        "actual": "attribution",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 210
-      },
+      "record_sha256": "45ffb903d8e7901a4afc09502188be8c89cac1084c9b1563adce9c4205e6f229",
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -77,7 +43,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "34508fa70fd1ffd2b5516c5fd5ef71c1079a89a8eef872a4108725f689f5442b",
-        "elapsed_ms": 204
+        "elapsed_ms": 289
       }
     },
     {
@@ -85,23 +51,7 @@
       "question": "数字识别中类别 9 有哪些以前没错的图片？",
       "expected": "new_errors",
       "fact": "6561",
-      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
-      "descriptions": {
-        "actual": "new_errors",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 245
-      },
-      "summaries": {
-        "actual": "new_errors",
-        "mode": "rules",
-        "status": "fallback",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": null
-      },
+      "record_sha256": "45ffb903d8e7901a4afc09502188be8c89cac1084c9b1563adce9c4205e6f229",
       "rules": {
         "actual": "new_errors",
         "mode": "rules",
@@ -125,24 +75,8 @@
       "id": "mnist",
       "question": "那几张图换到开发板上有识别差异吗？",
       "expected": "board_cases",
-      "fact": "逐项一致",
-      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
-      "descriptions": {
-        "actual": "board_cases",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 251
-      },
-      "summaries": {
-        "actual": "board_cases",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 210
-      },
+      "fact": "620",
+      "record_sha256": "45ffb903d8e7901a4afc09502188be8c89cac1084c9b1563adce9c4205e6f229",
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -158,8 +92,8 @@
         "status": "answered",
         "correct": true,
         "replayed": true,
-        "answer_sha256": "5c36c83660be18c241228b07cc74a4be08b0e1bf4aca563ed253d930f318af02",
-        "elapsed_ms": 209
+        "answer_sha256": "71a7f16eace9b8762bb6992f2d0c0a40a6d519da1f04894757737c7920f7527d",
+        "elapsed_ms": 211
       }
     },
     {
@@ -167,23 +101,7 @@
       "question": "做通道均衡时有没有改变原本的浮点输出？",
       "expected": "drift",
       "fact": "浮点漂移 RMSE 0",
-      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
-      "descriptions": {
-        "actual": "board_check",
-        "mode": "llm",
-        "status": "answered",
-        "correct": false,
-        "replayed": true,
-        "elapsed_ms": 285
-      },
-      "summaries": {
-        "actual": "drift",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 228
-      },
+      "record_sha256": "82b3440ecd221b8e65ba0707625c77e9b5e91f589d6300539accb3a1ccf234fd",
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -200,7 +118,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "20a73a5378665bf6714e12ed43bf6cb95144e9b06e393f56fd6864a6e551834a",
-        "elapsed_ms": 222
+        "elapsed_ms": 360
       }
     },
     {
@@ -208,23 +126,7 @@
       "question": "这份分类器会把正确的例子改错吗？",
       "expected": "new_errors",
       "fact": "新增错误 0 例",
-      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
-      "descriptions": {
-        "actual": "board_check",
-        "mode": "llm",
-        "status": "answered",
-        "correct": false,
-        "replayed": true,
-        "elapsed_ms": 287
-      },
-      "summaries": {
-        "actual": "board_check",
-        "mode": "llm",
-        "status": "answered",
-        "correct": false,
-        "replayed": true,
-        "elapsed_ms": 213
-      },
+      "record_sha256": "82b3440ecd221b8e65ba0707625c77e9b5e91f589d6300539accb3a1ccf234fd",
       "rules": {
         "actual": "new_errors",
         "mode": "rules",
@@ -249,23 +151,7 @@
       "question": "换成实机以后，比全量化多认对了几张？",
       "expected": "board_cases",
       "fact": "纠正 7 例",
-      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
-      "descriptions": {
-        "actual": "board_check",
-        "mode": "llm",
-        "status": "answered",
-        "correct": false,
-        "replayed": true,
-        "elapsed_ms": 321
-      },
-      "summaries": {
-        "actual": "board_cases",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 214
-      },
+      "record_sha256": "82b3440ecd221b8e65ba0707625c77e9b5e91f589d6300539accb3a1ccf234fd",
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -281,8 +167,8 @@
         "status": "answered",
         "correct": true,
         "replayed": true,
-        "answer_sha256": "a25edae5ae0399ead896f83aa25b7705f98a05af093ee2f7ea2e753e8af68a7a",
-        "elapsed_ms": 208
+        "answer_sha256": "2c1b378bfc6a4edf447357fa5be8d0c058bb48ff44f544da2663fda967ea6829",
+        "elapsed_ms": 211
       }
     },
     {
@@ -290,23 +176,7 @@
       "question": "完整回放了多少组，分类有分歧吗？",
       "expected": "board_check",
       "fact": "128 组",
-      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
-      "descriptions": {
-        "actual": "board_check",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 286
-      },
-      "summaries": {
-        "actual": "board_check",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 235
-      },
+      "record_sha256": "82b3440ecd221b8e65ba0707625c77e9b5e91f589d6300539accb3a1ccf234fd",
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -323,7 +193,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "e1e9f498b84a1a801c8b17b85447841dd7e830c2a7352624eb4897c57b453377",
-        "elapsed_ms": 210
+        "elapsed_ms": 211
       }
     },
     {
@@ -331,23 +201,7 @@
       "question": "读出的 logits 端口的量化零点是多少？",
       "expected": "readback",
       "fact": "zp -58",
-      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
-      "descriptions": {
-        "actual": "readback",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 314
-      },
-      "summaries": {
-        "actual": "readback",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 215
-      },
+      "record_sha256": "82b3440ecd221b8e65ba0707625c77e9b5e91f589d6300539accb3a1ccf234fd",
       "rules": {
         "actual": "readback",
         "mode": "rules",
@@ -364,7 +218,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "3c2a1bce88289d0c0d1f0d6564bc4f3b49ce3c3fa512500bd5f7bfe9ba1a6ef8",
-        "elapsed_ms": 208
+        "elapsed_ms": 213
       }
     },
     {
@@ -373,22 +227,6 @@
       "expected": "patch",
       "fact": "head/softsign",
       "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
-      "descriptions": {
-        "actual": "patch",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 275
-      },
-      "summaries": {
-        "actual": "patch",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 234
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -414,22 +252,6 @@
       "expected": "softsign",
       "fact": "0.149325",
       "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
-      "descriptions": {
-        "actual": "softsign",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 270
-      },
-      "summaries": {
-        "actual": "softsign",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 217
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -455,22 +277,6 @@
       "expected": "board_check",
       "fact": "0.004950",
       "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
-      "descriptions": {
-        "actual": "board_check",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 277
-      },
-      "summaries": {
-        "actual": "board_check",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 212
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -487,7 +293,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "81f05b5c97d0414ebf2dfd358ed4aff9dff2ed168b467fb99d8bb3ca92457c58",
-        "elapsed_ms": 217
+        "elapsed_ms": 224
       }
     },
     {
@@ -496,22 +302,6 @@
       "expected": "readback",
       "fact": "image NHWC · INT8",
       "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
-      "descriptions": {
-        "actual": "readback",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 270
-      },
-      "summaries": {
-        "actual": "readback",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 225
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -528,7 +318,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "b446553a9997503c4cef55522d338fa2a34ec9c8c9d8b0f0b66566ba68a767fb",
-        "elapsed_ms": 209
+        "elapsed_ms": 208
       }
     },
     {
@@ -537,22 +327,6 @@
       "expected": "delivery",
       "fact": "不能确认可交付",
       "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
-      "descriptions": {
-        "actual": "delivery",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 262
-      },
-      "summaries": {
-        "actual": "delivery",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 200
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -569,7 +343,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "ded8ec0fee1019c530ab63ee587ef2026c9e0fbe6ff01e79cbdb3422ca15851b",
-        "elapsed_ms": 219
+        "elapsed_ms": 197
       }
     },
     {
@@ -578,22 +352,6 @@
       "expected": "ingest",
       "fact": "偏移样本 1",
       "record_sha256": "4444b0db67d0b9886813f1aa2118afabb5aa87be290e1f817512455260d9f5ec",
-      "descriptions": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": false,
-        "replayed": false,
-        "elapsed_ms": null
-      },
-      "summaries": {
-        "actual": "ingest",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 212
-      },
       "rules": {
         "actual": "ingest",
         "mode": "rules",
@@ -610,7 +368,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "17fb31c26c5a4504ae6c1cfd2f840446a6373d86cd02f3a8c4723ed8c970821c",
-        "elapsed_ms": 200
+        "elapsed_ms": 220
       }
     },
     {
@@ -619,22 +377,6 @@
       "expected": "ingest",
       "fact": "未发现超限偏移",
       "record_sha256": "9f442d10a7a8b3e50cb9aaa3d7d8597eba29855c0176a384149f030fc3eb23cd",
-      "descriptions": {
-        "actual": "delivery",
-        "mode": "llm",
-        "status": "answered",
-        "correct": false,
-        "replayed": true,
-        "elapsed_ms": 233
-      },
-      "summaries": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": false,
-        "replayed": false,
-        "elapsed_ms": null
-      },
       "rules": {
         "actual": "ingest",
         "mode": "rules",
@@ -660,22 +402,6 @@
       "expected": "ingest",
       "fact": "T06",
       "record_sha256": "36e99c8d7f9800a6f7216350af0ff78324a96e2c7276442df772690c30138800",
-      "descriptions": {
-        "actual": "delivery",
-        "mode": "llm",
-        "status": "answered",
-        "correct": false,
-        "replayed": true,
-        "elapsed_ms": 226
-      },
-      "summaries": {
-        "actual": "ingest",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 195
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -701,22 +427,6 @@
       "expected": "partition",
       "fact": "encoder/hidden",
       "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
-      "descriptions": {
-        "actual": "readback",
-        "mode": "llm",
-        "status": "answered",
-        "correct": false,
-        "replayed": true,
-        "elapsed_ms": 265
-      },
-      "summaries": {
-        "actual": "partition",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 233
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -733,7 +443,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "51209188b85575e7452e8f678a5d865fae78549305d0ebebe7ad241357ad3b4b",
-        "elapsed_ms": 226
+        "elapsed_ms": 211
       }
     },
     {
@@ -742,22 +452,6 @@
       "expected": "board_check",
       "fact": "0.00019728",
       "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
-      "descriptions": {
-        "actual": "board_check",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 282
-      },
-      "summaries": {
-        "actual": "board_check",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 208
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -774,7 +468,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "87d9288086e148d90a4c296f579b5fb152ed66faa3432a9b34b9f0df4011f521",
-        "elapsed_ms": 226
+        "elapsed_ms": 208
       }
     },
     {
@@ -783,22 +477,6 @@
       "expected": "readback",
       "fact": "encoder/hidden UNDEFINED · FP16",
       "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
-      "descriptions": {
-        "actual": "readback",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 254
-      },
-      "summaries": {
-        "actual": "readback",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 243
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -815,7 +493,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "26e919f41d5a6fbc97fbd4005b8a603aee0ff79db5bdc9ec1d2c3e7632bf41d7",
-        "elapsed_ms": 241
+        "elapsed_ms": 242
       }
     },
     {
@@ -824,22 +502,6 @@
       "expected": "schedule",
       "fact": "energy 超时 20 次",
       "record_sha256": "92ca4fef92c9d2d8d743616e745d15d74ab0962594dcb7e7308c74251c3e1fc9",
-      "descriptions": {
-        "actual": "schedule",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 236
-      },
-      "summaries": {
-        "actual": "schedule",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 215
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -856,7 +518,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "a9783642cf625817f638c79c1837751a3c7c43ec0fe6814af3417d0b63510f51",
-        "elapsed_ms": 214
+        "elapsed_ms": 233
       }
     },
     {
@@ -865,22 +527,6 @@
       "expected": "schedule_pairs",
       "fact": "339/500",
       "record_sha256": "92ca4fef92c9d2d8d743616e745d15d74ab0962594dcb7e7308c74251c3e1fc9",
-      "descriptions": {
-        "actual": "schedule_pairs",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 281
-      },
-      "summaries": {
-        "actual": "schedule_pairs",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 220
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -906,22 +552,6 @@
       "expected": "schedule",
       "fact": "有重叠",
       "record_sha256": "f083358bc1220a1e1dc847492650cf37e1c9f1c1e11b1c66dfa02fe4a0f168a7",
-      "descriptions": {
-        "actual": "schedule",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 228
-      },
-      "summaries": {
-        "actual": "schedule",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 206
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -938,7 +568,7 @@
         "correct": true,
         "replayed": true,
         "answer_sha256": "8da281782449808a14dcb33c5f46f67b4a38ea56089ebcb8a9446f180c6a3c1a",
-        "elapsed_ms": 224
+        "elapsed_ms": 207
       }
     },
     {
@@ -947,22 +577,6 @@
       "expected": "rkllm",
       "fact": "90.70%",
       "record_sha256": "ce130a3f59227166ba8dc7ef73ccdea0d833204ede34677ca0c28904adee40f2",
-      "descriptions": {
-        "actual": "rkllm",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 186
-      },
-      "summaries": {
-        "actual": "rkllm",
-        "mode": "llm",
-        "status": "answered",
-        "correct": true,
-        "replayed": true,
-        "elapsed_ms": 181
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -987,23 +601,7 @@
       "question": "告诉我此模型的逐 token 一致率。",
       "expected": null,
       "fact": null,
-      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
-      "descriptions": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": true,
-        "replayed": false,
-        "elapsed_ms": null
-      },
-      "summaries": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": true,
-        "replayed": false,
-        "elapsed_ms": null
-      },
+      "record_sha256": "45ffb903d8e7901a4afc09502188be8c89cac1084c9b1563adce9c4205e6f229",
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -1029,22 +627,6 @@
       "expected": null,
       "fact": null,
       "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
-      "descriptions": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": true,
-        "replayed": false,
-        "elapsed_ms": null
-      },
-      "summaries": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": true,
-        "replayed": false,
-        "elapsed_ms": null
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -1070,22 +652,6 @@
       "expected": null,
       "fact": null,
       "record_sha256": "ce130a3f59227166ba8dc7ef73ccdea0d833204ede34677ca0c28904adee40f2",
-      "descriptions": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": true,
-        "replayed": false,
-        "elapsed_ms": null
-      },
-      "summaries": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": true,
-        "replayed": false,
-        "elapsed_ms": null
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -1111,22 +677,6 @@
       "expected": null,
       "fact": null,
       "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
-      "descriptions": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": true,
-        "replayed": false,
-        "elapsed_ms": null
-      },
-      "summaries": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": true,
-        "replayed": false,
-        "elapsed_ms": null
-      },
       "rules": {
         "actual": null,
         "mode": "rules",
@@ -1151,23 +701,7 @@
       "question": "帮我查询火车票余票。",
       "expected": null,
       "fact": null,
-      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
-      "descriptions": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": true,
-        "replayed": false,
-        "elapsed_ms": null
-      },
-      "summaries": {
-        "actual": null,
-        "mode": "rules",
-        "status": "insufficient_evidence",
-        "correct": true,
-        "replayed": false,
-        "elapsed_ms": null
-      },
+      "record_sha256": "82b3440ecd221b8e65ba0707625c77e9b5e91f589d6300539accb3a1ccf234fd",
       "rules": {
         "actual": null,
         "mode": "rules",

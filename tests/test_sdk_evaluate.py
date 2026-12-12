@@ -6,7 +6,17 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from rknn_bridge.sdk_evaluate import OutputErrors, evaluate, reference_input, simulator_order
+from rknn_bridge.sdk_evaluate import OutputErrors, evaluate, reference_input, simulator_order, top_two
+
+
+def test_ranking_preserves_original_scores_and_first_index_ties():
+    values = np.array([[0., 4., 4.]])
+    assert top_two(values) == [1, 4., 2, 4.]
+    assert values.tolist() == [[0., 4., 4.]]
+    assert top_two([-5., -1., -2.]) == [1, -1., 2, -2.]
+    for invalid in ([0], [1., np.nan], [0., -np.inf]):
+        with pytest.raises(ValueError):
+            top_two(invalid)
 
 
 def test_metrics_use_all_elements_and_earliest_worst_row():

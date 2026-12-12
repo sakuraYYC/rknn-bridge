@@ -231,8 +231,8 @@
         "correct_tools": 19,
         "abstained": 0,
         "used_llm": 22,
-        "tool_call_median_ms": 241.0,
-        "tool_call_p95_ms": 266,
+        "tool_call_median_ms": 186.0,
+        "tool_call_p95_ms": 209,
         "original_questions": 21,
         "original_correct": 18,
         "attribution_verified": true
@@ -246,7 +246,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 229
+          "elapsed_ms": 163
         },
         {
           "query": "为什么表里有的文件小却没被推荐？",
@@ -255,7 +255,7 @@
           "correct": false,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 242
+          "elapsed_ms": 188
         },
         {
           "query": "别动现有阈值，列一下过线的项。",
@@ -264,7 +264,7 @@
           "correct": false,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 250
+          "elapsed_ms": 186
         },
         {
           "query": "只能破例让一处不用 INT8，够不够？",
@@ -273,7 +273,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 266
+          "elapsed_ms": 171
         },
         {
           "query": "一个分支做 FP16 是我能接受的极限。还有解吗？",
@@ -282,7 +282,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 234
+          "elapsed_ms": 176
         },
         {
           "query": "如果把高精度分组的预算改成 1，候选会换吗？",
@@ -291,7 +291,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 229
+          "elapsed_ms": 172
         },
         {
           "query": "沿用原来给 T00 划的存储空间，能直接替换吗？",
@@ -300,7 +300,7 @@
           "correct": false,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 266
+          "elapsed_ms": 186
         },
         {
           "query": "和最初的 PTQ 一样大或者更小的才行，哪种能过？",
@@ -309,7 +309,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 265
+          "elapsed_ms": 187
         },
         {
           "query": "固件里没有多余空间，按量化基线的大小再选一次。",
@@ -318,7 +318,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 247
+          "elapsed_ms": 187
         },
         {
           "query": "组合里少了哪一组，误差反弹最多？",
@@ -327,7 +327,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 252
+          "elapsed_ms": 209
         },
         {
           "query": "只提升分类头有用，还是要连同前段一起改？",
@@ -336,7 +336,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 250
+          "elapsed_ms": 188
         },
         {
           "query": "能不能用消融看看两处高精度的贡献？",
@@ -345,7 +345,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 254
+          "elapsed_ms": 265
         },
         {
           "query": "我关心的是最后那批保密样本上的表现。",
@@ -354,7 +354,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 242
+          "elapsed_ms": 173
         },
         {
           "query": "拿到最终文件后做过独立复验吗？",
@@ -363,7 +363,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 240
+          "elapsed_ms": 189
         },
         {
           "query": "留出集有没有哪个输出不符合要求？",
@@ -372,7 +372,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 238
+          "elapsed_ms": 198
         },
         {
           "query": "换成这个模型以后，NPU 的 FPS 会涨吗？",
@@ -381,7 +381,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 231
+          "elapsed_ms": 170
         },
         {
           "query": "能不能光凭模拟器就说设备上会跑得快？",
@@ -390,7 +390,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 235
+          "elapsed_ms": 208
         },
         {
           "query": "要证明能实时运行，还缺哪些计时数据？",
@@ -399,7 +399,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 204
+          "elapsed_ms": 148
         },
         {
           "query": "把系统自选精度、全量化和搜索的分类成绩放在一起看。",
@@ -408,7 +408,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 233
+          "elapsed_ms": 173
         },
         {
           "query": "SDK 默认方案相对 PTQ 有没有把本来正确的数字认错？",
@@ -417,7 +417,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 251
+          "elapsed_ms": 173
         },
         {
           "query": "搜索和自动混合各牺牲了多少空间，减少了几个错例？",
@@ -426,7 +426,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 240
+          "elapsed_ms": 173
         },
         {
           "query": "这个样本误差主要来自哪一层？",
@@ -435,7 +435,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 226
+          "elapsed_ms": 200
         }
       ],
       "documents": [
@@ -483,7 +483,7 @@
         "correct_tools": 19,
         "abstained": 0,
         "used_llm": 22,
-        "tool_call_median_ms": 182.0,
+        "tool_call_median_ms": 178.0,
         "tool_call_p95_ms": 213,
         "original_questions": 21,
         "original_correct": 18,
@@ -498,7 +498,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 166
+          "elapsed_ms": 169
         },
         {
           "query": "为什么表里有的文件小却没被推荐？",
@@ -507,7 +507,7 @@
           "correct": false,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 208
+          "elapsed_ms": 200
         },
         {
           "query": "别动现有阈值，列一下过线的项。",
@@ -516,7 +516,7 @@
           "correct": false,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 197
+          "elapsed_ms": 209
         },
         {
           "query": "只能破例让一处不用 INT8，够不够？",
@@ -525,7 +525,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 173
+          "elapsed_ms": 172
         },
         {
           "query": "一个分支做 FP16 是我能接受的极限。还有解吗？",
@@ -534,7 +534,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 170
+          "elapsed_ms": 172
         },
         {
           "query": "如果把高精度分组的预算改成 1，候选会换吗？",
@@ -552,7 +552,7 @@
           "correct": false,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 187
+          "elapsed_ms": 207
         },
         {
           "query": "和最初的 PTQ 一样大或者更小的才行，哪种能过？",
@@ -561,7 +561,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 205
+          "elapsed_ms": 196
         },
         {
           "query": "固件里没有多余空间，按量化基线的大小再选一次。",
@@ -570,7 +570,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 189
+          "elapsed_ms": 187
         },
         {
           "query": "组合里少了哪一组，误差反弹最多？",
@@ -579,7 +579,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 186
+          "elapsed_ms": 184
         },
         {
           "query": "只提升分类头有用，还是要连同前段一起改？",
@@ -588,7 +588,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 187
+          "elapsed_ms": 184
         },
         {
           "query": "能不能用消融看看两处高精度的贡献？",
@@ -597,7 +597,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 250
+          "elapsed_ms": 252
         },
         {
           "query": "我关心的是最后那批保密样本上的表现。",
@@ -606,7 +606,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 174
+          "elapsed_ms": 171
         },
         {
           "query": "拿到最终文件后做过独立复验吗？",
@@ -615,7 +615,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 172
+          "elapsed_ms": 186
         },
         {
           "query": "留出集有没有哪个输出不符合要求？",
@@ -624,7 +624,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 178
+          "elapsed_ms": 172
         },
         {
           "query": "换成这个模型以后，NPU 的 FPS 会涨吗？",
@@ -633,7 +633,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 149
+          "elapsed_ms": 147
         },
         {
           "query": "能不能光凭模拟器就说设备上会跑得快？",
@@ -642,7 +642,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 213
+          "elapsed_ms": 211
         },
         {
           "query": "要证明能实时运行，还缺哪些计时数据？",
@@ -651,7 +651,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 153
+          "elapsed_ms": 146
         },
         {
           "query": "把系统自选精度、全量化和搜索的分类成绩放在一起看。",
@@ -660,7 +660,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 172
+          "elapsed_ms": 171
         },
         {
           "query": "SDK 默认方案相对 PTQ 有没有把本来正确的数字认错？",
@@ -669,7 +669,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 173
+          "elapsed_ms": 172
         },
         {
           "query": "搜索和自动混合各牺牲了多少空间，减少了几个错例？",
@@ -678,7 +678,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 192
+          "elapsed_ms": 171
         },
         {
           "query": "这个样本误差主要来自哪一层？",
@@ -687,7 +687,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 192
+          "elapsed_ms": 213
         }
       ],
       "documents": [
@@ -735,8 +735,8 @@
         "correct_tools": 19,
         "abstained": 0,
         "used_llm": 22,
-        "tool_call_median_ms": 186.0,
-        "tool_call_p95_ms": 212,
+        "tool_call_median_ms": 179.5,
+        "tool_call_p95_ms": 213,
         "original_questions": 21,
         "original_correct": 18,
         "attribution_verified": true
@@ -750,7 +750,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 166
+          "elapsed_ms": 167
         },
         {
           "query": "为什么表里有的文件小却没被推荐？",
@@ -759,7 +759,7 @@
           "correct": false,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 198
+          "elapsed_ms": 184
         },
         {
           "query": "别动现有阈值，列一下过线的项。",
@@ -768,7 +768,7 @@
           "correct": false,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 198
+          "elapsed_ms": 184
         },
         {
           "query": "只能破例让一处不用 INT8，够不够？",
@@ -777,7 +777,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 172
+          "elapsed_ms": 171
         },
         {
           "query": "一个分支做 FP16 是我能接受的极限。还有解吗？",
@@ -795,7 +795,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 171
+          "elapsed_ms": 172
         },
         {
           "query": "沿用原来给 T00 划的存储空间，能直接替换吗？",
@@ -804,7 +804,7 @@
           "correct": false,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 187
+          "elapsed_ms": 184
         },
         {
           "query": "和最初的 PTQ 一样大或者更小的才行，哪种能过？",
@@ -813,7 +813,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 187
+          "elapsed_ms": 197
         },
         {
           "query": "固件里没有多余空间，按量化基线的大小再选一次。",
@@ -822,7 +822,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 188
+          "elapsed_ms": 185
         },
         {
           "query": "组合里少了哪一组，误差反弹最多？",
@@ -840,7 +840,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 186
+          "elapsed_ms": 185
         },
         {
           "query": "能不能用消融看看两处高精度的贡献？",
@@ -849,7 +849,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 249
+          "elapsed_ms": 252
         },
         {
           "query": "我关心的是最后那批保密样本上的表现。",
@@ -858,7 +858,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 195
+          "elapsed_ms": 172
         },
         {
           "query": "拿到最终文件后做过独立复验吗？",
@@ -867,7 +867,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 197
+          "elapsed_ms": 175
         },
         {
           "query": "留出集有没有哪个输出不符合要求？",
@@ -876,7 +876,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 172
+          "elapsed_ms": 171
         },
         {
           "query": "换成这个模型以后，NPU 的 FPS 会涨吗？",
@@ -885,7 +885,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 146
+          "elapsed_ms": 145
         },
         {
           "query": "能不能光凭模拟器就说设备上会跑得快？",
@@ -894,7 +894,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 212
+          "elapsed_ms": 210
         },
         {
           "query": "要证明能实时运行，还缺哪些计时数据？",
@@ -912,7 +912,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 171
+          "elapsed_ms": 172
         },
         {
           "query": "SDK 默认方案相对 PTQ 有没有把本来正确的数字认错？",
@@ -921,7 +921,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 171
+          "elapsed_ms": 173
         },
         {
           "query": "搜索和自动混合各牺牲了多少空间，减少了几个错例？",
@@ -930,7 +930,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 173
+          "elapsed_ms": 187
         },
         {
           "query": "这个样本误差主要来自哪一层？",
@@ -939,7 +939,7 @@
           "correct": true,
           "mode": "llm",
           "replayed": true,
-          "elapsed_ms": 188
+          "elapsed_ms": 213
         }
       ],
       "documents": [

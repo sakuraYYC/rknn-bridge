@@ -30,4 +30,4 @@ rknn-bridge = "rknn_bridge.cli:run"
 packages = ["rknn_bridge"]
 
 [tool.setuptools.package-data]
-rknn_bridge = ["environments/*/*", "lab_ui/*.html", "lab_ui/*.js", "lab_ui/*.css", "lab_guide.md", "knowledge/*.md", "lab_*.json", "native_audio/CMakeLists.txt", "native_audio/*.cpp", "native_audio/probe_contract.py", "native_runner/CMakeLists.txt", "native_runner/*.cpp", "native_runner/*.hpp"]
+rknn_bridge = ["environments/*/*", "lab_ui/*.html", "lab_ui/*.js", "lab_ui/*.css", "lab_guide.md", "knowledge/*.md", "lab_*.json", "lab_board.csv", "native_audio/CMakeLists.txt", "native_audio/*.cpp", "native_audio/probe_contract.py", "native_runner/CMakeLists.txt", "native_runner/*.cpp", "native_runner/*.hpp"]

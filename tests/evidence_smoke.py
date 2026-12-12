@@ -117,6 +117,36 @@ def verify_prompts(lib):
     print(f"Checked {len(tested)} recorded {data['model']} prompt and record fingerprints.")
 
 
+def verify_board(lib):
+    from rknn_bridge.board import board_rows, validate_comparison
+    for name, total in (("mnist", 10_000), ("stress", 245)):
+        record = validate_comparison(lib.get(name)["facts"]["board_cases"], bundled=True)
+        metrics = record["metrics"]
+        rows = board_rows(record)
+        assert [r["sample"] for r in rows] == list(range(1, total + 1))
+        assert metrics["full"] and metrics["samples"] == total
+        assert all(record["artifact_verified"].values())
+        for method in ("candidate", "baseline"):
+            for side in ("simulator", "board"):
+                assert metrics[method][side]["scores_measured"] == total
+        candidate = metrics["candidate"]
+        if name == "mnist":
+            assert not record["passed"] and record["failures"] == ["new_errors", "top1_ties"]
+            assert candidate["disagreements"] == [620]
+            assert candidate["simulator"]["correct"] == metrics["float_correct"] == 9890
+            assert candidate["board"]["correct"] == 9891
+            assert candidate["board"]["top1_ties"] == [620, 1183, 3559, 4028, 4202, 6561, 6652]
+            assert candidate["board"]["new_errors"]["samples"] == [3559, 6561]
+            assert candidate["board"]["rescued"] == [620, 4202, 6174]
+        else:
+            assert record["passed"] and not candidate["disagreements"]
+            assert candidate["board"]["correct"] == 235 and not candidate["board"]["top1_ties"]
+            assert metrics["baseline"]["disagreements"] == [106]
+            for side, count in (("simulator", 8), ("board", 7)):
+                assert sum(r["baseline"][side] != r["truth"] == r["candidate"][side] for r in rows) == count
+        print(f"Checked {total} {name} rows across both methods and both runtimes.")
+
+
 def verify_record_queries(lib, filename):
     data = read_json(ROOT / filename)
     rows = data["rows"]
@@ -158,6 +188,7 @@ if __name__ == "__main__":
     assert check_report(source, max_end_to_end_rmse=["logits=0.01"])["passed"]
     verify_pairs(library.get("schedule")["facts"]["schedule_pairs"])
     verify_softsign(library.get("adapt")["facts"])
+    verify_board(library)
     verify_prompts(library)
     for filename in ("record-queries.json", "record-transfer.json"):
         verify_record_queries(library, filename)

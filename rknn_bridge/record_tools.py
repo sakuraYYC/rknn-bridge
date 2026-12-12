@@ -39,7 +39,7 @@ EVIDENCE = {
     "schedule_pairs": "交替运行两种绑核方案多次，按组比较超时与排队。",
     "partition": "切图位置、CPU 尾图和保留原因。",
     "rkllm": "小语言模型的量化配方、困惑度、逐 token 一致性及验收状态。",
-    "board_cases": "模拟器和实机对相同编号的逐例分类、纠正及差异。",
+    "board_cases": "模拟器和实机对相同编号的逐例分类、前两名分数、最高分并列、纠正及差异。",
     "board_check": "部署包在实机上相对浮点图的最终输出误差、复核覆盖范围与结论。",
 }
 
@@ -60,12 +60,13 @@ def intent(question):
         ("patch", "改.*节点|补丁|图适配|原图|改写"),
         ("rkllm", "困惑度|PPL|token|RKLLM|hybrid.rate|语言模型|显存"),
         ("readback", "回读|对账|零点|输入布局|dtype|量化参数"),
-        ("board_cases", r"(?:板|设备|实机).*(?:错例|重现|纠正|复现|错分|#\d|样本\s*\d)|"
+        ("board_cases", r"最高分并列|同分|前两名分数|(?:板|设备|实机).*(?:错例|重现|纠正|复现|错分|#\d|样本\s*\d)|"
                         r"(?:错例|纠正|错分|#\d+|样本\s*\d+).*(?:板|设备|实机)"),
         ("board_check", "(?:板端|板上|真板).*(?:留出|误差|RMSE)"),
         ("new_errors", r"类别\s*[\d零一二三四五六七八九]|第\s*\d+\s*类|新增错|混淆|新错例|错分|\d\s*(?:→|->)\s*\d|"
                        r"(?:正确|答对|判对|认对).{0,24}(?:变错|改错|误判|判错|预测错误|答错|认错)"),
-        ("drift", "漂移|拆账|均衡.*(?:贡献|误差|漂)|端到端.*(?:RMSE|误差)|三项误差"),
+        ("drift", "漂移|拆账|均衡.*(?:贡献|误差|漂)|端到端.*(?:RMSE|误差)|三项误差|"
+                  "(?:通道|权重).{0,8}缩放.*(?:INT8|PTQ|量化|误差)|缩放.{0,8}(?:通道|权重).*(?:INT8|PTQ|量化|误差)"),
         ("attribution", "归因|哪.*层|哪个分支.*误差|样本.*(?:分支|贡献|误差)|误差.*(?:来自|出在)"),
     ):
         if re.search(pattern, question, re.I):
@@ -106,6 +107,23 @@ def _choose(question, facts, model):
 
 def _ids(numbers, cap=32):
     return "、".join(map(str, numbers[:cap])) + ("…" if len(numbers) > cap else "")
+
+
+def _board_ids(question):
+    return {int(n) for n in re.findall(r"(?:样本(?:编号)?\s*#?|#)\s*(\d+)",
+                                      unicodedata.normalize("NFKC", question))}
+
+
+def _score_detail(prediction):
+    """Show ties from raw values only. Never infer them from rounded scores."""
+    parts = []
+    for key, title in (("simulator", "模拟器"), ("board", "板端")):
+        pair = prediction.get("scores", {}).get(key)
+        if pair:
+            first, a, second, b = pair
+            note = "，最高分并列，取最小类别下标" if a == b else ""
+            parts.append(f"{title}前两名 {first}（{a:.9g}）、{second}（{b:.9g}）{note}")
+    return " · ".join(parts)
 
 
 def _class_filter(question, classes):
@@ -334,19 +352,39 @@ def render(op, data, question=""):
             if "vmhwm_mb" in log:
                 items.append(("进程峰值驻留内存", f"{log['vmhwm_mb']:.3g} MB"))
     elif op == "board_cases":
-        requested = {int(n) for n in re.findall(r"(?:样本(?:编号)?\s*#?|#)\s*(\d+)", question)}
-        rows = [r for r in data["rows"] if not requested or r["sample"] in requested]
+        from .board import board_rows
+        requested = _board_ids(question)
+        if len(requested) > 32:
+            raise ValueError("每次最多核对 32 个样本编号。")
+        rows = board_rows(data, requested)
+        baseline = "PTQ" if data.get("methods", {}).get("baseline") == "ptq" else "基线"
         if requested and len(rows) != len(requested):
             raise ValueError("当前板端对照没有指定的样本编号。")
-        for row in rows:
+        ties = {i for k in ("candidate", "baseline") for side in ("simulator", "board")
+                for i in data.get("metrics", {}).get(k, {}).get(side, {}).get("top1_ties", [])}
+        different = [r for r in rows if r["sample"] in ties or any(
+            r[k]["simulator"] != r["float"] or r[k]["board"] != r["float"]
+            for k in ("candidate", "baseline") if k in r)]
+        display = rows if requested or len(rows) <= 32 else different
+        for row in display[:32]:
             a, b = row["candidate"], row.get("baseline")
-            value = f"浮点 {row['float']} · 候选 {a['simulator']}/{a['board']}"
+            value = f"真值 {row['truth']} · 浮点 {row['float']} · 候选 {a['simulator']}/{a['board']}"
             if b:
-                value += f" · PTQ {b['simulator']}/{b['board']}"
+                value += f" · {baseline} {b['simulator']}/{b['board']}"
+            if requested:
+                duplicate = a.get("scores") and a == b
+                methods = [(f"候选与{baseline}", a)] if duplicate else [("候选", a), (baseline, b)]
+                for key, prediction in methods:
+                    if prediction and (detail := _score_detail(prediction)):
+                        value += f" · {key} {detail}"
+                if not a.get("scores"):
+                    value += " · 未记录候选分数"
             items.append((f"样本 {row['sample']}", value))
         diff = [r["sample"] for r in rows if not all(
             r[k]["same"] for k in ("baseline", "candidate") if k in r)]
-        text = f"共核对 {len(items)} 个样本，类别按模拟器/板端排列。"
+        text = f"共核对 {len(rows)} 个样本，类别按模拟器/板端排列。"
+        if len(display) > 32:
+            text += "仅展示前 32 项，完整对照见逐例报告。"
         if requested:
             text += "、".join(k + " " + v for k, v in items) + "。"
         if data.get("artifact_verified") and all(data["artifact_verified"].values()):
@@ -355,16 +393,46 @@ def render(op, data, question=""):
             desc = f"ONNX {port['layout']} · {port['dtype']}"
             for key, runtime in data["ports"].items():
                 item = next(t for t in runtime["inputs"] if t["name"] == port["name"])
-                desc += f" · {'候选' if key == 'candidate' else 'PTQ'} {item['layout']} {item['dtype']}"
+                desc += f" · {'候选' if key == 'candidate' else baseline} {item['layout']} {item['dtype']}"
             items.append(("输入 " + port["name"], desc))
-        text += ("存在差异的样本 " + _ids(diff) + "。" if diff else "逐项一致。")
-        if all("baseline" in row for row in rows):
+        text += ("模拟器和板端存在差异的样本 " + _ids(diff) + "。" if diff else "两侧预测类别逐项一致。")
+        if not requested and "metrics" in data:
+            metrics = data["metrics"]
+            text += "已覆盖完整清单。" if metrics["full"] else f"仅抽查 {len(rows)}/{metrics['total']} 组。"
+            for key, label in (("candidate", "候选"), ("baseline", baseline)):
+                if key in metrics:
+                    sim, live = metrics[key]["simulator"], metrics[key]["board"]
+                    text += f"{label}在模拟器答对 {sim['correct']} 个，板上答对 {live['correct']} 个。"
+                    items.append((label + " · Top-1", f"{sim['top1']:.2%} / {live['top1']:.2%}"))
+                    for side, scores in (("模拟器", sim), ("板端", live)):
+                        if scores.get("scores_measured") == len(rows):
+                            ids = scores["top1_ties"]
+                            note = f"{len(ids)} 例" + ("，编号 " + _ids(ids) if ids else "")
+                        else:
+                            note = "缺少完整分数"
+                        items.append((label + " · " + side + "最高分并列", note))
+                        if key == "candidate" or "并列" in question or "同分" in question:
+                            text += f"{label}{side}最高分并列统计为{note}。"
+            fixed = metrics["candidate"]["board"]["rescued"]
+            if fixed:
+                text += "板端候选相对浮点纠正 " + _ids(fixed) + "。"
+        if not requested and all("baseline" in row for row in rows):
             for k, label in (("simulator", "模拟器"), ("board", "板端")):
                 fixed = [r for r in rows if r["baseline"][k] != r["truth"] == r["candidate"][k]]
-                text += f"{label}相对 PTQ 纠正 {len(fixed)} 例。"
+                text += f"{label}相对 {baseline} 纠正 {len(fixed)} 例。"
         new = [r["sample"] for r in rows if r["candidate"]["board"] != r["truth"] == r["float"]]
         if new:
             text += "板端相对浮点新增错误的编号为 " + _ids(new) + "。"
+        if not requested and "passed" in data:
+            if data.get("max_new_errors") is not None:
+                text += f"板端新增错例上限 {data['max_new_errors']}，"
+            if data.get("max_top1_ties") is not None:
+                text += f"板端最高分并列上限 {data['max_top1_ties']}，"
+            text += "门禁通过。" if data["passed"] else "门禁未通过。"
+            reasons = {"partial_probe": "仅抽查", "unverified_artifact": "产物未核验",
+                       "missing_scores": "缺少完整分数", "new_errors": "新增错例超限", "top1_ties": "并列超限"}
+            if data.get("failures"):
+                text += "未通过原因包括" + "、".join(reasons[k] for k in data["failures"]) + "。"
     elif op == "board_check":
         text = f"板端回放 {len(data['samples'])} 组，" + ("覆盖完整留出集。" if data["full_holdout"] else "仅为抽样。")
         items = [(name, f"RMSE {v['rmse']:.8g}") for name, v in data["outputs"].items()]
@@ -399,6 +467,9 @@ def _answer(record, question, model, *, replay=None):
     if op not in facts:
         return {**base, "answer": "本次实验没有对应的可核验记录。", "status": "insufficient_evidence"}
     text, items = render(op, facts[op], question)
+    if op == "board_cases" and len(ids := _board_ids(question)) == 1 and "metrics" in facts[op]:
+        from .board import board_rows, ranking_preview
+        base["ranking"] = ranking_preview(board_rows(facts[op], ids)[0])
     evidence = [{"id": f"E{i}", "label": k, "value": v} for i, (k, v) in enumerate(items[:64], 1)]
     source = {"id": "K1", "kind": "local", "title": record["title"] + " · " + TOOLS[op][0],
               "document": record["sources"][op], "page": None, "lines": None, "record_tool": op, "score": None,

@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from .attribution import validate_attribution
-from .board import board_blocked, local_check
+from .board import board_blocked, classification_panel, local_check, validate_comparison
 from .deployment import accepted, verify_package
 from .fingerprints import file_digest
 from .json_input import canonical_digest, read_json
@@ -69,6 +69,8 @@ def describe(record):
             panels[-1]["comparison"] = {"rounds": fact["rounds"], "jobs": fact["jobs"]}
         if key == "softsign":
             panels[-1]["score_bins"] = [r for r in fact["bins"] if r["count"]]
+        if key == "board_cases" and "metrics" in fact:
+            panels[-1]["sample_range"] = classification_panel(fact)
     return {"id": record["id"], "title": record["title"], "panels": panels}
 
 
@@ -180,7 +182,7 @@ def _experiment(root, *, scope=None):
         if report.get("classification"):
             data["new_errors"] = ("report.json", classification(report["classification"]))
     if "board-compare.json" in files:
-        data["board_cases"] = ("board-compare.json", _safe(root, "board-compare.json"))
+        data["board_cases"] = ("board-compare.json", validate_comparison(_safe(root, "board-compare.json")))
     return data
 
 

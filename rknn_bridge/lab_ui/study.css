@@ -95,6 +95,20 @@
 #recordSummary {margin-top:12px;font-weight:500;font-size:16px;line-height:1.75;overflow-wrap:anywhere}
 #recordDetail {min-width:0}
 #recordTable {margin:14px 0}
+.board-lookup {margin:14px 0;padding:12px;background:#f1f6ef;border-radius:10px}
+.board-lookup input {width:120px;padding:8px;font-variant-numeric:tabular-nums}
+.board-lookup label {font-size:13px;font-weight:600}
+.rank-choices {gap:6px}
+.rank-choices button {padding:5px 10px;font-size:12px;font-variant-numeric:tabular-nums}
+.rank-choices [aria-pressed=true] {background:var(--green);border-color:var(--green);color:white}
+.rank-preview h3 {margin:18px 0 8px;font-size:15px}
+.rank-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px}
+.rank-card {padding:11px 13px;border-radius:10px;background:#eef4f0;color:var(--green);font-size:13px}
+.rank-card.tied {background:#fff1e6;color:#8a4116}
+.rank-card .row {gap:4px;padding:4px 0}
+.rank-card .row:first-child {padding-bottom:8px;margin-bottom:3px;border-bottom:1px solid currentColor;font-size:12px}
+.rank-card .row:nth-child(2) {font-weight:600}
+.rank-card .mono {font-size:12px}
 .timing {margin:18px 0;min-width:0}
 .timing select {max-width:100%;width:auto;font-size:13px;padding:6px 9px}
 .timing-legend {display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:12px}

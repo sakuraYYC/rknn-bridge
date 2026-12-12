@@ -6,6 +6,18 @@ from pathlib import Path
 import numpy as np
 
 
+def top_two(values):
+    """Keep the SDK's unmodified scores. Ties use the first class index."""
+    scores = np.asarray(values).astype(np.float64, copy=True).reshape(-1)
+    if scores.size < 2 or not np.isfinite(scores).all():
+        raise ValueError("Two finite class scores required")
+    first = int(scores.argmax())
+    best = float(scores[first])
+    scores[first] = -np.inf
+    second = int(scores.argmax())
+    return [first, best, second, float(scores[second])]
+
+
 def _scale_chunk(values, previous_scale):
     """Normalize before squaring, and return the factor for older accumulators."""
     scale = max(previous_scale, float(np.max(np.abs(values))))
@@ -221,6 +233,7 @@ def _run_manifest(sdk, job, manifest, session, graph_inputs, graph_outputs, attr
     drift = {name: OutputErrors(name) for name in graph_outputs} if original else {}
     final = {name: OutputErrors(name) for name in graph_outputs} if original else {}
     predictions = {"reference": [], "observed": []}
+    ranks = []
     means = job.get("mean_values") or [[0]] * len(graph_inputs)
     stds = job.get("std_values") or [[1]] * len(graph_inputs)
     samples = 0
@@ -269,6 +282,8 @@ def _run_manifest(sdk, job, manifest, session, graph_inputs, graph_outputs, attr
                         raise ValueError("Classification requires one fixed-size score vector per sample")
                     predictions["reference"].append(int(np.argmax(source.get(name, target))))
                     predictions["observed"].append(int(np.argmax(outputs[name])))
+                    if job.get("export_top2"):
+                        ranks.append(top_two(outputs[name]))
     if samples == 0:
         raise ValueError("Validation manifest contains no samples")
     report = {"samples": samples, "outputs": [errors[n].report() for n in graph_outputs]}
@@ -278,4 +293,6 @@ def _run_manifest(sdk, job, manifest, session, graph_inputs, graph_outputs, attr
                            "end_to_end": [final[n].report() for n in graph_outputs]}
     if job.get("class_output"):
         report["predictions"] = predictions
+        if job.get("export_top2"):
+            report["top2"] = ranks
     return report

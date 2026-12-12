@@ -120,6 +120,9 @@ def test_individual_board_samples_and_pairs_cannot_leak_other_rows():
     lib = Library()
     for key, q, required, unwanted in (
             ("stress", "样本 #106 板端结果是什么？", "PTQ 9/1", "样本 4 "),
+            ("mnist", "样本 #620 最高分并列吗？", "候选 8/1", "3559"),
+            ("mnist", "样本＃６２０板上复现了吗？", "最高分并列", "6561"),
+            ("mnist", "样本 #9999 的模拟器和板端结果一致吗？", "板端前两名", "最高分并列"),
             ("schedule", "第 8 组分核超时多少次？", "energy 分核超时 50/50", "339/500"),
             ("schedule", "不同绑核策略交替运行，整体结果怎么样？", "339/500", "第 8 组")):
         record = lib.get(key)
@@ -130,6 +133,25 @@ def test_individual_board_samples_and_pairs_cannot_leak_other_rows():
         ask_record(lib.get("stress"), "样本 #999 的板端结果？", "")
     with pytest.raises(ValueError, match="复测组"):
         ask_record(lib.get("schedule"), "第11组分核超时吗？", "")
+
+
+def test_public_classification_evidence_requires_a_bound_table():
+    from rknn_bridge.board import board_rows, validate_comparison
+    record = Library().get("mnist")
+    facts = record["facts"]["board_cases"]
+    with pytest.raises(ValueError, match="哈希"):
+        board_rows(dict(facts, table_sha256="0" * 64))
+    with pytest.raises(ValueError, match="不支持"):
+        validate_comparison(facts)
+    answer = ask_record(record, "板端有多少样本最高分并列？", "")
+    assert "7 例" in answer["answer"] and "新增错例超限" in answer["answer"]
+    assert "并列超限" in answer["answer"] and "门禁未通过" in answer["answer"]
+    question = "模拟器和板端样本 #620 是否一致？"
+    direct = ask_record(record, question, "")
+    changed = direct["ranking"]["methods"]["candidate"]["board"]
+    assert changed[0] == 1 and changed[2] == 8 and changed[1] == changed[3]
+    changed[1] += 1
+    assert not check_record(record, direct, question)["passed"]
 
 
 @pytest.mark.parametrize(("key", "question", "expected", "wrong"), [

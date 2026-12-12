@@ -45,9 +45,26 @@ python -m rknn_bridge ask "这个样本误差主要来自哪一层？" --record 
 
 数字 5 的召回率从 886/892 变为 885/892，下降约 0.112 个百分点。数字 9 的召回率保持 986/1009，同时有一次纠正和一次退化。这里记录配对样本的实际变化，没有证据声称模型整体变好或变差。两个固定配方的测试结果不会更改第一关的驳回结论。
 
+### 在 RK3588 上完整回放
+
+把评估导出的 PTQ 和自动混合二进制分别装入实机，复用 10,000 份输入张量，按原行号、二进制 SHA-256 和端口逐项对账。输入从 ONNX 的 NCHW float32 转为运行时要求的 NHWC，模型输入端口为 INT8。两份配方在同一环境中的逐例预测相同。
+
+| 指标 | PC 模拟器 | RK3588 |
+| --- | --- | --- |
+| 答对 | 9,890 / 10,000 | 9,891 / 10,000 |
+| 相对浮点新增错误 | #3559、#6561 | #3559、#6561 |
+| 相对浮点纠正 | #4202、#6174 | #620、#4202、#6174 |
+| 最高分并列 | 6 张 | 7 张 |
+
+唯一的跨端预测分歧出现在 **#620**，真值为 1，浮点预测为 8。模拟器将 8 排在 1 前面，两者分数分别为 8.970949 和 8.746675。板上二者同为 8.970949，按最小类别下标取 1。两个新增错例也都有并列，#3559 的 0 和 5 同分，#6561 的 5 和 9 同分。并列判断使用舍入前的数值。这些记录能解释类别如何选出，尚不能确定哪个算子造成了分数差异。
+
+板端只开 `--max-new-errors 0` 即返回 3。额外启用 `--max-top1-ties 0` 时，两项检查都拒绝。并列数是诊断这份模型时引入的可选约束，未用于挑选配方。[全量复现命令](edge-workflow.md#7-按样本号核对模拟器与板端) · [逐例结果](../rknn_bridge/lab_board.csv)
+
+![按样本号对照板端与模拟器分数，右侧展示本地 Qwen 选取的证据](lab-board.png)
+
 ## 在本机重做
 
-准备 Python 3.10 以上、Linux Docker 引擎与 [Toolkit2 镜像](environments.md)。下载官方 [mnist-12.onnx](https://media.githubusercontent.com/media/onnx/models/main/validated/vision/classification/mnist/model/mnist-12.onnx) 和 [Keras mnist.npz](https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz) 到本地。MNIST 数据由 Yann LeCun 和 Corinna Cortes 提供，来源与散列见 [Keras 数据集说明](https://github.com/keras-team/keras/blob/master/keras/src/datasets/mnist.py)。脚本会核对两个文件的 SHA-256。项目只分发实测汇总和脚本。原始图像、标签文件、逐例预测清单和模型权重均保留在本机。
+准备 Python 3.10 以上、Linux Docker 引擎与 [Toolkit2 镜像](environments.md)。下载官方 [mnist-12.onnx](https://media.githubusercontent.com/media/onnx/models/main/validated/vision/classification/mnist/model/mnist-12.onnx) 和 [Keras mnist.npz](https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz) 到本地。MNIST 数据由 Yann LeCun 和 Corinna Cortes 提供，来源与散列见 [Keras 数据集说明](https://github.com/keras-team/keras/blob/master/keras/src/datasets/mnist.py)。脚本会核对两个文件的 SHA-256。公开表保留测试行号、真值、预测和前两名分数，原始图像、输入张量和模型权重均保留在本机。
 
 ```console
 python -m pip install ".[benchmark]"
@@ -60,7 +77,7 @@ python -m rknn_bridge review-study build/mnist/search/study.json --require-confi
 使用新输出目录。省略 `--run` 只准备样本和配方。运行脚本的退出码反映实验是否执行完成。最后三条独立验收命令在本次环境中分别返回 **0、3、3**。召回率检查是观察实测结果后增加的回归示例。测试集不会参与编译候选筛选。
 
 - `--max-top1-drop` 和 `--max-recall-drop` 均以 ONNX 为参照。`--min-recall 5=0.99` 只检查当前类别召回率。类别按真实标签分组，以 0 为起点。规则可重复，不接受测试集中未出现的类别。
-- `--max-regressions` 有基线时与基线比较，两个量化配方预测相同，因此限制为 0 仍会通过。`python -m rknn_bridge check-report build/mnist/test.json --max-new-errors 0` 始终对照浮点 ONNX，本次返回 3。查看 `classification.predictions` 和 `classification.new_errors.pairs` 可定位编号与混淆对。两份量化产物已在 RK3588 核查这 4 行，均与 PC 一致。[同一二进制复核步骤](edge-workflow.md)
+- `--max-regressions` 有基线时与基线比较，两个量化配方预测相同，因此限制为 0 仍会通过。`python -m rknn_bridge check-report build/mnist/test.json --max-new-errors 0` 始终对照浮点 ONNX，本次返回 3。查看 `classification.predictions` 和 `classification.new_errors.pairs` 可定位编号与混淆对。
 - `--max-abs Plus214_Output_0=5` 限制整个输出的单元素最大绝对误差。这批测试的实测最大值约 6.46。每个输出的 `squared_error_peak` 包含平方误差占比最高的样本行号与占比，所有误差为零时占比记为零。报告的分类数据按原始预测复算，张量误差仍依赖实测报告。
 
 ## 用本地模型查证

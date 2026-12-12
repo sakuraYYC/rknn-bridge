@@ -4,15 +4,15 @@
 
 | 实验 | 采样范围 | 结果 |
 | --- | --- | --- |
-| MNIST-12 对照 | 官方测试 10,000 张中类别改变的 4 张 | PTQ 和自动混合都复现 #3559、#6561 的新增错误，也复现 #4202、#6174 的纠正 |
-| 32× 压力模型对照 | 相比 PTQ 在 PC 上纠正的 8 张 | 候选在板上 8 张都正确，板端 PTQ 自身答对 #106，故板上净纠正 7 张 |
+| MNIST-12 对照 | 官方测试 10,000 张，每张两份配方 | PTQ 和自动混合在板上均答对 9,891 张，均复现 #3559、#6561 的新增错误，纠正 #620、#4202、#6174 |
+| 32× 压力模型对照 | 带标签测试 245 张，每张两份配方 | 搜索候选在两侧都答对 235 张，PTQ 在 PC 答对 227 张，板上答对 228 张，差异在 #106 |
 | 32× 整图 | 独立留出 128 张 | logits RMSE 在 PC 为 0.00191140，在板上为 0.00191595，分类分歧为 0 |
 | 32× 前半段 NPU、后半段 CPU | 同一批 128 张 | 最终输出相对完整浮点图的 RMSE 为 0.00019728，分类分歧为 0 |
 | 帧能量模型 | 5 条独立 1 秒波形 | PC 与板端 RMSE 均约 0.000614 |
 | LayerNorm → Softsign | 32 组新留出输入 | 相对原始 ONNX，改用 Abs 时板端 RMSE 为 0.004950，CPU 尾图为 0.004612 |
 | 多模型调度 | 每种掩码 50 轮，两个任务各有 2 ms | 同核时音频超时 50 轮，分核时超时 20 轮，分类任务均为 0 轮 |
 
-前两行按编号抽查。表中的 10,000 张和 245 张完整测试集准确率来自 PC。板端未重跑这两个完整测试集。独立留出集和带标签测试集用途不同，同一个行号只在对应清单中有意义。
+前两组在两次完整实机回放中得到相同的逐例预测。一轮共执行 20,490 次推理，重复回放没有增加样本量。独立留出集和带标签测试集用途不同，同一个行号只在对应清单中有意义。[逐例预测与前两名分数](../rknn_bridge/lab_board.csv)可用 `python tests/evidence_smoke.py` 离线复算。
 
 ## 1. 生成配方与独立复核
 
@@ -262,11 +262,11 @@ rknn-bridge ask "这批现场数据通过了吗，续搜沿用哪些前沿？" -
 
 ## 7. 按样本号核对模拟器与板端
 
-使用 `evaluate --export-artifacts` 可在评估的同一次 SDK 编译中导出两个模型。以下为压力模型的 8 个样本。
+`evaluate --export-artifacts` 同时保留评估所用的两份二进制及各自的端口。指定 `--class-labels` 时还会写出 `candidate-top2.csv` 和 `baseline-top2.csv`，报告绑定文件哈希、样本数和并列数。以下为压力模型的全部 245 张测试图。
 
 ```console
 rknn-bridge evaluate build/digits/search/recommended.json --against build/digits/ptq.json --validation build/digits/test.txt --class-labels build/digits/labels.json --export-artifacts build/binary -o build/test.json
-rknn-bridge board-probe build/digits/search/recommended.json --validation build/digits/test.txt --report build/test.json --fallback-layout NCHW --sample 4 --sample 46 --sample 106 --sample 131 --sample 156 --sample 174 --sample 218 --sample 236 -o build/binary/probe
+rknn-bridge board-probe build/digits/search/recommended.json --validation build/digits/test.txt --report build/test.json --fallback-layout NCHW --all -o build/binary/probe
 ```
 
 将 `binary` 同步到板上。运行以下两条诊断命令，随后取回两个 JSON。诊断允许查看拒绝推荐的产物，不能把它加入部署或调度。
@@ -277,7 +277,11 @@ bin/bridge-audit binary/baseline.rknn baseline.json binary/probe/probe.json
 ```
 
 ```console
-rknn-bridge board-compare build/test.json --probe build/binary/probe/probe.json --candidate build/candidate.json --baseline build/baseline.json -o build/board-compare.json
+rknn-bridge board-compare build/test.json --probe build/binary/probe/probe.json --candidate build/candidate.json --baseline build/baseline.json --top2-dir build/binary --max-new-errors 0 --max-top1-ties 0 -o build/board-compare.json
 ```
 
-检查 `artifact_verified`、`source_inputs`、`ports` 和 `rows`。旧报告若未绑定二进制只可作诊断，验证标志为假。#106 的 PTQ 在 PC 上把 9 排在 1 之前，板上顺序相反。现有测量只能证明分歧，尚不能把原因定位到某个算子。MNIST 同理，使用 [CNN 审计](mnist-audit.md)中的 `auto-hybrid.json`、`ptq.json`、`test.txt` 和 `labels.json`，抽取 3559、4202、6174、6561。
+`board-compare` 在 PC 核对 `artifact_verified`、探针指纹、源输入、板端端口和样本顺序。`--top2-dir` 读取同一次评估的模拟器分数。`--max-new-errors` 只统计浮点答对而板端候选答错的样本。`--max-top1-ties` 单独限制板端候选最高分并列的数量，缺少完整板端分数时无法通过。两项均可独立使用。任一项超限、只抽查部分样本或产物未绑定时，启用的门禁会先写报告，再返回 3。未启用门禁时仍可用 `--sample 106 --sample 238` 代替 `--all` 做诊断。
+
+压力模型的这条命令返回 0。PTQ 在 PC 上把 9 排在 1 之前（0.62328 对 0.61016），在板上顺序相反（1 得 0.65608，9 得 0.52487）。候选在两端都答对 #106。这里没有并列，无法从最终分数定位到具体算子。
+
+替换为 [CNN 审计](mnist-audit.md)中的 `auto-hybrid.json`、`ptq.json`、`test.txt` 和 `labels.json` 后，全量板端门禁返回 3。把 `board-compare.json` 与相应实验放在同一目录，在「板端错例复现」中可以直接输入 620、3559 或 6561。公开表中 `pc` 和 `board` 表示候选，`ptq_pc` 和 `ptq_board` 表示基线，`first_score`、`second` 和 `second_score` 对应第一名分数、第二名类别及其分数。两个数据集分别从 1 编号，输出是原模型分数，未作 softmax。

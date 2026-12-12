@@ -42,6 +42,8 @@ def _run(recipe, plan, calibration, folder, rows, manifest, fingerprints, valida
     job = dict(plan, operation="evaluate")
     if artifact is not None:
         job.update(operation="trial", compiler_ports=True)
+        if job.get("class_output"):
+            job["export_top2"] = True
     with worker_result(job, calibration, None, "report.json",
                        validation_dir=folder) as path:
         metrics = json.loads(path.read_text(encoding="utf-8"))
@@ -51,6 +53,11 @@ def _run(recipe, plan, calibration, folder, rows, manifest, fingerprints, valida
                 raise ValueError("评估编译未生成配套的二进制文件和端口记录。")
             shutil.copyfile(exported, artifact)
             metrics["artifact_sha256"] = file_digest(artifact)
+            if job.get("export_top2"):
+                from .rankings import export_top2
+                predictions = metrics["predictions"]
+                metrics["top2"] = export_top2(artifact.with_name(artifact.stem + "-top2.csv"),
+                                             metrics.get("top2"), predictions["observed"], predictions["classes"])
     run = describe_run(recipe, plan, metrics, rows, manifest, calibration_keys,
                        sum(key in calibrated for key in validation_keys))
     run["validation_rows_matching_calibration_tensors"] = overlap

@@ -139,8 +139,204 @@
           "kind": "board",
           "schema_version": 1,
           "model_sha256": "5c688690f8bacf667d4c2074af5ad0646ca328d7ab03eccf944a65b320171bdd",
-          "report_sha256": "e0c6be01469024c69b547a1357bdca0b360324ac49d96f2ffdbda8211ebcab27",
-          "probe_sha256": "48ecbc7a9032ae2d242ab4b6af245a828b50898acf00445a1aa0813268329b40",
+          "metrics": {
+            "samples": 10000,
+            "total": 10000,
+            "classes": 10,
+            "full": true,
+            "float_correct": 9890,
+            "candidate": {
+              "disagreements": [
+                620
+              ],
+              "simulator": {
+                "correct": 9890,
+                "top1": 0.989,
+                "new_errors": {
+                  "count": 2,
+                  "samples": [
+                    3559,
+                    6561
+                  ],
+                  "pairs": [
+                    {
+                      "float": 5,
+                      "quantized": 0,
+                      "samples": [
+                        3559
+                      ]
+                    },
+                    {
+                      "float": 9,
+                      "quantized": 5,
+                      "samples": [
+                        6561
+                      ]
+                    }
+                  ]
+                },
+                "scores_measured": 10000,
+                "top1_ties": [
+                  1183,
+                  3559,
+                  4028,
+                  4202,
+                  6561,
+                  6652
+                ],
+                "rescued": [
+                  4202,
+                  6174
+                ]
+              },
+              "board": {
+                "correct": 9891,
+                "top1": 0.9891,
+                "new_errors": {
+                  "count": 2,
+                  "samples": [
+                    3559,
+                    6561
+                  ],
+                  "pairs": [
+                    {
+                      "float": 5,
+                      "quantized": 0,
+                      "samples": [
+                        3559
+                      ]
+                    },
+                    {
+                      "float": 9,
+                      "quantized": 5,
+                      "samples": [
+                        6561
+                      ]
+                    }
+                  ]
+                },
+                "scores_measured": 10000,
+                "top1_ties": [
+                  620,
+                  1183,
+                  3559,
+                  4028,
+                  4202,
+                  6561,
+                  6652
+                ],
+                "rescued": [
+                  620,
+                  4202,
+                  6174
+                ]
+              }
+            },
+            "baseline": {
+              "disagreements": [
+                620
+              ],
+              "simulator": {
+                "correct": 9890,
+                "top1": 0.989,
+                "new_errors": {
+                  "count": 2,
+                  "samples": [
+                    3559,
+                    6561
+                  ],
+                  "pairs": [
+                    {
+                      "float": 5,
+                      "quantized": 0,
+                      "samples": [
+                        3559
+                      ]
+                    },
+                    {
+                      "float": 9,
+                      "quantized": 5,
+                      "samples": [
+                        6561
+                      ]
+                    }
+                  ]
+                },
+                "scores_measured": 10000,
+                "top1_ties": [
+                  1183,
+                  3559,
+                  4028,
+                  4202,
+                  6561,
+                  6652
+                ],
+                "rescued": [
+                  4202,
+                  6174
+                ]
+              },
+              "board": {
+                "correct": 9891,
+                "top1": 0.9891,
+                "new_errors": {
+                  "count": 2,
+                  "samples": [
+                    3559,
+                    6561
+                  ],
+                  "pairs": [
+                    {
+                      "float": 5,
+                      "quantized": 0,
+                      "samples": [
+                        3559
+                      ]
+                    },
+                    {
+                      "float": 9,
+                      "quantized": 5,
+                      "samples": [
+                        6561
+                      ]
+                    }
+                  ]
+                },
+                "scores_measured": 10000,
+                "top1_ties": [
+                  620,
+                  1183,
+                  3559,
+                  4028,
+                  4202,
+                  6561,
+                  6652
+                ],
+                "rescued": [
+                  620,
+                  4202,
+                  6174
+                ]
+              }
+            }
+          },
+          "methods": {
+            "candidate": "auto-hybrid",
+            "baseline": "ptq"
+          },
+          "max_new_errors": 0,
+          "max_top1_ties": 0,
+          "failures": [
+            "new_errors",
+            "top1_ties"
+          ],
+          "passed": false,
+          "runtime_sha256": {
+            "candidate": "7c0cf13e57f6337c15687237850af333d90b6f39fd9a1d37a5bdff327c1edcef",
+            "baseline": "50ae3185e242260c3c982485013aeb54d4a1723b1f7e00da959e0dd9331ad53d"
+          },
+          "report_sha256": "9bd41873c12be1106b1aa0ab2f16bd8df6b338d23846e03ec2010b2c8b2b1df8",
+          "probe_sha256": "34c1e2849bb9b68703f63f7b6b292cd5c71eb0df8087bdbf3fafdad01c74c3ec",
           "artifact_verified": {
             "candidate": true,
             "baseline": true
@@ -149,7 +345,7 @@
             "candidate": {
               "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
               "driver": "0.8.8",
-              "artifact_sha256": "c6399d4cf53d11efcda2784c6faf459a7c929affe0667c818b5aafba55d2c28f",
+              "artifact_sha256": "489b72365a997246b4898c8a53ddd22c30bf91f4e5613af3bcefd149bb581694",
               "inputs": [
                 {
                   "dtype": "INT8",
@@ -186,7 +382,7 @@
             "baseline": {
               "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
               "driver": "0.8.8",
-              "artifact_sha256": "f0eb7e5a6364d7d588a2a7154d98b4ea3aa6f1002a14020a386cbc974640f7bd",
+              "artifact_sha256": "ae98f338a63c1cd74a9ed00c88c11e87fc42ce6f5343177a117650f854ddaf8a",
               "inputs": [
                 {
                   "dtype": "INT8",
@@ -245,69 +441,9 @@
               ]
             }
           ],
-          "rows": [
-            {
-              "sample": 3559,
-              "truth": 5,
-              "float": 5,
-              "candidate": {
-                "simulator": 0,
-                "board": 0,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 0,
-                "board": 0,
-                "same": true
-              }
-            },
-            {
-              "sample": 4202,
-              "truth": 1,
-              "float": 7,
-              "candidate": {
-                "simulator": 1,
-                "board": 1,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 1,
-                "board": 1,
-                "same": true
-              }
-            },
-            {
-              "sample": 6174,
-              "truth": 9,
-              "float": 8,
-              "candidate": {
-                "simulator": 9,
-                "board": 9,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 9,
-                "board": 9,
-                "same": true
-              }
-            },
-            {
-              "sample": 6561,
-              "truth": 9,
-              "float": 9,
-              "candidate": {
-                "simulator": 5,
-                "board": 5,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 5,
-                "board": 5,
-                "same": true
-              }
-            }
-          ],
-          "all_match": true
+          "all_match": false,
+          "table_sha256": "fb9beaca09f635a603cd413b71eb9d5b0e494869b7cc7ecaf4e97c69cd110444",
+          "table_id": "mnist"
         },
         "delivery": {
           "verified": false
@@ -316,7 +452,7 @@
       "sources": {
         "attribution": "attribution.json",
         "new_errors": "test.json",
-        "board_cases": "mnist-board.json",
+        "board_cases": "board-compare.json + lab_board.csv",
         "delivery": "stamp.json（未核验）"
       }
     },
@@ -429,8 +565,187 @@
           "kind": "board",
           "schema_version": 1,
           "model_sha256": "ae4e739c794f90181741faed547c69bd4922bcd4a3e6b6e8f7abb0d4c4a36b94",
-          "report_sha256": "24843e3c31323453690a6b0527e992cac58bf19d3eded599db96e20f327f0f3f",
-          "probe_sha256": "2ca065a1a50172eefcc3cc000d4200691ef2796e590e8c6734bcf966d42a53ba",
+          "metrics": {
+            "samples": 245,
+            "total": 245,
+            "classes": 10,
+            "full": true,
+            "float_correct": 235,
+            "candidate": {
+              "disagreements": [],
+              "simulator": {
+                "correct": 235,
+                "top1": 0.9591836734693877,
+                "new_errors": {
+                  "count": 0,
+                  "samples": [],
+                  "pairs": []
+                },
+                "scores_measured": 245,
+                "top1_ties": [],
+                "rescued": []
+              },
+              "board": {
+                "correct": 235,
+                "top1": 0.9591836734693877,
+                "new_errors": {
+                  "count": 0,
+                  "samples": [],
+                  "pairs": []
+                },
+                "scores_measured": 245,
+                "top1_ties": [],
+                "rescued": []
+              }
+            },
+            "baseline": {
+              "disagreements": [
+                106
+              ],
+              "simulator": {
+                "correct": 227,
+                "top1": 0.926530612244898,
+                "new_errors": {
+                  "count": 8,
+                  "samples": [
+                    4,
+                    46,
+                    106,
+                    131,
+                    156,
+                    174,
+                    218,
+                    236
+                  ],
+                  "pairs": [
+                    {
+                      "float": 0,
+                      "quantized": 7,
+                      "samples": [
+                        131
+                      ]
+                    },
+                    {
+                      "float": 1,
+                      "quantized": 9,
+                      "samples": [
+                        106
+                      ]
+                    },
+                    {
+                      "float": 2,
+                      "quantized": 1,
+                      "samples": [
+                        4,
+                        174
+                      ]
+                    },
+                    {
+                      "float": 5,
+                      "quantized": 1,
+                      "samples": [
+                        236
+                      ]
+                    },
+                    {
+                      "float": 8,
+                      "quantized": 7,
+                      "samples": [
+                        46
+                      ]
+                    },
+                    {
+                      "float": 8,
+                      "quantized": 9,
+                      "samples": [
+                        156,
+                        218
+                      ]
+                    }
+                  ]
+                },
+                "scores_measured": 245,
+                "top1_ties": [
+                  238
+                ],
+                "rescued": []
+              },
+              "board": {
+                "correct": 228,
+                "top1": 0.9306122448979591,
+                "new_errors": {
+                  "count": 7,
+                  "samples": [
+                    4,
+                    46,
+                    131,
+                    156,
+                    174,
+                    218,
+                    236
+                  ],
+                  "pairs": [
+                    {
+                      "float": 0,
+                      "quantized": 7,
+                      "samples": [
+                        131
+                      ]
+                    },
+                    {
+                      "float": 2,
+                      "quantized": 1,
+                      "samples": [
+                        4,
+                        174
+                      ]
+                    },
+                    {
+                      "float": 5,
+                      "quantized": 1,
+                      "samples": [
+                        236
+                      ]
+                    },
+                    {
+                      "float": 8,
+                      "quantized": 7,
+                      "samples": [
+                        46
+                      ]
+                    },
+                    {
+                      "float": 8,
+                      "quantized": 9,
+                      "samples": [
+                        156,
+                        218
+                      ]
+                    }
+                  ]
+                },
+                "scores_measured": 245,
+                "top1_ties": [
+                  238
+                ],
+                "rescued": []
+              }
+            }
+          },
+          "methods": {
+            "candidate": "hybrid",
+            "baseline": "ptq"
+          },
+          "max_new_errors": 0,
+          "max_top1_ties": 0,
+          "failures": [],
+          "passed": true,
+          "runtime_sha256": {
+            "candidate": "fef94cd4b78da0c56f6273c6a99dd1ab036d5ccea2b962625eb68d8306435703",
+            "baseline": "f5020d2eb785f6d9900627c5e42b202f8077712e3cf5193cc27977a3274db2fe"
+          },
+          "report_sha256": "0e32988b3d2b64a737d1472e52fa1dbc3ebc1a3a1fffa970236227507e176e99",
+          "probe_sha256": "27513ec076d0619ac876e52e872a296c30e4d7c36ed82bd85af1b5f2dde75e51",
           "artifact_verified": {
             "candidate": true,
             "baseline": true
@@ -439,7 +754,7 @@
             "candidate": {
               "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
               "driver": "0.8.8",
-              "artifact_sha256": "b5d11e8b516495631ee41ed4f2ba454203b1db15a6084fcb383fb8d9a61b563c",
+              "artifact_sha256": "a628fc45e2d1e08551df0790aaceb37981268994713927ef0ccf03ae2cecf8c9",
               "inputs": [
                 {
                   "dtype": "FP16",
@@ -476,7 +791,7 @@
             "baseline": {
               "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
               "driver": "0.8.8",
-              "artifact_sha256": "ad29682a458d262518252b2c8be0b08acd0970bf540fa55472da2ceedf52d129",
+              "artifact_sha256": "fb3f22dea9c1e1abb65fbfeaf57b21e9a696619acff7f9fb134d49e268604722",
               "inputs": [
                 {
                   "dtype": "INT8",
@@ -532,129 +847,9 @@
               ]
             }
           ],
-          "rows": [
-            {
-              "sample": 4,
-              "truth": 2,
-              "float": 2,
-              "candidate": {
-                "simulator": 2,
-                "board": 2,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 1,
-                "board": 1,
-                "same": true
-              }
-            },
-            {
-              "sample": 46,
-              "truth": 8,
-              "float": 8,
-              "candidate": {
-                "simulator": 8,
-                "board": 8,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 7,
-                "board": 7,
-                "same": true
-              }
-            },
-            {
-              "sample": 106,
-              "truth": 1,
-              "float": 1,
-              "candidate": {
-                "simulator": 1,
-                "board": 1,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 9,
-                "board": 1,
-                "same": false
-              }
-            },
-            {
-              "sample": 131,
-              "truth": 0,
-              "float": 0,
-              "candidate": {
-                "simulator": 0,
-                "board": 0,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 7,
-                "board": 7,
-                "same": true
-              }
-            },
-            {
-              "sample": 156,
-              "truth": 8,
-              "float": 8,
-              "candidate": {
-                "simulator": 8,
-                "board": 8,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 9,
-                "board": 9,
-                "same": true
-              }
-            },
-            {
-              "sample": 174,
-              "truth": 2,
-              "float": 2,
-              "candidate": {
-                "simulator": 2,
-                "board": 2,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 1,
-                "board": 1,
-                "same": true
-              }
-            },
-            {
-              "sample": 218,
-              "truth": 8,
-              "float": 8,
-              "candidate": {
-                "simulator": 8,
-                "board": 8,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 9,
-                "board": 9,
-                "same": true
-              }
-            },
-            {
-              "sample": 236,
-              "truth": 5,
-              "float": 5,
-              "candidate": {
-                "simulator": 5,
-                "board": 5,
-                "same": true
-              },
-              "baseline": {
-                "simulator": 1,
-                "board": 1,
-                "same": true
-              }
-            }
-          ],
-          "all_match": false
+          "all_match": false,
+          "table_sha256": "fb9beaca09f635a603cd413b71eb9d5b0e494869b7cc7ecaf4e97c69cd110444",
+          "table_id": "stress"
         },
         "board_check": {
           "kind": "board_check",
@@ -867,7 +1062,7 @@
       "sources": {
         "drift": "drift.json",
         "new_errors": "test.json",
-        "board_cases": "stress-board.json",
+        "board_cases": "board-compare.json + lab_board.csv",
         "board_check": "stress-board-check.json",
         "readback": "stress/readback.json",
         "delivery": "stamp.json（未核验）"

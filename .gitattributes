@@ -1,2 +1,3 @@
 # Public measurements are checked by SHA-256 on every platform.
 docs/benchmarks/*.csv text eol=lf
+rknn_bridge/lab_board.csv text eol=lf

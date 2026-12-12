@@ -264,7 +264,7 @@ def class_checks(model):
 RECORD_QUERIES = [
     ("mnist", "第 96 组只动一个分支，改善最大的方案能减少多少平方误差？", "attribution", "0.2160%"),
     ("mnist", "数字识别中类别 9 有哪些以前没错的图片？", "new_errors", "6561"),
-    ("mnist", "那几张图换到开发板上有识别差异吗？", "board_cases", "逐项一致"),
+    ("mnist", "那几张图换到开发板上有识别差异吗？", "board_cases", "620"),
     ("stress", "做通道均衡时有没有改变原本的浮点输出？", "drift", "浮点漂移 RMSE 0"),
     ("stress", "这份分类器会把正确的例子改错吗？", "new_errors", "新增错误 0 例"),
     ("stress", "换成实机以后，比全量化多认对了几张？", "board_cases", "纠正 7 例"),

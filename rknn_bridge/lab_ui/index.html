@@ -935,6 +935,8 @@ function renderAnswer(data) {
     if (data.control) answer.append(el('h3','控制变量 · '+data.control));
     answer.append(el('p',data.answer));
   } else answer.textContent=data.answer;
+  if (data.ranking && data.record_id===recordView?.id && data.sources?.[0]?.sha256===activeFact?.digest)
+    byId('rankPreview')?.dispatchEvent(new CustomEvent('ranking',{detail:data.ranking}));
   for (const id of ['evidence','actions','sources']) byId(id).replaceChildren();
   if (data.evidence?.length) {
     const box=byId('evidence');

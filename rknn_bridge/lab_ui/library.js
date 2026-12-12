@@ -166,19 +166,94 @@ function drawScoreBins(table,rows) {
   paint();
 }
 
+function askUsingRecord(question) {
+  byId('context').value='record';
+  resetQuestion();
+  byId('question').value=question;
+  byId('ask').requestSubmit();
+  byId('ask').scrollIntoView({block:'nearest'});
+}
+
+function showRanks(section,row,baseline) {
+  section.replaceChildren();
+  const valid=Object.entries(row.methods).filter(([,scores])=>scores.board||scores.simulator);
+  if (!valid.length) return;
+  const title=el('h3','#'+row.sample+'　真值 '+row.truth+' · 浮点预测 '+row.float);
+  const cards=el('div',null,'rank-cards');
+  const duplicate=valid.length===2 && ['board','simulator'].every(key=>
+    JSON.stringify(valid[0][1][key])===JSON.stringify(valid[1][1][key]));
+  for (const [key,scores] of valid) {
+    if (duplicate && key==='baseline') continue;
+    const scope=duplicate?'候选与 '+baseline:(key==='candidate'?'候选':baseline);
+    for (const [side,label] of [['simulator','模拟器'],['board','板端']]) {
+      if (!scores[side]) continue;
+      const [first,a,second,b]=scores[side],tied=a===b;
+      const card=el('div',null,'rank-card'+(tied?' tied':''));
+      const head=el('div',null,'row between');
+      head.append(el('strong',scope+' · '+label),el('span',tied?'最高分并列':'分差 '+Number((a-b).toPrecision(5))));
+      card.append(head);
+      for (const [id,value] of [[first,a],[second,b]]) {
+        const line=el('div',null,'row between');
+        line.append(el('span','类别 '+id+(id===first?' · 选中':'')),el('span',String(Number(value.toPrecision(9))),'mono'));
+        card.append(line);
+      }
+      cards.append(card);
+    }
+  }
+  section.append(title,cards);
+  if (cards.querySelector('.tied')) section.append(el('p','最高分相同时取最小类别下标。分数来自模型原始输出。','hint'));
+}
+
+function drawBoardLookup(table,{total,full,examples,baseline}) {
+  const form=el('form',null,'row board-lookup'),input=el('input');
+  const label=el('label','样本编号'),submit=el('button','核对预测','line');
+  const choices=el('div',null,'row rank-choices'),preview=el('section',null,'rank-preview');
+  preview.setAttribute('aria-live','polite');
+  const paint=(extra)=>{
+    const number=input.valueAsNumber;
+    const row=examples.find(item=>item.sample===number)||extra;
+    for (const button of choices.children) button.setAttribute('aria-pressed',String(+button.value===number));
+    if (row?.sample===number) showRanks(preview,row,baseline);
+    else preview.replaceChildren();
+  };
+  label.htmlFor='boardRowNumber';
+  input.type='number';input.id=label.htmlFor;input.min='1';input.max=String(total);
+  input.required=true;input.step='1';input.value=examples.length?String(examples[0].sample):'';
+  input.placeholder=full?'1 – '+total:'已抽查编号';
+  input.oninput=()=>paint();
+  submit.type='submit';
+  form.append(label,input,submit);
+  form.onsubmit=event=>{
+    event.preventDefault();
+    if (form.reportValidity()) askUsingRecord('样本 #'+input.valueAsNumber+' 的模拟器和板端结果一致吗？');
+  };
+  for (const row of examples) {
+    const button=el('button','#'+row.sample,'line');
+    button.value=row.sample;button.type='button';
+    button.onclick=()=>{input.value=row.sample;paint();};
+    choices.append(button);
+  }
+  preview.id='rankPreview';
+  preview.addEventListener('ranking',event=>paint(event.detail));
+  table.append(form,choices,preview);
+  paint();
+  if (total>32) table.append(el('p','下表优先列出类别变化或最高分并列的样本。类别按模拟器 / 板端排列。','hint'));
+}
+
 function showFact(panel) {
   activeFact=panel;
   for (const button of byId('recordTools').children)
     button.setAttribute('aria-pressed',String(button.dataset.operation===panel.operation));
   byId('recordFile').textContent=panel.source;
   byId('recordType').textContent=panel.name;
-  byId('recordSummary').textContent=panel.summary;
+  byId('recordSummary').textContent=panel.sample_range?.caption||panel.summary;
   byId('recordHash').textContent='证据 SHA-256  '+panel.digest;
   const table=byId('recordTable');
   table.replaceChildren();
   if (panel.jobs) drawTimings(table,panel.jobs);
   if (panel.comparison) drawComparison(table,panel.comparison);
   if (panel.score_bins) drawScoreBins(table,panel.score_bins);
+  if (panel.sample_range) drawBoardLookup(table,panel.sample_range);
   const attribution=panel.operation==='attribution';
   if (attribution) table.append(el('p','逐组切换精度 · 条长按误差变化的绝对值缩放，绿色为下降，橙色为上升','hint'));
   const magnitudes=panel.items.map(([,v])=>Number(v.match(/([\d.]+)%/)?.[1])||0);
@@ -313,10 +388,4 @@ function appendLibrary(lines) {
 byId('recordsTab').onclick=()=>openTab('records');
 byId('reloadRecords').onclick=refreshLibrary;
 byId('recordSelect').onchange=loadRecord;
-byId('askRecord').onclick=()=>{
-  byId('context').value='record';
-  resetQuestion();
-  byId('question').value=activeFact.prompt;
-  byId('ask').requestSubmit();
-  byId('ask').scrollIntoView({block:'nearest'});
-};
+byId('askRecord').onclick=()=>askUsingRecord(activeFact.prompt);
