@@ -193,8 +193,16 @@ def exercise(browser, url):
     with page.expect_download() as downloaded:
         page.get_by_text("逐次计时 CSV", exact=True).click()
     assert len(downloaded.value.path().read_bytes().splitlines()) == 769
+    pending = []
+
+    def check_navigation(request):
+        pending.append((loc(".ask-form").count(), loc("#content [role=status]").count()))
+        request.continue_()
+
+    page.route("**/api/studio/spatial", check_navigation, times=1)
     page.get_by_role("link", name="大张量复测").click()
     expect(loc("#content")).to_contain_text("34 / 1024")
+    assert pending == [(0, 1)], "Controls from the previous job were available during navigation"
     page.get_by_label("试算单次预算 / ms").fill("100")
     expect(loc("#content")).to_contain_text("0 / 1024")
     page.get_by_text("运行器与输出指纹", exact=True).click()

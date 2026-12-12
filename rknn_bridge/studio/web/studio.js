@@ -740,6 +740,9 @@ async function route() {
   sidebar();
   header();
   if ($('modal').open) $('modal').close();
+  // A slow detail or schedule lookup must not leave the previous job actionable.
+  document.title = '正在读取 · RKNN Bridge';
+  render(h('div', { class: 'waiting', role: 'status' }, '正在读取本机记录…'));
   window.scrollTo(0, 0);
   try {
     if (name === 'home' || name === 'archive') home(name === 'archive');

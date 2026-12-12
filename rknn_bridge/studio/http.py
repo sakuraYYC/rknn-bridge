@@ -42,6 +42,9 @@ STATIC = {
     "/work.css": ("work.css", "text/css"),
 }
 BASE = "/api/studio/"
+# Navigation can overlap a background stamp check. Serialize brief reads without
+# retrying any mutation or waiting indefinitely on a large download.
+READ_WAIT = 3.0
 
 
 class StudioServer(ThreadingHTTPServer):
@@ -369,7 +372,7 @@ class Handler(lab_server._Handler):
                         else review.choose(question, self.server.model, baseline="baseline" in result)
                     )
                     ops = selection.pop("tools")
-                if not self.server.edge_slot.acquire(blocking=False):
+                if not self.server.edge_slot.acquire(timeout=READ_WAIT):
                     raise _Problem(429, "本次实验正在处理设备记录，请稍后复算。")
                 try:
                     extras = {} if schedule else {"historical": historical}
@@ -389,7 +392,7 @@ class Handler(lab_server._Handler):
     def _schedules(self, parts, data=None):
         from . import fleet
 
-        if not self.server.edge_slot.acquire(blocking=False):
+        if not self.server.edge_slot.acquire(timeout=READ_WAIT if data is None else 0):
             raise _Problem(429, "正在处理设备记录或下载，请稍后重试。")
         try:
             space = self.server.workspace
@@ -434,7 +437,7 @@ class Handler(lab_server._Handler):
     def _edge(self, jid, data=None):
         from . import edge
 
-        if not self.server.edge_slot.acquire(blocking=False):
+        if not self.server.edge_slot.acquire(timeout=READ_WAIT if data is None else 0):
             raise _Problem(429, "正在处理其他设备记录或模型下载，请稍后重试。")
         try:
             with self.server.workspace.download(jid) as (task, result):
@@ -479,7 +482,7 @@ class Handler(lab_server._Handler):
             "summary.html",
             "summary.json",
         ):
-            if not self.server.edge_slot.acquire(blocking=False):
+            if not self.server.edge_slot.acquire(timeout=READ_WAIT):
                 raise _Problem(429, "设备复核或文件下载进行中，请稍后重试。")
             try:
                 with self.server.workspace.download(jid) as (task, result):

@@ -6,6 +6,7 @@ import json
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from io import BytesIO
 from urllib.parse import quote
@@ -184,6 +185,38 @@ def test_historical_example_supports_recalculation_without_becoming_a_package(cl
     ):
         client.call(base + path, expected=404)
     client.call(base + "edge", {"action": "ship", "samples": [1]}, expected=404)
+
+
+def test_brief_background_checks_do_not_break_navigation_or_repeat_writes(client, monkeypatch):
+    from rknn_bridge.studio import http as studio_http
+
+    client.server.model = ""
+    slot = client.server.edge_slot
+    acquire = slot.acquire
+    waiting = threading.Event()
+
+    def tracked(*args, **kwargs):
+        if kwargs.get("timeout"):
+            waiting.set()
+        return acquire(*args, **kwargs)
+
+    monkeypatch.setattr(slot, "acquire", tracked)
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        for path, data in (
+            ("schedules/case", None),
+            ("jobs/showcase/ask", {"question": "T00 和 T03 对比"}),
+        ):
+            with slot:
+                waiting.clear()
+                result = worker.submit(client.call, path, data)
+                assert waiting.wait(5) and not result.done()
+                client.call("schedules", {}, expected=429)
+            assert result.result(timeout=10)
+    monkeypatch.setattr(studio_http, "READ_WAIT", 0.01)
+    with slot:
+        client.call("schedules", expected=429)
+        client.call("jobs/showcase/ask", {"question": "为什么推荐"}, expected=429)
+    assert client.call("jobs/showcase/ask", {"question": "为什么推荐"})["mode"] == "rules"
 
 
 def test_trial_comparison_is_directional_and_part_of_the_verifiable_answer(client):
