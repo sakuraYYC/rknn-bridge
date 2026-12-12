@@ -62,6 +62,20 @@ PAIRED = (
 )
 
 
+FOLLOW_UPS = (
+    ("这批现场数据还过不过、哪些样本是新的？", ("field",), ("没有可核对的现场回灌批次",)),
+    ("回灌之后原配方还能用吗？", ("field",), ("不能推断新数据是否过线",)),
+    ("只跑普通PTQ时的亮度误差有多大？", ("trials",), ("T00", "luma/result RMSE 0.3478187", "31108")),
+    (
+        "普通 PTQ 和推荐方案的误差、体积差多少？",
+        ("trials",),
+        ("验证集共 8 份", "从 T00 到 T03", "-3047", "-91.40%", "4.276295 → 0"),
+    ),
+    ("T02 和 T03 哪个更小？", ("trials",), ("从 T02 到 T03", "39799", "28061", "-11738")),
+    ("能看一下 T99 吗？", ("trials",), ("搜索表中没有这个候选编号",)),
+)
+
+
 def run(model):
     rows = []
     with tempfile.TemporaryDirectory() as tmp, create_server(Path(tmp), model=model) as server:
@@ -86,6 +100,7 @@ def run(model):
             suite = [("jobs/showcase/", case) for case in CASES] + [
                 ("schedules/case/", case) for case in PAIRED
             ]
+            suite.extend(("jobs/showcase/", case) for case in FOLLOW_UPS)
             for route, (question, required, phrases) in suite:
                 reply = post("ask", question=question)
                 proof = reply["proof"]
@@ -98,6 +113,7 @@ def run(model):
                 missing = [phrase for phrase in phrases if phrase not in proof["answer"]]
                 correct_mode = reply["mode"] == ("llm" if model else "rules")
                 matched = set(required).issubset(found)
+                proposed = reply.get("proposed_tools", found)
                 passed = bool(
                     verified and correct_mode and matched and not missing and proof["citations"]
                 )
@@ -105,6 +121,7 @@ def run(model):
                     "case": route,
                     "question": question,
                     "required": list(required),
+                    "before_guard": proposed,
                     "tools": found,
                     "missing": missing,
                     "model": reply.get("model"),
@@ -130,6 +147,8 @@ def run(model):
         "model_calls_answered": sum(v["mode"] == "llm" for v in rows),
         "recomputed": sum(v["recomputed"] for v in rows),
         "guarded": sum(bool(v["guard"]) for v in rows),
+        "exact_before_guard": sum(set(v["before_guard"]) == set(v["required"]) for v in rows),
+        "exact_after_guard": sum(set(v["tools"]) == set(v["required"]) for v in rows),
         "rows": rows,
     }
 

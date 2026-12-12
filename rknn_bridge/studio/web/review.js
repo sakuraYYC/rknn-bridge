@@ -1,4 +1,20 @@
-import { app, h, div, span, btn, link, txt, tag, panel, api, note, fold, code, asyncAction } from './ui.js';
+import {
+  app,
+  h,
+  div,
+  span,
+  btn,
+  link,
+  txt,
+  tag,
+  panel,
+  api,
+  note,
+  fold,
+  code,
+  asyncAction,
+  grid,
+} from './ui.js';
 
 const names = {
   schedule: '调度计划',
@@ -8,6 +24,8 @@ const names = {
   budget: '预算试算',
   startup: '首轮时延',
   decision: '验收判定',
+  baseline: '浮点试跑',
+  trials: '候选对比',
   recipe: '输入合同',
   splits: '数据划分',
   errors: '新增错例',
@@ -22,6 +40,41 @@ const names = {
   speed: '性能依据',
   unknown: '证据不足',
 };
+function comparisonTable(data) {
+  if (data?.status !== 'measured') return span('', 'hidden');
+  const hasDelta = data.trials.length === 2;
+  const signed = (value, format) => (value > 0 ? '+' : '') + format(value);
+  const row = (name, metric, format = (v) => Number(v.toPrecision(7)).toString()) => [
+    name,
+    ...metric.values.map((v) => format(v)),
+    ...(hasDelta
+      ? [
+          signed(metric.delta, format),
+          metric.change_pct == null ? '—' : signed(metric.change_pct, (v) => v.toFixed(2)) + '%',
+        ]
+      : []),
+  ];
+  return div(
+    'stack trial-card',
+    grid(
+      [
+        '验证集 · ' + data.samples + ' 份',
+        ...data.trials.map((t) => t.id),
+        ...(hasDelta ? ['变化量', '相对变化'] : []),
+      ],
+      [row('字节数', data.bytes, String), ...data.rmse.map((m) => row(m.output + ' RMSE', m))],
+      'trial-comparison',
+    ),
+    data.trials.map((t) =>
+      div(
+        'row',
+        tag(t.id, t.feasible ? 'ok' : 'bad'),
+        span(t.groups.length ? '高精度组 · ' + t.groups.join('、') : '普通 PTQ'),
+      ),
+    ),
+    hasDelta && txt('变化量为后一列减前一列。起点为零或超出数值范围时不计算相对变化。', 'hint'),
+  );
+}
 function saveRecord(question, proof) {
   const blob = new Blob([JSON.stringify({ question, proof }, null, 2)], {
     type: 'application/json;charset=UTF-8',
@@ -52,8 +105,19 @@ function show(output, question, answer, endpoint) {
       tag(answer.mode === 'llm' ? answer.model : '本地规则', answer.mode === 'llm' ? 'ok' : 'neutral'),
       proof.operations.map((op) => tag(names[op])),
     ),
+    answer.guard
+      ? txt(
+          (answer.proposed_tools
+            ? '模型原选择「' + answer.proposed_tools.map((k) => names[k]).join('、') + '」。'
+            : '') +
+            '程序根据问题校正了工具选择 · ' +
+            (answer.guards || [answer.guard]).map((k) => names[k]).join('、'),
+          'hint',
+        )
+      : span('', 'hidden'),
     answer.fallback_reason ? note('warn', answer.fallback_reason + ' 已使用本地规则。') : span('', 'hidden'),
     h('p', { class: 'answer' }, proof.answer),
+    comparisonTable(proof.comparison),
     fold(
       '证据与来源',
       div(
@@ -138,7 +202,12 @@ export function review(j) {
     : j.action === 'baseline'
       ? ['CPU 试跑的输出范围和 RMS 怎么样？', '输入如何预处理？', '验证集是如何划分的？']
       : j.action === 'tune'
-        ? ['为什么推荐这个方案？', '只保留一组还能通过吗？', '实机验证通过了吗？']
+        ? [
+            '为什么推荐这个方案？',
+            '普通 PTQ 和推荐方案的误差、体积差多少？',
+            '只保留一组还能通过吗？',
+            '实机验证通过了吗？',
+          ]
         : j.action === 'evaluate'
           ? ['为什么没有通过？', '有哪些新增错误？', '输入如何预处理？']
           : ['目标芯片和输入是什么？', '样本如何划分？'];
@@ -163,7 +232,11 @@ export function review(j) {
     const checked = await api(endpoint + 'verify-answer', { question: raw.question, proof: raw.proof });
     output.replaceChildren(
       checked.passed
-        ? note('ok', '导入的证据与本次重新计算的结果一致。', txt(raw.proof.answer))
+        ? div(
+            'stack',
+            note('ok', '导入的证据与本次重新计算的结果一致。', txt(raw.proof.answer)),
+            comparisonTable(raw.proof.comparison),
+          )
         : note('warn', '该回答与当前任务不一致，不能确认。'),
     );
   });

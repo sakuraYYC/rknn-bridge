@@ -186,6 +186,87 @@ def test_historical_example_supports_recalculation_without_becoming_a_package(cl
     client.call(base + "edge", {"action": "ship", "samples": [1]}, expected=404)
 
 
+def test_trial_comparison_is_directional_and_part_of_the_verifiable_answer(client):
+    client.server.model = ""
+    route = "jobs/showcase/"
+
+    def ask(question):
+        payload = {"question": question}
+        proof = client.call(route + "ask", payload)["proof"]
+        assert proof["operations"] == ["trials"]
+        assert client.call(route + "verify-answer", dict(payload, proof=proof))["passed"]
+        return proof
+
+    question = "普通 PTQ 和推荐方案的误差、体积差多少？"
+    proof = ask(question)
+    table = proof["comparison"]
+    assert table["samples"] == 8 and table["split"] == "validation"
+    assert [(r["id"], r["feasible"]) for r in table["trials"]] == [("T00", False), ("T03", True)]
+    assert table["bytes"]["values"] == [31108, 28061] and table["bytes"]["delta"] == -3047
+    assert table["rmse"][0]["change_pct"] == pytest.approx(-91.39930664)
+    assert table["rmse"][1]["change_pct"] == -100 and type(table["rmse"][1]["change_pct"]) is int
+    table["bytes"]["delta"] = 0
+    assert not client.call(route + "verify-answer", dict(question=question, proof=proof))["passed"]
+    reverse = ask("t03与T02对比，然后再看一次 T02")["comparison"]
+    assert reverse["bytes"]["delta"] == 11738
+    assert reverse["rmse"][1]["change_pct"] is None
+    assert reverse["rmse"][1]["delta"] == pytest.approx(4.27629462)
+    assert ask("普通 PTQ 的误差是多少？")["comparison"]["bytes"] == {"values": [31108]}
+    for query, why in (
+        ("T99 和 T00 怎么样", "unknown_trial"),
+        ("T3 候选", "unknown_trial"),
+        ("T01、T03、T02 哪个更好", "too_many"),
+    ):
+        assert ask(query)["comparison"] == {"status": why}
+
+
+def test_unmeasured_or_rejected_trials_do_not_create_measurements():
+    from rknn_bridge.studio import showcase
+    from rknn_bridge.studio.trial_review import _metric, compare_trials
+    from rknn_bridge.study import validate_study
+
+    assert compare_trials(None, "T00")[1] == {"status": "no_study"}
+    study = validate_study(json.loads(next(showcase.CASE.rglob("study.json")).read_bytes()))
+    study["limits"]["bytes"] = 1
+    assert compare_trials(study, "普通 PTQ 和推荐方案")[1] == {"status": "no_recommendation"}
+    trial = study["trials"][-1]
+    trial.pop("bytes")
+    trial.pop("rmse")
+    trial["error"] = "RuntimeError"
+    assert compare_trials(study, "T03")[1] == {"status": "failed", "id": "T03"}
+    assert _metric([1e-320, 1e300])["change_pct"] is None
+
+
+def test_review_guards_preserve_specific_evidence_and_disclose_corrections(client, monkeypatch):
+    from rknn_bridge import lab_help
+
+    client.server.model = "local-test"
+    for question, model_tool, required in [
+        ("回灌之后原配方还能用吗？", "recipe", "field"),
+        ("T02 与 T03 的大小差多少？", "ptq_size", "trials"),
+        ("体积不能超过普通 PTQ，怎么选？", "one_group", "ptq_size"),
+    ]:
+        monkeypatch.setattr(
+            lab_help,
+            "chat",
+            lambda *_, op=model_tool: {"mode": "llm", "answer": json.dumps({"tools": [op]})},
+        )
+        reply = client.call("jobs/showcase/ask", {"question": question})
+        assert reply["mode"] == "llm" and reply["guard"] == required
+        assert reply["proposed_tools"] == [model_tool]
+        assert required in reply["proof"]["operations"]
+        if required == "field":
+            assert "没有可核对的现场回灌批次" in reply["proof"]["answer"]
+        else:
+            assert reply["proof"]["operations"] == [required]
+    monkeypatch.setattr(
+        lab_help, "chat", lambda *_: {"mode": "llm", "answer": '{"tools":["field","unknown"]}'}
+    )
+    fallback = client.call("jobs/showcase/ask", {"question": "这批现场数据还过不过、哪些样本是新的？"})
+    assert fallback["mode"] == "rules" and fallback["fallback_reason"]
+    assert fallback["proof"]["operations"] == ["field"]
+
+
 def test_import_historical_artifacts_removal_and_archiving(client):
     p = client.upload("models", "可见文字 <test>.onnx", model())
     route = "projects/" + p["id"]

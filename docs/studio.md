@@ -76,6 +76,12 @@ test.png,留出,5
 
 开启图适配时，只按已实现的算子规则改写。工作台保留原图、补丁、数值对照和后续任务。若 ONNX Runtime 等价性检查失败，搜索不会继续。检测模型仍需按业务单独验证解码、NMS 与 mAP，输出 RMSE 不能代替这些指标。[图适配、切图与前处理](edge-workflow.md#2-改图前处理与切图)
 
+### 比较两个候选
+
+在「搜索与复核」任务或[内置回放](http://127.0.0.1:8766/#showcase)中点「普通 PTQ 和推荐方案的误差、体积差多少？」。内置示例中 T00 到 T03 少了 3,047 字节，同一批 8 份验证输入上的亮度 RMSE 下降 91.40%。搜索表不能代替独立留出或实机结果。
+
+也可以输入「T03 和 T02 对比」。变化量等于后者减前者。起点为零时，相对变化显示为横线。保存证据 JSON 后可点「核对已有回答」再读入，复算包含表格内的每个数字。工作台接受一个或两个已有候选编号，重复编号只取一次。
+
 ### 复用和交接
 
 - **转换模板**保存端口和参数，导入新模型时检查兼容性。样本、分类标签和验收结论需要在新项目中单独确认。
@@ -166,6 +172,13 @@ prompt = {"question": "板端 P95 能控制在 1 ms 内吗？"}
 answer = call(path + "ask", prompt)
 print(answer["proof"]["answer"])
 print(call(path + "verify-answer", {**prompt, "proof": answer["proof"]}))
+
+reply = call(path + "ask", {"question": "T02 和 T03 哪个更小？"})
+table = reply["proof"]["comparison"]
+if table["status"] == "measured":
+    print(table["split"], table["samples"], table["bytes"]["delta"])  # validation 8 -11738
+    for metric in table["rmse"]:
+        print(metric["output"], metric["values"], metric["change_pct"])
 ```
 
 | 请求 | 约定 |

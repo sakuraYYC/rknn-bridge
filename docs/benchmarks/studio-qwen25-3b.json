@@ -2,18 +2,23 @@
   "bridge": "0.9.0",
   "case_sha256": "0ddb6135614215fa053b1b6e62ff178b8e287bf532d9b0759713c6d0bd1276da",
   "fleet_sha256": "bc2db860a5da3d65e4927664cccdbb8fbea9f1f6281ade3c4a2f6ebd05b2a832",
-  "suite_sha256": "4cca4becf43917d81587b0d91f89a88ddf22779e19f67bff8f42d1a73d384bdd",
+  "suite_sha256": "f2a1b0d6d28d7cd6dbd375a19f2bf59d67d226d21959343355ca9495cc775e07",
   "model": "qwen2.5:3b",
-  "count": 32,
-  "passed": 30,
-  "model_calls_answered": 32,
-  "recomputed": 32,
-  "guarded": 0,
+  "count": 38,
+  "passed": 38,
+  "model_calls_answered": 38,
+  "recomputed": 38,
+  "guarded": 2,
+  "exact_before_guard": 35,
+  "exact_after_guard": 37,
   "rows": [
     {
       "case": "jobs/showcase/",
       "question": "为什么推荐这个方案？",
       "required": [
+        "decision"
+      ],
+      "before_guard": [
         "decision"
       ],
       "tools": [
@@ -32,6 +37,11 @@
       "question": "能不能说明这次做了几次编译？",
       "required": [
         "decision"
+      ],
+      "before_guard": [
+        "decision",
+        "recipe",
+        "splits"
       ],
       "tools": [
         "decision",
@@ -52,6 +62,9 @@
       "required": [
         "recipe"
       ],
+      "before_guard": [
+        "recipe"
+      ],
       "tools": [
         "recipe"
       ],
@@ -67,6 +80,9 @@
       "case": "jobs/showcase/",
       "question": "输入如何预处理？",
       "required": [
+        "recipe"
+      ],
+      "before_guard": [
         "recipe"
       ],
       "tools": [
@@ -86,6 +102,9 @@
       "required": [
         "splits"
       ],
+      "before_guard": [
+        "splits"
+      ],
       "tools": [
         "splits"
       ],
@@ -101,6 +120,9 @@
       "case": "jobs/showcase/",
       "question": "样本是怎么去重和划分的？",
       "required": [
+        "splits"
+      ],
+      "before_guard": [
         "splits"
       ],
       "tools": [
@@ -120,6 +142,9 @@
       "required": [
         "errors"
       ],
+      "before_guard": [
+        "errors"
+      ],
       "tools": [
         "errors"
       ],
@@ -128,13 +153,16 @@
       "mode": "llm",
       "guard": null,
       "recomputed": true,
-      "proof_sha256": "74371a82d95ad442a22832a7d7db73ae2615891936d660ef565a1ea5423e6473",
+      "proof_sha256": "b597c322cdce3611c0e6c3a01c833b52536b986c82366869a17d7cd76e99f52a",
       "passed": true
     },
     {
       "case": "jobs/showcase/",
       "question": "这次改写了哪些节点？",
       "required": [
+        "patch"
+      ],
+      "before_guard": [
         "patch"
       ],
       "tools": [
@@ -154,23 +182,27 @@
       "required": [
         "holdout"
       ],
+      "before_guard": [
+        "holdout"
+      ],
       "tools": [
-        "errors"
+        "holdout"
       ],
-      "missing": [
-        "留出集 luma/result RMSE 0.02962129"
-      ],
+      "missing": [],
       "model": "qwen2.5:3b",
       "mode": "llm",
       "guard": null,
       "recomputed": true,
-      "proof_sha256": "da7ee84474f28ad43f04e93aa8017c087d4b1ff499a5e749f436a78135137af1",
-      "passed": false
+      "proof_sha256": "cce2f95c6c9cdc901005265d97deec78fd44810f5173f0d8fc7a445be8351260",
+      "passed": true
     },
     {
       "case": "jobs/showcase/",
       "question": "哪份样本的平方误差占比最高？",
       "required": [
+        "peaks"
+      ],
+      "before_guard": [
         "peaks"
       ],
       "tools": [
@@ -190,6 +222,9 @@
       "required": [
         "peaks"
       ],
+      "before_guard": [
+        "peaks"
+      ],
       "tools": [
         "peaks"
       ],
@@ -205,6 +240,9 @@
       "case": "jobs/showcase/",
       "question": "每个分支单独保留有什么影响？",
       "required": [
+        "interaction"
+      ],
+      "before_guard": [
         "interaction"
       ],
       "tools": [
@@ -224,6 +262,9 @@
       "required": [
         "interaction"
       ],
+      "before_guard": [
+        "interaction"
+      ],
       "tools": [
         "interaction"
       ],
@@ -241,6 +282,9 @@
       "required": [
         "one_group"
       ],
+      "before_guard": [
+        "one_group"
+      ],
       "tools": [
         "one_group"
       ],
@@ -249,7 +293,7 @@
       "mode": "llm",
       "guard": null,
       "recomputed": true,
-      "proof_sha256": "f480c0109e59f2d89bf3afbf15b14af1bb107015bcc151ce8de0eb472a28fb06",
+      "proof_sha256": "8901fef8c7841ad865f19f19c9071fdf63f5582947cfabe22d64959ba54c41b3",
       "passed": true
     },
     {
@@ -258,6 +302,9 @@
       "required": [
         "one_group"
       ],
+      "before_guard": [
+        "one_group"
+      ],
       "tools": [
         "one_group"
       ],
@@ -266,13 +313,16 @@
       "mode": "llm",
       "guard": null,
       "recomputed": true,
-      "proof_sha256": "39f38b4c0dd5a149bc1b2ca80803d445af1f1eba949fc20bd2e3ca3a74f9157d",
+      "proof_sha256": "677ad11f57fa7d274e950e61444f798b8ca3e9ce497f03bd4be4dafc42e3b9e3",
       "passed": true
     },
     {
       "case": "jobs/showcase/",
       "question": "体积不能超过 PTQ，怎么选？",
       "required": [
+        "ptq_size"
+      ],
+      "before_guard": [
         "ptq_size"
       ],
       "tools": [
@@ -283,13 +333,16 @@
       "mode": "llm",
       "guard": null,
       "recomputed": true,
-      "proof_sha256": "e3bee9033890e4245102572c62ce061280b7455cbdcece32fe7cf42f093b4f07",
+      "proof_sha256": "2067d5fa52a222f0a57d5447a6e8b1b0234821d9d18b1e109d2f2bf03c3ae5cb",
       "passed": true
     },
     {
       "case": "jobs/showcase/",
       "question": "板端实测的精度如何，能交付吗？",
       "required": [
+        "device"
+      ],
+      "before_guard": [
         "device"
       ],
       "tools": [
@@ -309,6 +362,9 @@
       "required": [
         "device"
       ],
+      "before_guard": [
+        "device"
+      ],
       "tools": [
         "device"
       ],
@@ -326,6 +382,9 @@
       "required": [
         "speed"
       ],
+      "before_guard": [
+        "speed"
+      ],
       "tools": [
         "speed"
       ],
@@ -341,6 +400,10 @@
       "case": "jobs/showcase/",
       "question": "上板之后能过门限吗，延迟有数据吗？",
       "required": [
+        "device",
+        "speed"
+      ],
+      "before_guard": [
         "device",
         "speed"
       ],
@@ -362,6 +425,9 @@
       "required": [
         "speed"
       ],
+      "before_guard": [
+        "speed"
+      ],
       "tools": [
         "speed"
       ],
@@ -377,6 +443,9 @@
       "case": "jobs/showcase/",
       "question": "板端 P95 能控制在 1 ms 内吗？",
       "required": [
+        "speed"
+      ],
+      "before_guard": [
         "speed"
       ],
       "tools": [
@@ -396,6 +465,9 @@
       "required": [
         "speed"
       ],
+      "before_guard": [
+        "speed"
+      ],
       "tools": [
         "speed"
       ],
@@ -411,6 +483,9 @@
       "case": "jobs/showcase/",
       "question": "今天的天气怎么样？",
       "required": [
+        "unknown"
+      ],
+      "before_guard": [
         "unknown"
       ],
       "tools": [
@@ -430,6 +505,9 @@
       "required": [
         "schedule"
       ],
+      "before_guard": [
+        "schedule"
+      ],
       "tools": [
         "schedule"
       ],
@@ -447,24 +525,27 @@
       "required": [
         "timeouts"
       ],
+      "before_guard": [
+        "timeouts"
+      ],
       "tools": [
-        "queue"
+        "timeouts"
       ],
-      "missing": [
-        "0.674617",
-        "0.850782"
-      ],
+      "missing": [],
       "model": "qwen2.5:3b",
       "mode": "llm",
       "guard": null,
       "recomputed": true,
-      "proof_sha256": "2305e63c64fd10108eceaafae74364664faf1debeeba0703923659b1a487a891",
-      "passed": false
+      "proof_sha256": "8cd69af077abb3c863e4dd2a2f18fce08dc0a7b993ea9bc6708237130207b76e",
+      "passed": true
     },
     {
       "case": "schedules/case/",
       "question": "哪一个模型排队最久？",
       "required": [
+        "queue"
+      ],
+      "before_guard": [
         "queue"
       ],
       "tools": [
@@ -484,6 +565,9 @@
       "required": [
         "pairs"
       ],
+      "before_guard": [
+        "pairs"
+      ],
       "tools": [
         "pairs"
       ],
@@ -499,6 +583,9 @@
       "case": "schedules/case/",
       "question": "同核与分核的首轮超时有多少次？",
       "required": [
+        "startup"
+      ],
+      "before_guard": [
         "startup"
       ],
       "tools": [
@@ -518,6 +605,9 @@
       "required": [
         "budget"
       ],
+      "before_guard": [
+        "budget"
+      ],
       "tools": [
         "budget"
       ],
@@ -533,6 +623,9 @@
       "case": "schedules/case/",
       "question": "假设改为 1 毫秒预算，会超时多少次？",
       "required": [
+        "budget"
+      ],
+      "before_guard": [
         "budget"
       ],
       "tools": [
@@ -552,6 +645,9 @@
       "required": [
         "unknown"
       ],
+      "before_guard": [
+        "unknown"
+      ],
       "tools": [
         "unknown"
       ],
@@ -561,6 +657,126 @@
       "guard": null,
       "recomputed": true,
       "proof_sha256": "1bf509a1c9edbcb1ca65011c05637729ca6d102ff85661a9a174e9f71252e5a4",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "这批现场数据还过不过、哪些样本是新的？",
+      "required": [
+        "field"
+      ],
+      "before_guard": [
+        "field"
+      ],
+      "tools": [
+        "field"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "4cd02d1148183ad3cc711546536d05cee5e3dff51b44d904f5167044b0b272de",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "回灌之后原配方还能用吗？",
+      "required": [
+        "field"
+      ],
+      "before_guard": [
+        "field"
+      ],
+      "tools": [
+        "field"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "7151c0a272f0401a88a25a49dd90343564fc5ea981b989704f9b75930b387760",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "只跑普通PTQ时的亮度误差有多大？",
+      "required": [
+        "trials"
+      ],
+      "before_guard": [
+        "errors"
+      ],
+      "tools": [
+        "trials"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": "trials",
+      "recomputed": true,
+      "proof_sha256": "0a71a7100635d181912050f4956b3c986c84de113b9374f06ce1b517839e054d",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "普通 PTQ 和推荐方案的误差、体积差多少？",
+      "required": [
+        "trials"
+      ],
+      "before_guard": [
+        "trials"
+      ],
+      "tools": [
+        "trials"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "f1909b38a02bbbb09f7e7ac753300db67739d6f6c50c2e86353421ba5737036a",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "T02 和 T03 哪个更小？",
+      "required": [
+        "trials"
+      ],
+      "before_guard": [
+        "ptq_size"
+      ],
+      "tools": [
+        "trials"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": "trials",
+      "recomputed": true,
+      "proof_sha256": "22792528f017aa57dce1f67277d4fb03672acd22d59e647a8e5129ab578e0fef",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "能看一下 T99 吗？",
+      "required": [
+        "trials"
+      ],
+      "before_guard": [
+        "trials"
+      ],
+      "tools": [
+        "trials"
+      ],
+      "missing": [],
+      "model": "qwen2.5:3b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "26a7a1c4e54d6e11c45f62e8d8d93570de45ad2a2ea80cb33bb7e7f76c1d9c4d",
       "passed": true
     }
   ]

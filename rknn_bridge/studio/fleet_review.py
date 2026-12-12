@@ -11,15 +11,16 @@ from .review import sources
 
 TOOLS = {
     "schedule": "当前调度排布、掩码、执行顺序和每个模型的预算",
-    "timeouts": "按原始预算统计超时、延迟和 P95，回答是否过线",
-    "queue": "按模型比较平均排队时延，找出等待最久的一项",
+    "timeouts": "每个模型的总时延 P95、超时次数与是否过线，包含排队和实际执行",
+    "queue": "各模型单独的平均等待时间与排队开销，只用于等候成本",
     "pairs": "比较同核与分核的交替复测或结果差异",
     "startup": "第一轮表现、启动影响、首轮超时与其他轮次的时延比较",
     "budget": "给出新的毫秒预算后，按现有时延逐次重算会有多少超时",
     "unknown": "没有证据或无关问题",
 }
 UNITS = r"(?:毫秒|ms\b|ms(?=[\u4e00-\u9fff]))"
-FIRST = r"首轮|第一轮|首个请求|启动开销|刚启动|刚开跑|首帧"
+FIRST = r"首轮|第一轮|首个请求|启动开销|刚启动|刚开跑|首帧|开头.{0,4}轮"
+P95 = r"p\s*95|95\s*分位"
 
 
 def _route(question, model):
@@ -52,7 +53,7 @@ def _rule(q):
         (FIRST, "startup"),
         (r"排队|队列|等待|等最久|queue", "queue"),
         (r"交替|对比|同核.*分核|分核.*同核|比较|AB/BA", "pairs"),
-        (r"超时|延时|延迟|时延|过线|达标|timeout|p95|快慢", "timeouts"),
+        (r"超时|延时|延迟|时延|过线|达标|timeout|快慢|" + P95, "timeouts"),
         (r"调度|顺序|掩码|模型|预算|核心|绑核|芯片|计划|先执行|mask", "schedule"),
     ):
         if re.search(pattern, q, re.I):
@@ -63,8 +64,9 @@ def _rule(q):
 def choose(question, model):
     rule = _rule(question)
     chosen = lab_help.with_model({"mode": "rules", "tools": [rule]}, model, _route, question)
-    if rule in ("budget", "startup") and chosen["tools"] != [rule]:
-        chosen.update(tools=[rule], guard=rule)
+    scoped = rule in ("budget", "startup") or (rule == "timeouts" and re.search(P95, question, re.I))
+    if scoped and chosen["tools"] != [rule]:
+        chosen.update(tools=[rule], guard=rule, proposed_tools=chosen["tools"])
     return chosen
 
 

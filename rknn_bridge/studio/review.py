@@ -8,20 +8,22 @@ from ..study import decide, validate_study
 from ..study_assistant import analyze
 from .bundle import artifact_path
 from .edge import details
+from .trial_review import TRIAL_ID, compare_trials
 
 TOOLS = {
     "decision": "是否达标、推荐或超限原因、编译次数与预算、该如何继续",
     "recipe": "输入预处理、图像缩放、颜色顺序、归一化、输入布局、目标芯片、工具包",
     "patch": "图适配或补丁，改写了哪些节点，改写前后 ONNX 的浮点漂移",
     "splits": "样本去重、校准、验证和留出集划分",
-    "errors": "新增分类错例、类别变化和样本编号",
+    "errors": "带真实类别标签的分类错例、类别混淆、纠正和新增的样本编号",
     "peaks": "哪个样本的平方误差占比最大、占总误差多少",
-    "holdout": "独立复核、留出集误差和门限",
+    "holdout": "独立复核的误差或门限，未参与调参或选优的留出集偏差",
+    "trials": "按候选编号（如 T00、T02）查误差或体积，普通 PTQ 的实测 RMSE 和与推荐方案的差异",
     "interaction": "逐个比较每个分支单独保留时的影响、分支组合效果、撤销与消融",
-    "one_group": "假设高精度名额最多一组（只留一个头或分支），重算可行方案及大小",
-    "ptq_size": "假设体积不超过普通 PTQ，重算方案",
+    "one_group": "限制高精度名额最多一组（只留一个头或分支），重算可行方案",
+    "ptq_size": "限制模型大小不得超过 PTQ 时重新选方案，专用于假设限制条件",
     "device": "实机回读、驱动、上板后是否通过门限、板端精度和可否交付",
-    "field": "验收后追加的现场新数据、回灌批次、分布偏移、现场过线与续搜",
+    "field": "现场数据或回灌的全流程复查，包括原配方是否还能用、本批是否过线、哪些是新样本、分布偏移、续搜",
     "speed": "仅限明确询问延迟、FPS、吞吐、耗时或速度",
     "unknown": "与本次实验无关或缺少相应工具",
 }
@@ -29,6 +31,7 @@ METHODS = {
     "baseline": "验证集上的 CPU 浮点试跑",
     "splits": "分开校准、选优和验收",
     "holdout": "分开校准、选优和验收",
+    "trials": "分开校准、选优和验收",
     "patch": "图适配与浮点漂移",
     "peaks": "单样本的平方误差占比",
     "device": "板端回读和验收戳",
@@ -112,24 +115,44 @@ def _router(question, model):
     return {**response, "tools": chosen}
 
 
+FIELD = r"回灌|现场|新样本|新数据|这批|批次|分布偏移|续搜|B-[a-f0-9]+"
+
+
 def _rules(q):
     ops = []
     for pattern, op in (
         (r"速度|时延|延迟|吞吐|帧率|耗时|fps|p(?:95|50|99)|多快|每秒|多少毫秒|latency", "speed"),
-        (r"回灌|现场|新样本|新数据|这批|批次|偏移|续搜|B-[a-f0-9]{16}", "field"),
+        (FIELD, "field"),
         (r"板端|板上|设备|上板|实机|端口|驱动|部署|交付|回读|装配|runtime", "device"),
         (r"改写|适配|补丁|替换|浮点漂移|改了哪些|patch|layernorm|softsign", "patch"),
         (r"新增|错例|错分|分类|类别|混淆|top.?1", "errors"),
         (r"平方误差|误差.*(?:最大|占比|集中|贡献)|(?:主导|最大|贡献).*误差", "peaks"),
         (r"(最多|只能|只留|只保留).{0,8}(1|一|单).{0,6}(组|支|层|头)", "one_group"),
-        (r"不(?:能|可|允许)?超过.*PTQ|不增(加|大).*体积|体积.*不变|大小.*基线", "ptq_size"),
+        (
+            r"不(?:能|可|允许)?超过.*PTQ|不增(加|大).*体积|体积.*不变|大小.*基线|PTQ.{0,8}(?:作为|为)(?:体积|大小)?上限",
+            "ptq_size",
+        ),
+        (
+            TRIAL_ID + r"|普通\s*PTQ|PTQ.{0,18}(?:基线|误差|体积|大小|字节|RMSE)|(?:相比|对比|比较).*PTQ",
+            "trials",
+        ),
         (r"消融|组合|撤销|协同|去掉|移除|分支|高精度层", "interaction"),
         (r"划分|去重|校准|几份|几张|多少.*(?:样本|张|条|份)|拆分|种子", "splits"),
-        (r"留出|复核|holdout", "holdout"),
+        (r"留出|复核|holdout|未参与(?:调参|选优)|独立测试", "holdout"),
         (r"前处理|预处理|归一化|通道|布局|颜色|缩放|芯片|工具包|NCHW|NHWC|输入", "recipe"),
         (r"通过|达标|拒绝|失败|超限|推荐|误差|限值|门限|结果|下一步|RMSE|量化|编译|预算", "decision"),
     ):
-        if re.search(pattern, q, re.I) and not (op == "interaction" and "one_group" in ops):
+        if op == "interaction" and "one_group" in ops:
+            continue
+        if op == "trials" and "ptq_size" in ops and not re.search(TRIAL_ID, q, re.I):
+            continue
+        if (
+            op == "decision"
+            and "trials" in ops
+            and not re.search(r"为什么|能否|预算|几次|通过|推荐原因", q)
+        ):
+            continue
+        if re.search(pattern, q, re.I):
             ops.append(op)
     return ops[:3] or ["unknown"]
 
@@ -141,6 +164,7 @@ def choose(question, model, *, baseline=False):
     question.encode()
     rules = _rules(question)
     choice = lab_help.with_model({"mode": "rules", "tools": rules}, model, _router, question)
+    proposed = choice["tools"]
     if baseline and re.search(
         r"试跑|跑通|(?:浮点|CPU|ONNX).{0,12}(?:输出|范围|幅度|精度|Top|准确率)|RMS(?!E)|恒定|全零",
         question,
@@ -149,10 +173,31 @@ def choose(question, model, *, baseline=False):
         if not any(k in ("decision", "errors") for k in choice["tools"]):
             choice["tools"] = ["decision"] + [op for op in choice["tools"] if op != "unknown"][:2]
             choice["guard"] = "baseline"
-    # A speed question must always include the performance evidence disclaimer.
-    if "speed" in rules and "speed" not in choice["tools"]:
-        choice["tools"] = ["speed"] + [k for k in choice["tools"] if k != "unknown"][:2]
-        choice["guard"] = "speed"
+    # Never substitute an aggregate verdict for explicitly scoped measurements.
+    required = [k for k in ("speed", "field", "trials") if k in rules]
+    # The two counterfactuals answer different questions. Never swap limits.
+    limits = {"ptq_size", "one_group"}
+    if len(limits.intersection(rules)) == 1:
+        required.extend(k for k in rules if k in limits)
+    missing = [k for k in required if k not in choice["tools"]]
+    if "trials" in required and not limits.intersection(rules):
+        # A measured comparison must not silently apply a hypothetical restriction.
+        blocked = limits | {"errors", "decision", "peaks"}
+        if any(k in blocked and k not in rules for k in choice["tools"]):
+            choice["tools"] = [k for k in choice["tools"] if k not in blocked or k in rules]
+            choice["guard"] = "trials"
+    elif limits.intersection(required):
+        if limits.intersection(choice["tools"]) - set(required):
+            choice["guard"] = next(k for k in required if k in limits)
+        choice["tools"] = [k for k in choice["tools"] if k not in limits or k in required]
+    if missing:
+        extras = [k for k in choice["tools"] if k != "unknown" and k not in required]
+        choice["tools"] = (required + extras)[:3]
+        choice["guard"] = missing[0]
+        if len(missing) > 1:
+            choice["guards"] = missing
+    if choice["mode"] == "llm" and proposed != choice["tools"]:
+        choice["proposed_tools"] = proposed
     return choice
 
 
@@ -482,12 +527,17 @@ def evidence(task, result, question, ops, kb, *, historical=None):
     cfg, study, edge = checked_records(task, result)
     if historical is not None:
         edge = historical
-    answer = [
-        _peaks(task, result, question)
-        if op == "peaks"
-        else _answer(op, question, kb, result, cfg, edge, study)
-        for op in ops
-    ]
+    answer, extra = [], {}
+    for op in ops:
+        if op == "peaks":
+            answer.append(_peaks(task, result, question))
+        elif op == "trials":
+            message, extra["comparison"] = compare_trials(study, question)
+            answer.append(message)
+            if edge and edge.get("blocked") and not {"device", "decision"}.intersection(ops):
+                answer.append("当前交付已被阻止，比较结果不能解除限制。")
+        else:
+            answer.append(_answer(op, question, kb, result, cfg, edge, study))
     if "decision" in ops and "device" not in ops and edge and edge.get("package"):
         answer.append(_device(edge))
     if historical is not None:
@@ -526,4 +576,5 @@ def evidence(task, result, question, ops, kb, *, historical=None):
         "citations": entries,
         "answer": "".join(answer),
         "sources": sources(kb, ops, baseline="baseline" in result),
+        **extra,
     }

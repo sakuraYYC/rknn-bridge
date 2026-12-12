@@ -10,6 +10,8 @@ from .review import _router
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*(?:/[A-Za-z0-9][A-Za-z0-9_.-]*)*(?::[A-Za-z0-9_.-]+)?")
 TEST_QUESTION = "目标芯片和输入预处理是什么？"
+
+
 def installed():
     entries = _request().get("models")
     if not isinstance(entries, list):
