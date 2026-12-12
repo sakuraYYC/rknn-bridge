@@ -60,6 +60,8 @@ def main(argv=None):
         scope = p.add_mutually_exclusive_group()
         scope.add_argument("--study", type=Path, help="可选的 tune 实验记录")
         scope.add_argument("--record", help="library 命令列出的实测案例编号")
+        scope.add_argument("--report", type=Path, help="从 evaluate 报告读取漂移或新增错例证据")
+        p.add_argument("--report-output", help="与工作台的单输出选择一致，须配合 --report")
         scope.add_argument("--digits", type=str, metavar="SCALE", help="分析内置手写数字实测，选 1 到 128 的 2 的幂")
     for p in (lab, kb, ask, check):
         p.add_argument("--knowledge-dir", type=Path, default=os.environ.get("RKNN_LAB_KNOWLEDGE_DIR") or None,
@@ -135,6 +137,8 @@ def main(argv=None):
     check = sub.add_parser("check-report", help="离线检查评估报告，超出指定误差时返回退出码 3")
     check.add_argument("report", type=Path)
     check.add_argument("--max-rmse", action="append", default=[], metavar="OUTPUT=LIMIT", help="逐输出绝对 RMSE 上限")
+    check.add_argument("--max-end-to-end-rmse", action="append", default=[], metavar="OUTPUT=LIMIT",
+                       help="逐输出约束 RKNN 相对原始 ONNX 的端到端 RMSE，需要三项漂移报告")
     check.add_argument("--max-rmse-delta", action="append", default=[], metavar="OUTPUT=LIMIT",
                        help="当前 RMSE 减去基线 RMSE 的上限")
     check.add_argument("--require-disjoint", action="store_true", help="要求校准集与验证集整组样本按内容无重叠")
@@ -236,7 +240,13 @@ def main(argv=None):
                     data = read_json(args.study)
                 study = validate_study(data)
             record = None
-            if study is not None or getattr(args, "record", None):
+            if getattr(args, "report", None):
+                from .lab_report import summarize_report
+                from .library import report_record
+                record = report_record(summarize_report(read_json(args.report)), args.report_output)
+            elif getattr(args, "report_output", None) is not None:
+                raise ValueError("--report-output 须配合 --report 使用。")
+            elif study is not None or getattr(args, "record", None):
                 from .library import Library
                 lib = Library(args.library)
                 if args.record:
@@ -309,7 +319,7 @@ def main(argv=None):
             checked = check_report(args.report, args.max_rmse, args.max_rmse_delta, args.require_disjoint,
                                    min_top1=args.min_top1, max_top1_drop=args.max_top1_drop,
                                    min_recall=args.min_recall, max_recall_drop=args.max_recall_drop,
-                                   max_abs=args.max_abs,
+                                   max_abs=args.max_abs, max_end_to_end_rmse=args.max_end_to_end_rmse,
                                    max_regressions=args.max_regressions, max_new_errors=args.max_new_errors,
                                    require_tensor_disjoint=args.require_tensor_disjoint)
             print(json.dumps(checked, indent=2, ensure_ascii=False, allow_nan=False))

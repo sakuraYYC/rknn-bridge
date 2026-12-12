@@ -77,6 +77,9 @@ def summarize_report(data):
         "baseline_overlap_basis": prior_basis,
         "outputs": outputs,
     }
+    if "drift" in data:
+        from .drift import summarize_drift
+        report["drift"] = summarize_drift(data)
     if "classification" in data:
         from .classification import summarize
         stats = summarize(data["classification"], report["samples"], "baseline" in data)

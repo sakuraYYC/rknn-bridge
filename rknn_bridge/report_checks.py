@@ -80,11 +80,11 @@ def _check_classes(stats, min_recall, max_recall_drop):
 
 def check_report(path, max_rmse=(), max_delta=(), disjoint=False, *, min_top1=None, max_top1_drop=None,
                  max_regressions=None, require_tensor_disjoint=False, min_recall=(), max_recall_drop=(), max_abs=(),
-                 max_new_errors=None):
+                 max_new_errors=None, max_end_to_end_rmse=()):
     classify = min_recall or max_recall_drop or any(
         x is not None for x in (min_top1, max_top1_drop, max_regressions, max_new_errors))
-    if not (max_rmse or max_delta or max_abs or disjoint or require_tensor_disjoint or classify):
-        raise ValueError("请指定 --max-rmse、--max-rmse-delta、--max-abs、--min-top1、--max-top1-drop、"
+    if not (max_rmse or max_delta or max_abs or max_end_to_end_rmse or disjoint or require_tensor_disjoint or classify):
+        raise ValueError("请指定 --max-rmse、--max-end-to-end-rmse、--max-rmse-delta、--max-abs、--min-top1、--max-top1-drop、"
                          "--min-recall、--max-recall-drop、"
                          "--max-regressions、--max-new-errors、--require-disjoint 或 --require-tensor-disjoint。")
     data = read_json(path)
@@ -101,6 +101,19 @@ def check_report(path, max_rmse=(), max_delta=(), disjoint=False, *, min_top1=No
     elif max_delta:
         raise ValueError("检查 RMSE 变化需要使用 --against 生成的基线报告。")
     checks = []
+    if "drift" in data:
+        from .drift import summarize_drift
+        drift = summarize_drift(data)
+        for pre, actual in zip(drift["preflight"], drift["float"], strict=True):
+            peak = max(pre["max_abs"], actual["max_abs"])
+            checks.append(dict(output=actual["name"], metric="float_max_abs", actual=peak,
+                               limit=drift["limit"], passed=peak <= drift["limit"]))
+        end = {v["name"]: v["rmse"] for v in drift["end_to_end"]}
+        for name, limit in parse_limits(max_end_to_end_rmse, end).items():
+            checks.append(dict(output=name, metric="end_to_end_rmse", actual=end[name],
+                               limit=limit, passed=end[name] <= limit))
+    elif max_end_to_end_rmse:
+        raise ValueError("检查端到端 RMSE 需要 evaluate --original-onnx 的三项漂移报告。")
     for metric, limits in (("rmse", max_rmse), ("rmse_delta", max_delta)):
         for name, limit in parse_limits(limits, errors, metric).items():
             actual = errors[name] if metric == "rmse" else errors[name] - prior[name]

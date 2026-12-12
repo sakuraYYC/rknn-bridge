@@ -247,11 +247,10 @@ class _Handler(BaseHTTPRequestHandler):
                 raise _Problem(400, "请单独选择录音或量化报告。")
             try:
                 from .record_tools import intent, ask_record
-                from .library import make_record, classification
+                from .library import report_record
                 summary = records.get(report, "report")
-                if intent(question) == "new_errors" and summary.get("classification"):
-                    entry = make_record("classification", "本次评估", {
-                        "new_errors": ("report.json", classification(summary["classification"]))})
+                if intent(question) in ("new_errors", "drift"):
+                    entry = report_record(summary, output)
                     return ask_record(entry, question, self.server.model)
                 case = report_case(summary, output, limit)
             except ValueError as exc:

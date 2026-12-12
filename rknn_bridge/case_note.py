@@ -45,6 +45,11 @@ def report_note(summary, name=None):
                  f"最大单样本 MAE 出现在第 {row['worst_sample']} 组。")
         if row["baseline_rmse"] is not None:
             value += f"{title} 的 {alias} 基线 RMSE 为 {row['baseline_rmse']}。"
+        if drift := summary.get("drift"):
+            i = index - 1
+            value += (f"{title} 的 {alias} 浮点漂移最大绝对误差为 {drift['float'][i]['max_abs']}，"
+                      f"浮点 RMSE 为 {drift['float'][i]['rmse']}，量化 RMSE 为 {drift['quantization'][i]['rmse']}，"
+                      f"端到端 RMSE 为 {drift['end_to_end'][i]['rmse']}。")
         peak = row.get("squared_error_peak")
         if peak and peak["share"]:
             value += f"{title} 的 {alias} 第 {peak['sample']} 组占当前平方误差总和的 {peak['share']:.4%}。"

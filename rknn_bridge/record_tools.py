@@ -37,7 +37,7 @@ def intent(question):
         ("board_cases", "(?:板|设备).*(?:错例|重现|纠正|复现)|(?:错例|纠正).*(?:板|设备)"),
         ("board_check", "(?:板端|板上|真板).*(?:留出|误差|RMSE)"),
         ("new_errors", "类别\\s*\\d|新增错|混淆|新错例"),
-        ("drift", "漂移|拆账|均衡.*(?:贡献|误差|漂)"),
+        ("drift", "漂移|拆账|均衡.*(?:贡献|误差|漂)|端到端.*(?:RMSE|误差)|三项误差"),
         ("attribution", "归因|哪.*层|哪个分支.*误差|样本.*(?:分支|贡献|误差)|误差.*(?:来自|出在)"),
     ):
         if re.search(pattern, question, re.I):
@@ -127,11 +127,14 @@ def render(op, data, question=""):
         text += "各次干预不可相加，不能据此断定某一层是唯一主因。"
     elif op == "drift":
         text = f"相同的 {data['samples']} 组输入。"
+        multi = len(data["float"]) > 1
         for key, label in (("float", "浮点漂移"), ("quantization", "量化漂移"), ("end_to_end", "端到端")):
-            for r in data[key]:
+            for r in data[key][:6]:
                 val = f"RMSE {r['rmse']:.8g}，最大绝对误差 {r['max_abs']:.8g}"
                 items.append((label + " · " + r["name"], val))
-                text += f"{label} {val}。"
+                text += (r["name"] + " " if multi else "") + f"{label} {val}。"
+        if len(data["float"]) > 6:
+            text += "仅展示前 6 个输出，选择单个输出可单独复核。"
     elif op == "patch":
         items = [(r["node"], f"{r['type']} → " + "、".join(n["type"] for n in r["replacements"]))
                  for r in data["nodes"]]

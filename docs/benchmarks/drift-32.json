@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "reference": "ONNX Runtime CPU",
+  "backend": "RKNN-Toolkit2 PC simulator",
+  "model_sha256": "81de78eb72a230d15e59d317fda80b5517c914fb73a660a257cdb95ad93543ea",
+  "validation_tensors_sha256": "a9fede8030a31a91a0e3de63b728b6d5fbc76cf87d5b8675b409fd40183b5c3b",
+  "image_resize": "exact",
+  "candidate": {
+    "settings": {
+      "target": "rk3588",
+      "family": "toolkit2",
+      "version": "2.5.0",
+      "quant_mode": "ptq"
+    },
+    "calibration_rows": 96,
+    "calibration_content_sha256": "1293f89fb6b6743ef7998b33a9a8053af999819be03e9856a03acef74c7b518c",
+    "validation_rows_matching_calibration_content": 0,
+    "samples": 128,
+    "outputs": [
+      {
+        "name": "logits",
+        "elements": 1280,
+        "mae": 0.006021149001958295,
+        "rmse": 0.009501618362950262,
+        "max_abs": 0.1825113296508789,
+        "squared_error_peak": {
+          "sample": 35,
+          "share": 0.29014655339089523
+        },
+        "cosine": 0.9994517589789574,
+        "worst_sample": 35,
+        "worst_sample_mae": 0.022234148904681204
+      }
+    ],
+    "validation_rows_matching_calibration_tensors": 0
+  },
+  "drift": {
+    "float": [
+      {
+        "name": "logits",
+        "elements": 1280,
+        "mae": 0.0,
+        "rmse": 0.0,
+        "max_abs": 0.0,
+        "squared_error_peak": {
+          "sample": 1,
+          "share": 0.0
+        },
+        "cosine": 1.0,
+        "worst_sample": 1,
+        "worst_sample_mae": 0.0
+      }
+    ],
+    "quantization": [
+      {
+        "name": "logits",
+        "elements": 1280,
+        "mae": 0.006021149001958295,
+        "rmse": 0.009501618362950262,
+        "max_abs": 0.1825113296508789,
+        "squared_error_peak": {
+          "sample": 35,
+          "share": 0.29014655339089523
+        },
+        "cosine": 0.9994517589789574,
+        "worst_sample": 35,
+        "worst_sample_mae": 0.022234148904681204
+      }
+    ],
+    "end_to_end": [
+      {
+        "name": "logits",
+        "elements": 1280,
+        "mae": 0.006021149001958295,
+        "rmse": 0.009501618362950262,
+        "max_abs": 0.1825113296508789,
+        "squared_error_peak": {
+          "sample": 35,
+          "share": 0.29014655339089523
+        },
+        "cosine": 0.9994517589789574,
+        "worst_sample": 35,
+        "worst_sample_mae": 0.022234148904681204
+      }
+    ],
+    "preflight": {
+      "backend": "ONNX Runtime CPU",
+      "version": "1.23.2",
+      "outputs": [
+        "logits"
+      ],
+      "rows": 128,
+      "max_abs_error": 0.0,
+      "limit": 1e-05,
+      "metrics": [
+        {
+          "name": "logits",
+          "elements": 1280,
+          "mae": 0.0,
+          "rmse": 0.0,
+          "max_abs": 0.0,
+          "squared_error_peak": {
+            "sample": 1,
+            "share": 0.0
+          },
+          "cosine": 1.0,
+          "worst_sample": 1,
+          "worst_sample_mae": 0.0
+        }
+      ],
+      "tensors_sha256": "a9fede8030a31a91a0e3de63b728b6d5fbc76cf87d5b8675b409fd40183b5c3b"
+    },
+    "original_sha256": "ae4e739c794f90181741faed547c69bd4922bcd4a3e6b6e8f7abb0d4c4a36b94",
+    "transformed_sha256": "81de78eb72a230d15e59d317fda80b5517c914fb73a660a257cdb95ad93543ea",
+    "samples": 128,
+    "tensors_sha256": "a9fede8030a31a91a0e3de63b728b6d5fbc76cf87d5b8675b409fd40183b5c3b"
+  }
+}

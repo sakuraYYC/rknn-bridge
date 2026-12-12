@@ -8,6 +8,7 @@ import statistics
 from rknn_bridge.json_input import canonical_digest, read_json
 from rknn_bridge.library import Library
 from rknn_bridge.record_tools import TOOLS
+from rknn_bridge.report_checks import check_report
 
 ROOT = Path(__file__).resolve().parents[1] / "docs" / "benchmarks"
 
@@ -61,5 +62,8 @@ def verify_prompts(lib):
 
 if __name__ == "__main__":
     library = Library()
+    source = ROOT / "drift-32.json"
+    assert read_json(source)["drift"] == library.get("stress")["facts"]["drift"]
+    assert check_report(source, max_end_to_end_rmse=["logits=0.01"])["passed"]
     verify_pairs(library.get("schedule")["facts"]["schedule_pairs"])
     verify_prompts(library)

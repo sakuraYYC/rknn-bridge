@@ -363,6 +363,15 @@
       </div>
       <div id="summary" hidden>
         <p id="reportMeta" class="report-meta"></p>
+        <section id="reportDrift" hidden aria-label="均衡前后误差">
+          <h3>同组输入的三项误差</h3>
+          <p class="hint" id="floatGate"></p>
+          <div class="report-table" tabindex="0" aria-label="逐输出的浮点、量化和端到端误差">
+            <table><thead><tr><th>模型输出</th><th>浮点漂移</th><th>量化漂移</th><th>端到端</th></tr></thead>
+            <tbody id="reportDriftRows"></tbody></table>
+          </div>
+          <p class="hint">各列先列 RMSE，再列最大绝对误差。浮点漂移比较两份 ONNX，量化漂移和端到端分别将 RKNN 与均衡后的 ONNX、原始 ONNX 对比。下方的当前 RMSE 使用均衡后的 ONNX 作为参考。</p>
+        </section>
         <div class="baseline" id="classification" hidden></div>
         <section id="recallPanel" hidden aria-label="按真实类别检查退化">
           <div class="row between"><h3>按真实类别复查</h3>
@@ -691,6 +700,24 @@ function numberText(value) {
   if (value===0) return '0';
   return Number(value.toPrecision(6)).toString();
 }
+function showReportDrift(data) {
+  const table=byId('reportDriftRows'),d=data.drift;
+  table.replaceChildren();
+  byId('reportDrift').hidden=!d;
+  if (!d) return;
+  const peak=Math.max(...d.preflight.map(r=>r.max_abs));
+  byId('floatGate').textContent='编译前浮点最大绝对误差 '+numberText(peak)+'，固定上限 '+numberText(d.limit)+'。';
+  data.outputs.forEach(({name},i)=>{
+    const row=el('tr');
+    row.append(el('td',name));
+    for (const key of ['float','quantization','end_to_end']) {
+      const metric=d[key][i],cell=el('td');
+      cell.append(el('b',numberText(metric.rmse)),el('br'),el('small','最大 '+numberText(metric.max_abs)));
+      row.append(cell);
+    }
+    table.append(row);
+  });
+}
 function reportCells(item) {
   const delta=item.rmse_delta;
   return [item.name,numberText(item.baseline_rmse),numberText(item.rmse),
@@ -745,6 +772,7 @@ async function importReport(file,example='demo') {
     byId('saveReportCase').open=false;
     byId('reportCaseName').value=cnn?'MnistTest12':'';
     status('reportCaseNote','');
+    showReportDrift(data);
     showClassAudit(data);
     byId('classification').hidden=!data.classification;
     byId('classification').textContent=data.classification?classificationLine(data.classification,data.samples):'';
@@ -861,6 +889,7 @@ function resetQuestion() {
   }
   if (context==='study' && study?.holdout_report) prompts.study.unshift('这个样本误差主要来自哪一层？','类别 5 有哪些新增错误？');
   if (context==='report' && report?.classification) prompts.report.unshift('类别 5 有哪些新增错误？');
+  if (context==='report' && report?.drift) prompts.report.unshift('均衡本身贡献了多少误差？');
   question.placeholder=prompts[context][0];
   for (const prompt of prompts[context]) {
     const chip=el('button',prompt);
@@ -1019,6 +1048,12 @@ function downloadRecord() {
   }
   if (tab==='report' && report) {
     lines.push('## 量化评估',byId('reportMeta').textContent,byId('overlap').textContent);
+    if (report.drift) {
+      lines.push('### 均衡前后误差',byId('floatGate').textContent);
+      for (const [key,label] of [['float','浮点漂移'],['quantization','量化漂移'],['end_to_end','端到端']])
+        for (const row of report.drift[key])
+          lines.push('- '+plain(row.name)+' · '+label+' RMSE '+row.rmse+'，最大绝对误差 '+row.max_abs);
+    }
     if (report.classification) lines.push(plain(byId('classification').textContent));
     if (!byId('recallPanel').hidden) {
       lines.push(plain(byId('recallStatus').textContent),plain(byId('confusions').textContent));

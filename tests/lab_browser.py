@@ -1,4 +1,4 @@
-"""Optional end-to-end browser regression. Uses only the bundled studies and loopback."""
+"""End-to-end browser regression with packaged studies, a public report and loopback."""
 
 import argparse
 from importlib.resources import files
@@ -10,8 +10,11 @@ from playwright.sync_api import expect, sync_playwright
 
 from rknn_bridge.answer_check import check_answer
 from rknn_bridge.knowledge_base import bundled
+from rknn_bridge.lab_report import summarize_report
 from rknn_bridge.lab_server import create_server
 from rknn_bridge.lab_sweep import digits
+from rknn_bridge.library import Library, report_record
+from rknn_bridge.record_tools import check_record
 from rknn_bridge.study import validate_study
 
 
@@ -128,8 +131,19 @@ def run(browser, url, output, require_llm):
         page.set_viewport_size({"width": width, "height": 844})
         assert page.evaluate("document.body.scrollWidth<=window.innerWidth")
     loc("#reportTab").click()
+    source = Path(__file__).resolve().parents[1] / "docs" / "benchmarks" / "drift-32.json"
+    loc("#reportInput").set_input_files(source)
+    expect(loc("#reportDriftRows")).to_contain_text("0.00950162")
+    loc("#presets button").first.click()
+    expect(loc("#answer")).to_contain_text("端到端 RMSE 0.0095016")
+    with page.expect_download() as response:
+        loc("#downloadAnswer").click()
+    report = report_record(summarize_report(json.loads(source.read_bytes())))
+    assert check_record(report, json.loads(response.value.path().read_bytes()), loc("#asked").inner_text(),
+                        expect_operation="drift", require_llm=require_llm)["passed"]
     loc("#mnistReport").click()
     expect(loc("#recallRows tr")).to_have_count(10)
+    expect(loc("#reportDrift")).to_be_hidden()
     expect(loc("#recallRows tr").first).to_contain_text("#3559 → 0")
     expect(loc("#errorShares")).to_contain_text("3.40%")
     with page.expect_download() as result:
@@ -170,8 +184,6 @@ def run(browser, url, output, require_llm):
     expect(loc("#answer")).to_contain_text("0.2160%")
     with page.expect_download() as response:
         loc("#downloadAnswer").click()
-    from rknn_bridge.library import Library
-    from rknn_bridge.record_tools import check_record
     payload = json.loads(response.value.path().read_bytes())
     assert check_record(Library().get("mnist"), payload, loc("#asked").inner_text(),
                         expect_operation="attribution", require_llm=require_llm)["passed"]

@@ -30,6 +30,20 @@ python -m rknn_bridge check-report balanced/report.json --require-tensor-disjoin
 
 由于本次浮点漂移为零，可以将这次端到端误差归于量化路径。一般情况下三项须分别复算，不能直接加减 RMSE。测试故意恢复第二个 Gemm 的原权重，模拟漏吸收缩放，命令返回 1，SDK 未启动。配套的 `equalization.json` 还会用于拦截验证后被改动的 `equalized.onnx`。
 
+### 用同一份报告复核
+
+将[脱敏的 32 倍实测报告](benchmarks/drift-32.json)拖入工作台的「量化报告」，查看每个输出的三项误差，或直接运行以下命令。样本路径已移除。
+
+```console
+python -m rknn_bridge check-report docs/benchmarks/drift-32.json --max-rmse logits=0.01 --max-end-to-end-rmse logits=0.01 --require-tensor-disjoint
+python -m rknn_bridge ask "均衡本身贡献了多少误差？" --report docs/benchmarks/drift-32.json -o drift-answer.json
+python -m rknn_bridge check-answer drift-answer.json --report docs/benchmarks/drift-32.json --question "均衡本身贡献了多少误差？" --expect-operation drift
+```
+
+`--max-rmse` 检查量化漂移，`--max-end-to-end-rmse` 检查最终输出相对原始模型的误差。将后者收紧到 0.009 即返回 3。带漂移记录的报告还会校验两次浮点对照均未超过固定上限，并检查样本指纹、输出、元素数、指标范围以及每种误差的三角不等式。结构或数值自相矛盾时拒绝导入，命令返回 1。离线检查只能发现记录内部矛盾。要对照模型本身仍须保留原图、均衡后的图和验证输入，重新执行 `evaluate`。
+
+如果在工作台选了多输出报告中的单个输出，离线复核时加 `--report-output 输出名`。用 `--report` 也可查询分类报告中的错例身份。只要原报告和问题一致，复核下载的 JSON 不会再次调用 Qwen。
+
 ## 原理和实现边界
 
 跨层权重均衡参考 Nagel 等人关于 [Data-Free Quantization 的论文](https://openaccess.thecvf.com/content_ICCV_2019/papers/Nagel_Data-Free_Quantization_Through_Weight_Equalization_and_Bias_Correction_ICCV_2019_paper.pdf#page=3)。本项目选择有界的 2 的整数次幂，避免任意实数乘除引入的额外舍入。未实现论文中的其他偏置校正步骤。

@@ -166,6 +166,7 @@ def _assess(recipe, validation, exports, *, against, resize, class_labels, origi
                             artifact=exports / "baseline.rknn" if exports else None)
     report = evaluation_report(model_hash, manifest, tensor_hash, resize, candidate, baseline)
     if original_model is not None:
+        from .drift import summarize_drift
         ledger = candidate.pop("drift")
         if (file_digest(original_model) != original_hash or file_digest(plan["model"]) != model_hash
                 or proof["tensors_sha256"] != tensor_hash or
@@ -173,6 +174,7 @@ def _assess(recipe, validation, exports, *, against, resize, class_labels, origi
             raise ValueError("拆分复测发现模型指纹、输入或浮点误差异常。")
         report["drift"] = {**ledger, "preflight": proof, "original_sha256": original_hash,
                            "transformed_sha256": model_hash, "samples": len(rows), "tensors_sha256": tensor_hash}
+        summarize_drift(report)
     if class_labels is not None:
         attach(report, name, labels)
     return report

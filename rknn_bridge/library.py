@@ -22,6 +22,25 @@ def classification(summary):
             "new_errors": summary["new_errors"]}
 
 
+def report_record(summary, output=None):
+    """Give an uploaded report the same local evidence and replay path as the CLI."""
+    facts = {}
+    names = [row["name"] for row in summary["outputs"]]
+    if output is not None and output not in names:
+        raise ValueError("指定的输出不在评估报告中。")
+    if "drift" in summary:
+        from .drift import STAGES
+        drift = summary["drift"].copy()
+        if output is not None and len(names) > 1:
+            index = names.index(output)
+            for key in (*STAGES, "preflight"):
+                drift[key] = [drift[key][index]]
+        facts["drift"] = ("report.json", drift)
+    if "classification" in summary:
+        facts["new_errors"] = ("report.json", classification(summary["classification"]))
+    return make_record("evaluation", "本次评估", facts)
+
+
 def make_record(identifier, title, data):
     facts, sources = {}, {}
     for op, (name, fact) in data.items():
@@ -141,11 +160,11 @@ def _experiment(root):
         if "same.json" in files and (root / "pairs").exists():
             data["schedule_pairs"] = ("same.json + schedule.json + pairs/index.json", compare_schedules(root))
     elif "report.json" in files:
-        report = _safe(root, "report.json")
+        report = summarize_report(_safe(root, "report.json"))
         if "drift" in report:
             data["drift"] = ("report.json", report["drift"])
         if report.get("classification"):
-            data["new_errors"] = ("report.json", classification(summarize_report(report)["classification"]))
+            data["new_errors"] = ("report.json", classification(report["classification"]))
     if "board-check.json" in files:
         data["board_check"] = ("board-check.json", _safe(root, "board-check.json"))
     if "board-compare.json" in files:
