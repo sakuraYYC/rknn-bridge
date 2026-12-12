@@ -89,6 +89,12 @@ def summarize_report(data):
         rows.sort(key=lambda r: (-r["vs_reference"]["recall_drop"],
                                  -r["vs_reference"]["regressed"], r["label"]))
         stats["per_class"] = rows[:MAX_RECALL_ROWS]
+        # Keep all identities in evaluate JSON. The in-memory view is bounded.
+        errors = stats["new_errors"]
+        stats["new_errors"] = {"count": errors["count"], "pair_count": len(errors["pairs"]),
+                               "pairs": [{**p, "count": len(p["samples"]), "samples": p["samples"][:32]}
+                                         for p in errors["pairs"][:64]]}
+        stats["gate"] = "rejected" if errors["count"] else "passed"
         for key in ("vs_reference", "vs_baseline"):
             if key in stats:
                 # The web lab stores bounded summaries, never every prediction.

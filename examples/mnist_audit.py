@@ -111,11 +111,18 @@ def main():
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("-o", "--output", type=Path, required=True)
     parser.add_argument("--run", action="store_true", help="Run Toolkit2 search and test both fixed controls")
+    parser.add_argument("--attribute", action="store_true", help="After --run, replay the largest holdout error")
     args = parser.parse_args()
+    if args.attribute and not args.run:
+        parser.error("--attribute requires --run")
     rms = prepare(args.model, args.dataset, args.output)
     print("Calibration logits RMS:", rms, flush=True)
     if args.run:
         run(args.output, rms)
+        if args.attribute:
+            from rknn_bridge.attribution import attribute
+            search = args.output / "search"
+            attribute(search / "study.json", args.output / "hold.txt", search / "attribution.json")
 
 
 if __name__ == "__main__":

@@ -79,13 +79,14 @@ def _check_classes(stats, min_recall, max_recall_drop):
 
 
 def check_report(path, max_rmse=(), max_delta=(), disjoint=False, *, min_top1=None, max_top1_drop=None,
-                 max_regressions=None, require_tensor_disjoint=False, min_recall=(), max_recall_drop=(), max_abs=()):
+                 max_regressions=None, require_tensor_disjoint=False, min_recall=(), max_recall_drop=(), max_abs=(),
+                 max_new_errors=None):
     classify = min_recall or max_recall_drop or any(
-        x is not None for x in (min_top1, max_top1_drop, max_regressions))
+        x is not None for x in (min_top1, max_top1_drop, max_regressions, max_new_errors))
     if not (max_rmse or max_delta or max_abs or disjoint or require_tensor_disjoint or classify):
         raise ValueError("请指定 --max-rmse、--max-rmse-delta、--max-abs、--min-top1、--max-top1-drop、"
                          "--min-recall、--max-recall-drop、"
-                         "--max-regressions、--require-disjoint 或 --require-tensor-disjoint。")
+                         "--max-regressions、--max-new-errors、--require-disjoint 或 --require-tensor-disjoint。")
     data = read_json(path)
     if not isinstance(data, dict) or type(data.get("schema_version")) is not int or data["schema_version"] != 1:
         raise ValueError("需要 evaluate 生成的 schema_version=1 报告。")
@@ -126,6 +127,14 @@ def check_report(path, max_rmse=(), max_delta=(), disjoint=False, *, min_top1=No
         if result["output"] not in errors:
             raise ValueError("分类输出不在报告中。")
         checks.extend(_check_classes(result, min_recall, max_recall_drop))
+        if max_new_errors is not None:
+            if type(max_new_errors) is not int or max_new_errors < 0:
+                raise ValueError("--max-new-errors 需要非负整数。")
+            errors_vs_float = result["new_errors"]
+            checks.append(dict(output=result["output"], metric="new_errors", against="reference",
+                               actual=errors_vs_float["count"], limit=max_new_errors,
+                               passed=errors_vs_float["count"] <= max_new_errors,
+                               pairs=errors_vs_float["pairs"], samples=errors_vs_float["samples"]))
         for metric, limit, actual in (("top1", min_top1, result["top1"]["candidate"]),
                                       ("top1_drop", max_top1_drop, -result["vs_reference"]["top1_delta"])):
             if limit is None:

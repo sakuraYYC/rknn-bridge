@@ -111,6 +111,8 @@ def main():
                             help="Scale one hidden channel and compensate downstream (default 1)")
     parser.add_argument("--run", action="store_true", help="Run the SDK search and separate labelled test")
     parser.add_argument("--compare-sdk", action="store_true", help="Also benchmark Toolkit2 auto_hybrid defaults")
+    parser.add_argument("--audit-holdout", action="store_true",
+                        help="Require zero new errors against ONNX in the independent recheck")
     parser.add_argument("--strategy", choices=["sensitivity", "greedy"], default="sensitivity")
     args = parser.parse_args()
     if args.compare_sdk and not args.run:
@@ -134,8 +136,9 @@ def main():
             np.save(folder / path, x[i].reshape(1, 1, 8, 8).astype(np.float32), allow_pickle=False)
             labels[path] = int(y[i])
         (folder / f"{name}.txt").write_text("\n".join(labels) + "\n", encoding="ascii", newline="\n")
-        if name == "test":
-            (folder / "labels.json").write_text(json.dumps({
+        if name in ("test", "holdout"):
+            file = "labels.json" if name == "test" else "holdout-labels.json"
+            (folder / file).write_text(json.dumps({
                 "schema_version": 1, "output": "logits", "labels": labels}, indent=2), encoding="ascii")
     dataset = folder / "dataset.txt"
     plan, _ = make_plan(model, "rk3588", [], dataset, mode="ptq")
@@ -144,6 +147,7 @@ def main():
     if args.run:
         search = folder / "search"
         result = tune(recipe, folder / "validation.txt", search, holdout=folder / "holdout.txt",
+                      holdout_labels=folder / "holdout-labels.json" if args.audit_holdout else None,
                       budget=6, max_fp16_groups=2, max_rmse=["logits=0.02"], strategy=args.strategy)
         if result["decision"]["status"] != "confirmed":
             if args.compare_sdk:

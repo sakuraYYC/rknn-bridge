@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "kind": "pcm16",
+  "sample_rate": 16000,
+  "channels": 1,
+  "samples": 16000
+}

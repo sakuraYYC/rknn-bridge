@@ -136,6 +136,19 @@ def save_result(sdk, job, staged):
         run_stage(sdk, "export_rknn", str(staged))
 
 
+@contextmanager
+def staged_file(output, suffix):
+    # Keep a reserved path next to the final output for an atomic replacement,
+    # without depending on a nested empty directory during a long SDK run.
+    fd, path = tempfile.mkstemp(dir=str(output.parent), prefix=".result-", suffix=suffix)
+    os.close(fd)
+    try:
+        yield Path(path)
+    finally:
+        if os.path.lexists(path):
+            os.unlink(path)
+
+
 def stage_hybrid(job, config, sdk_class, directory, staged, prepared=None):
     from ruamel.yaml import YAML
 
@@ -205,8 +218,8 @@ def convert(job):
         raise ValueError("Hybrid quantization requires a calibration dataset")
     if "hybrid_layers" in job and "quantize_layers" in job:
         raise ValueError("Choose one layer selection mode")
-    with tempfile.TemporaryDirectory(dir=str(output.parent)) as staging:
-        staged = Path(staging) / ("layers.json" if job.get("operation") == "hybrid-list" else "result.rknn")
+    suffix = ".json" if job.get("operation") in ("hybrid-list", "trial", "evaluate", "tune") else ".rknn"
+    with staged_file(output, suffix) as staged:
         # Stage 1 can create large proprietary intermediates. Keep them on the
         # container filesystem; only stage the final result on the output volume.
         with tempfile.TemporaryDirectory() as scratch, stage_directory(scratch):
@@ -223,10 +236,16 @@ def convert(job):
             sdk = sdk_class(verbose=True)
             try:
                 run_stage(sdk, "config", **config)
-                run_stage(sdk, "load_onnx", **load)
-                if hybrid:
-                    run_stage(sdk, "hybrid_quantization_step1", dataset=dataset)
-                else:
+                try:
+                    run_stage(sdk, "load_onnx", **load)
+                    if hybrid:
+                        run_stage(sdk, "hybrid_quantization_step1", dataset=dataset)
+                except RuntimeError:
+                    if job.get("operation") == "tune" and job.get("preflight"):
+                        # This sentinel is only created before any search trial or holdout is accessible.
+                        (output.parent / "import-failed").write_text("pre-search", encoding="ascii")
+                    raise
+                if not hybrid:
                     run_stage(sdk, "build", **build)
                     save_result(sdk, job, staged)
             finally:

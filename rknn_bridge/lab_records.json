@@ -1,0 +1,3283 @@
+{
+  "schema_version": 1,
+  "records": [
+    {
+      "id": "mnist",
+      "title": "MNIST-12 · 错例与单样本归因",
+      "facts": {
+        "attribution": {
+          "schema_version": 1,
+          "kind": "rknn-bridge.attribution",
+          "study_sha256": "5ea7da189fcd182de6d9b319ec7f15d261b8d0b2ba7fcb5e774cc57dd93522bf",
+          "output": "Plus214_Output_0",
+          "sample": 96,
+          "elements": 2560,
+          "sample_sse": 24.29979027579749,
+          "holdout_sse": 73.80732661831829,
+          "share": 0.32923276575860305,
+          "interventions": [
+            {
+              "name": "Plus112_Output_0",
+              "layers": [
+                "Plus112_Output_0"
+              ],
+              "precision": "fp16",
+              "sse": 24.381430174421,
+              "reduction": -0.003359695606295839,
+              "fraction_of_total_saved": -0.0011061218765678058
+            },
+            {
+              "name": "Plus214_Output_0_int8",
+              "layers": [
+                "Plus214_Output_0_int8"
+              ],
+              "precision": "fp16",
+              "sse": 24.247306669482796,
+              "reduction": 0.002159837830656853,
+              "fraction_of_total_saved": 0.0007110893825772171
+            },
+            {
+              "name": "Plus30_Output_0",
+              "layers": [
+                "Plus30_Output_0"
+              ],
+              "precision": "fp16",
+              "sse": 24.29979027579749,
+              "reduction": 0.0,
+              "fraction_of_total_saved": 0.0
+            },
+            {
+              "name": "Pooling160_Output_0",
+              "layers": [
+                "Pooling160_Output_0"
+              ],
+              "precision": "fp16",
+              "sse": 24.29979027579749,
+              "reduction": 0.0,
+              "fraction_of_total_saved": 0.0
+            },
+            {
+              "name": "Pooling66_Output_0",
+              "layers": [
+                "Pooling66_Output_0"
+              ],
+              "precision": "fp16",
+              "sse": 24.29979027579749,
+              "reduction": 0.0,
+              "fraction_of_total_saved": 0.0
+            },
+            {
+              "name": "ReLU114_Output_0",
+              "layers": [
+                "ReLU114_Output_0"
+              ],
+              "precision": "fp16",
+              "sse": 24.29979027579749,
+              "reduction": 0.0,
+              "fraction_of_total_saved": 0.0
+            },
+            {
+              "name": "ReLU32_Output_0",
+              "layers": [
+                "ReLU32_Output_0"
+              ],
+              "precision": "fp16",
+              "sse": 24.29979027579749,
+              "reduction": 0.0,
+              "fraction_of_total_saved": 0.0
+            },
+            {
+              "name": "Times212_Output_0_rs_sw",
+              "layers": [
+                "Times212_Output_0_rs_sw"
+              ],
+              "precision": "fp16",
+              "sse": 24.29979027579749,
+              "reduction": 0.0,
+              "fraction_of_total_saved": 0.0
+            }
+          ]
+        },
+        "new_errors": {
+          "classes": 10,
+          "observed": [
+            5,
+            9,
+            0,
+            2,
+            3,
+            4,
+            6,
+            7,
+            8,
+            1
+          ],
+          "new_errors": {
+            "count": 2,
+            "pair_count": 2,
+            "pairs": [
+              {
+                "float": 5,
+                "quantized": 0,
+                "samples": [
+                  3559
+                ],
+                "count": 1
+              },
+              {
+                "float": 9,
+                "quantized": 5,
+                "samples": [
+                  6561
+                ],
+                "count": 1
+              }
+            ]
+          }
+        },
+        "board_cases": {
+          "kind": "board",
+          "schema_version": 1,
+          "model_sha256": "5c688690f8bacf667d4c2074af5ad0646ca328d7ab03eccf944a65b320171bdd",
+          "report_sha256": "e0c6be01469024c69b547a1357bdca0b360324ac49d96f2ffdbda8211ebcab27",
+          "probe_sha256": "48ecbc7a9032ae2d242ab4b6af245a828b50898acf00445a1aa0813268329b40",
+          "artifact_verified": {
+            "candidate": true,
+            "baseline": true
+          },
+          "ports": {
+            "candidate": {
+              "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+              "driver": "0.8.8",
+              "artifact_sha256": "c6399d4cf53d11efcda2784c6faf459a7c929affe0667c818b5aafba55d2c28f",
+              "inputs": [
+                {
+                  "dtype": "INT8",
+                  "index": 0,
+                  "layout": "NHWC",
+                  "name": "Input3",
+                  "quantization": "AFFINE",
+                  "scale": 0.003921568859368563,
+                  "shape": [
+                    1,
+                    28,
+                    28,
+                    1
+                  ],
+                  "zero_point": -128
+                }
+              ],
+              "outputs": [
+                {
+                  "dtype": "INT8",
+                  "index": 0,
+                  "layout": "UNDEFINED",
+                  "name": "Plus214_Output_0",
+                  "quantization": "AFFINE",
+                  "scale": 0.22427374124526978,
+                  "shape": [
+                    1,
+                    10
+                  ],
+                  "zero_point": -13
+                }
+              ]
+            },
+            "baseline": {
+              "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+              "driver": "0.8.8",
+              "artifact_sha256": "f0eb7e5a6364d7d588a2a7154d98b4ea3aa6f1002a14020a386cbc974640f7bd",
+              "inputs": [
+                {
+                  "dtype": "INT8",
+                  "index": 0,
+                  "layout": "NHWC",
+                  "name": "Input3",
+                  "quantization": "AFFINE",
+                  "scale": 0.003921568859368563,
+                  "shape": [
+                    1,
+                    28,
+                    28,
+                    1
+                  ],
+                  "zero_point": -128
+                }
+              ],
+              "outputs": [
+                {
+                  "dtype": "INT8",
+                  "index": 0,
+                  "layout": "UNDEFINED",
+                  "name": "Plus214_Output_0",
+                  "quantization": "AFFINE",
+                  "scale": 0.22427374124526978,
+                  "shape": [
+                    1,
+                    10
+                  ],
+                  "zero_point": -13
+                }
+              ]
+            }
+          },
+          "simulator_new_errors": [
+            3559,
+            6561
+          ],
+          "source_inputs": [
+            {
+              "name": "Input3",
+              "shape": [
+                1,
+                1,
+                28,
+                28
+              ],
+              "layout": "NCHW",
+              "dtype": "float32",
+              "transport": "float32",
+              "mean": [
+                0
+              ],
+              "std": [
+                1
+              ]
+            }
+          ],
+          "rows": [
+            {
+              "sample": 3559,
+              "truth": 5,
+              "float": 5,
+              "candidate": {
+                "simulator": 0,
+                "board": 0,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 0,
+                "board": 0,
+                "same": true
+              }
+            },
+            {
+              "sample": 4202,
+              "truth": 1,
+              "float": 7,
+              "candidate": {
+                "simulator": 1,
+                "board": 1,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 1,
+                "board": 1,
+                "same": true
+              }
+            },
+            {
+              "sample": 6174,
+              "truth": 9,
+              "float": 8,
+              "candidate": {
+                "simulator": 9,
+                "board": 9,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 9,
+                "board": 9,
+                "same": true
+              }
+            },
+            {
+              "sample": 6561,
+              "truth": 9,
+              "float": 9,
+              "candidate": {
+                "simulator": 5,
+                "board": 5,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 5,
+                "board": 5,
+                "same": true
+              }
+            }
+          ],
+          "all_match": true
+        },
+        "delivery": {
+          "verified": false
+        }
+      },
+      "sources": {
+        "attribution": "attribution.json",
+        "new_errors": "test.json",
+        "board_cases": "mnist-board.json",
+        "delivery": "stamp.json（未核验）"
+      }
+    },
+    {
+      "id": "stress",
+      "title": "32 倍压力模型 · 漂移与板端复核",
+      "facts": {
+        "drift": {
+          "float": [
+            {
+              "name": "logits",
+              "elements": 1280,
+              "mae": 0.0,
+              "rmse": 0.0,
+              "max_abs": 0.0,
+              "squared_error_peak": {
+                "sample": 1,
+                "share": 0.0
+              },
+              "cosine": 1.0,
+              "worst_sample": 1,
+              "worst_sample_mae": 0.0
+            }
+          ],
+          "quantization": [
+            {
+              "name": "logits",
+              "elements": 1280,
+              "mae": 0.006021149001958295,
+              "rmse": 0.009501618362950262,
+              "max_abs": 0.1825113296508789,
+              "squared_error_peak": {
+                "sample": 35,
+                "share": 0.29014655339089523
+              },
+              "cosine": 0.9994517589789574,
+              "worst_sample": 35,
+              "worst_sample_mae": 0.022234148904681204
+            }
+          ],
+          "end_to_end": [
+            {
+              "name": "logits",
+              "elements": 1280,
+              "mae": 0.006021149001958295,
+              "rmse": 0.009501618362950262,
+              "max_abs": 0.1825113296508789,
+              "squared_error_peak": {
+                "sample": 35,
+                "share": 0.29014655339089523
+              },
+              "cosine": 0.9994517589789574,
+              "worst_sample": 35,
+              "worst_sample_mae": 0.022234148904681204
+            }
+          ],
+          "preflight": {
+            "backend": "ONNX Runtime CPU",
+            "version": "1.23.2",
+            "outputs": [
+              "logits"
+            ],
+            "rows": 128,
+            "max_abs_error": 0.0,
+            "limit": 1e-05,
+            "metrics": [
+              {
+                "name": "logits",
+                "elements": 1280,
+                "mae": 0.0,
+                "rmse": 0.0,
+                "max_abs": 0.0,
+                "squared_error_peak": {
+                  "sample": 1,
+                  "share": 0.0
+                },
+                "cosine": 1.0,
+                "worst_sample": 1,
+                "worst_sample_mae": 0.0
+              }
+            ],
+            "tensors_sha256": "a9fede8030a31a91a0e3de63b728b6d5fbc76cf87d5b8675b409fd40183b5c3b"
+          },
+          "original_sha256": "ae4e739c794f90181741faed547c69bd4922bcd4a3e6b6e8f7abb0d4c4a36b94",
+          "transformed_sha256": "81de78eb72a230d15e59d317fda80b5517c914fb73a660a257cdb95ad93543ea",
+          "samples": 128,
+          "tensors_sha256": "a9fede8030a31a91a0e3de63b728b6d5fbc76cf87d5b8675b409fd40183b5c3b"
+        },
+        "new_errors": {
+          "classes": 10,
+          "observed": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "new_errors": {
+            "count": 0,
+            "pair_count": 0,
+            "pairs": []
+          }
+        },
+        "board_cases": {
+          "kind": "board",
+          "schema_version": 1,
+          "model_sha256": "ae4e739c794f90181741faed547c69bd4922bcd4a3e6b6e8f7abb0d4c4a36b94",
+          "report_sha256": "24843e3c31323453690a6b0527e992cac58bf19d3eded599db96e20f327f0f3f",
+          "probe_sha256": "2ca065a1a50172eefcc3cc000d4200691ef2796e590e8c6734bcf966d42a53ba",
+          "artifact_verified": {
+            "candidate": true,
+            "baseline": true
+          },
+          "ports": {
+            "candidate": {
+              "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+              "driver": "0.8.8",
+              "artifact_sha256": "b5d11e8b516495631ee41ed4f2ba454203b1db15a6084fcb383fb8d9a61b563c",
+              "inputs": [
+                {
+                  "dtype": "FP16",
+                  "index": 0,
+                  "layout": "NHWC",
+                  "name": "image",
+                  "quantization": "AFFINE",
+                  "scale": 1,
+                  "shape": [
+                    1,
+                    8,
+                    8,
+                    1
+                  ],
+                  "zero_point": 0
+                }
+              ],
+              "outputs": [
+                {
+                  "dtype": "INT8",
+                  "index": 0,
+                  "layout": "UNDEFINED",
+                  "name": "logits",
+                  "quantization": "AFFINE",
+                  "scale": 0.006560842040926218,
+                  "shape": [
+                    1,
+                    10
+                  ],
+                  "zero_point": -58
+                }
+              ]
+            },
+            "baseline": {
+              "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+              "driver": "0.8.8",
+              "artifact_sha256": "ad29682a458d262518252b2c8be0b08acd0970bf540fa55472da2ceedf52d129",
+              "inputs": [
+                {
+                  "dtype": "INT8",
+                  "index": 0,
+                  "layout": "NHWC",
+                  "name": "image",
+                  "quantization": "AFFINE",
+                  "scale": 0.003921568859368563,
+                  "shape": [
+                    1,
+                    8,
+                    8,
+                    1
+                  ],
+                  "zero_point": -128
+                }
+              ],
+              "outputs": [
+                {
+                  "dtype": "INT8",
+                  "index": 0,
+                  "layout": "UNDEFINED",
+                  "name": "logits",
+                  "quantization": "AFFINE",
+                  "scale": 0.006560842040926218,
+                  "shape": [
+                    1,
+                    10
+                  ],
+                  "zero_point": -58
+                }
+              ]
+            }
+          },
+          "simulator_new_errors": [],
+          "source_inputs": [
+            {
+              "name": "image",
+              "shape": [
+                1,
+                1,
+                8,
+                8
+              ],
+              "layout": "NCHW",
+              "dtype": "float32",
+              "transport": "float32",
+              "mean": [
+                0
+              ],
+              "std": [
+                1
+              ]
+            }
+          ],
+          "rows": [
+            {
+              "sample": 4,
+              "truth": 2,
+              "float": 2,
+              "candidate": {
+                "simulator": 2,
+                "board": 2,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 1,
+                "board": 1,
+                "same": true
+              }
+            },
+            {
+              "sample": 46,
+              "truth": 8,
+              "float": 8,
+              "candidate": {
+                "simulator": 8,
+                "board": 8,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 7,
+                "board": 7,
+                "same": true
+              }
+            },
+            {
+              "sample": 106,
+              "truth": 1,
+              "float": 1,
+              "candidate": {
+                "simulator": 1,
+                "board": 1,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 9,
+                "board": 1,
+                "same": false
+              }
+            },
+            {
+              "sample": 131,
+              "truth": 0,
+              "float": 0,
+              "candidate": {
+                "simulator": 0,
+                "board": 0,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 7,
+                "board": 7,
+                "same": true
+              }
+            },
+            {
+              "sample": 156,
+              "truth": 8,
+              "float": 8,
+              "candidate": {
+                "simulator": 8,
+                "board": 8,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 9,
+                "board": 9,
+                "same": true
+              }
+            },
+            {
+              "sample": 174,
+              "truth": 2,
+              "float": 2,
+              "candidate": {
+                "simulator": 2,
+                "board": 2,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 1,
+                "board": 1,
+                "same": true
+              }
+            },
+            {
+              "sample": 218,
+              "truth": 8,
+              "float": 8,
+              "candidate": {
+                "simulator": 8,
+                "board": 8,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 9,
+                "board": 9,
+                "same": true
+              }
+            },
+            {
+              "sample": 236,
+              "truth": 5,
+              "float": 5,
+              "candidate": {
+                "simulator": 5,
+                "board": 5,
+                "same": true
+              },
+              "baseline": {
+                "simulator": 1,
+                "board": 1,
+                "same": true
+              }
+            }
+          ],
+          "all_match": false
+        },
+        "board_check": {
+          "kind": "board_check",
+          "schema_version": 1,
+          "artifact_sha256": "ec2341c319b7b89ba6079c637406adcc75e1f3dc51cffa760b427c53ac1a0cf6",
+          "stamp_sha256": "62d7271cbc0d83b0483ca44cc26e6d13b4f9fb505edb17c596e4150d2d048f2c",
+          "runtime_sha256": "f57896e8188d527a77445bff488f9fcda298181fe86afe1a44b7302d18fc765c",
+          "reference_sha256": "ae4e739c794f90181741faed547c69bd4922bcd4a3e6b6e8f7abb0d4c4a36b94",
+          "outputs": {
+            "logits": {
+              "name": "logits",
+              "elements": 1280,
+              "mae": 0.001665355908426136,
+              "rmse": 0.0019159524402501548,
+              "max_abs": 0.003923296928405762,
+              "squared_error_peak": {
+                "sample": 43,
+                "share": 0.013571697970627279
+              },
+              "cosine": 0.9999776754838224,
+              "worst_sample": 37,
+              "worst_sample_mae": 0.0023677260847762226
+            }
+          },
+          "samples": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128
+          ],
+          "full_holdout": true,
+          "class_disagreements": [],
+          "new_errors": [],
+          "passed": true
+        },
+        "readback": {
+          "kind": "readback",
+          "schema_version": 1,
+          "target": "rk3588",
+          "artifact_sha256": "ec2341c319b7b89ba6079c637406adcc75e1f3dc51cffa760b427c53ac1a0cf6",
+          "runtime": {
+            "kind": "runtime",
+            "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+            "driver": "0.8.8",
+            "artifact_sha256": "ec2341c319b7b89ba6079c637406adcc75e1f3dc51cffa760b427c53ac1a0cf6",
+            "inputs": [
+              {
+                "dtype": "FP16",
+                "index": 0,
+                "layout": "NHWC",
+                "name": "image",
+                "quantization": "AFFINE",
+                "scale": 1,
+                "shape": [
+                  1,
+                  8,
+                  8,
+                  1
+                ],
+                "zero_point": 0
+              }
+            ],
+            "outputs": [
+              {
+                "dtype": "INT8",
+                "index": 0,
+                "layout": "UNDEFINED",
+                "name": "logits",
+                "quantization": "AFFINE",
+                "scale": 0.006560842040926218,
+                "shape": [
+                  1,
+                  10
+                ],
+                "zero_point": -58
+              }
+            ]
+          },
+          "passed": true,
+          "differences": []
+        },
+        "delivery": {
+          "verified": false
+        }
+      },
+      "sources": {
+        "drift": "drift.json",
+        "new_errors": "test.json",
+        "board_cases": "stress-board.json",
+        "board_check": "stress-board-check.json",
+        "readback": "stress/readback.json",
+        "delivery": "stamp.json（未核验）"
+      }
+    },
+    {
+      "id": "adapt",
+      "title": "图适配 · LayerNorm 与 Softsign",
+      "facts": {
+        "patch": {
+          "kind": "patch",
+          "schema_version": 1,
+          "target": "rk3588",
+          "version": "2.5.0",
+          "trigger": "cpu_fallback",
+          "original_sha256": "11bab46025e85e8d8a0e29d4cbce9926556d8d4dccf88f8e09cc330432cbf255",
+          "model_sha256": "9380d27d1b475903dd790cbc17ef7849bb5f0afde3011ad323ecbefcfd6a7a76",
+          "nodes": [
+            {
+              "node": "encoder/norm",
+              "type": "LayerNormalization",
+              "output": "middle",
+              "replacements": [
+                {
+                  "name": "bridge_patch_0/mean",
+                  "type": "ReduceMean"
+                },
+                {
+                  "name": "bridge_patch_0/centered",
+                  "type": "Sub"
+                },
+                {
+                  "name": "bridge_patch_0/square",
+                  "type": "Mul"
+                },
+                {
+                  "name": "bridge_patch_0/variance",
+                  "type": "ReduceMean"
+                },
+                {
+                  "name": "bridge_patch_0/adjusted",
+                  "type": "Add"
+                },
+                {
+                  "name": "bridge_patch_0/std",
+                  "type": "Sqrt"
+                },
+                {
+                  "name": "bridge_patch_0/normalized",
+                  "type": "Div"
+                },
+                {
+                  "name": "bridge_patch_0/scale",
+                  "type": "Mul"
+                },
+                {
+                  "name": "bridge_patch_0/bias",
+                  "type": "Add"
+                }
+              ]
+            },
+            {
+              "node": "head/softsign",
+              "type": "Softsign",
+              "output": "scores",
+              "replacements": [
+                {
+                  "name": "bridge_patch_1/neg",
+                  "type": "Sub"
+                },
+                {
+                  "name": "bridge_patch_1/abs",
+                  "type": "Max"
+                },
+                {
+                  "name": "bridge_patch_1/denom",
+                  "type": "Add"
+                },
+                {
+                  "name": "bridge_patch_1/softsign",
+                  "type": "Div"
+                }
+              ]
+            }
+          ],
+          "proof": {
+            "backend": "ONNX Runtime CPU",
+            "version": "1.23.2",
+            "outputs": [
+              "scores"
+            ],
+            "rows": 8,
+            "max_abs_error": 1.1920928955078125e-07,
+            "limit": 1e-05,
+            "metrics": [
+              {
+                "name": "scores",
+                "elements": 512,
+                "mae": 2.0215111362631433e-08,
+                "rmse": 3.1004130496034735e-08,
+                "max_abs": 1.1920928955078125e-07,
+                "squared_error_peak": {
+                  "sample": 6,
+                  "share": 0.2272793047787197
+                },
+                "cosine": 0.9999999999999968,
+                "worst_sample": 6,
+                "worst_sample_mae": 2.6750058168545365e-08
+              }
+            ],
+            "tensors_sha256": "28519bec1afc8b5f1c7469a24d146e621723fc55fbf8e0952054aae8a88da4db"
+          },
+          "search": {
+            "status": "confirmed",
+            "selected": "T00",
+            "attempted": 3,
+            "study_sha256": "26e8f9390921174a8bb2eec0cc52fcfe54f63a7070ae7bc7110adde3065f03af",
+            "holdout": {
+              "scores": 0.00448621039674836
+            }
+          }
+        },
+        "delivery": {
+          "verified": false
+        }
+      },
+      "sources": {
+        "patch": "patch.json + study.json",
+        "delivery": "stamp.json（未核验）"
+      }
+    },
+    {
+      "id": "B-ac1e374d267a4707",
+      "title": "帧能量回灌 · 近满幅方波",
+      "facts": {
+        "ingest": {
+          "schema_version": 1,
+          "kind": "ingest",
+          "batch": "B-ac1e374d267a4707",
+          "model_sha256": "611060e3839750a3404bfd0575a5e11a3453af0e7a9fc10c0a01561709dab1be",
+          "artifact_sha256": "651b6f02bf69bdd70ff52792f5fc4096daa3c9d21c2da75f34eb1bc7539b355f",
+          "calibration_sha256": "2a955053bf2ec1540f8aa765d58c83986f5dc7931722b68278527766faf5cf37",
+          "recipe_sha256": "37542bcfd3cb25f39ddb247c2e42353435025dd3f664eef90a35c114974c06e9",
+          "backend": "RKNN-Toolkit2 PC simulator",
+          "replay_builds": 1,
+          "sample_hashes": [
+            "112e89a25f1de51208c96362112341b958baaf0b181ff072aea5ac458c25d6cb"
+          ],
+          "new_samples": [
+            1
+          ],
+          "distribution": {
+            "threshold": 3.0,
+            "features": [
+              "mean",
+              "std",
+              "min",
+              "max",
+              "mean_absolute_difference"
+            ],
+            "mean": [
+              -9.1552734375e-07,
+              0.36315630995114173,
+              -0.5533345540364584,
+              0.5533294677734375,
+              0.03977170226886739
+            ],
+            "std": [
+              2.0471813758848173e-06,
+              0.21248467484392802,
+              0.30340990389287475,
+              0.30340241626221914,
+              0.025185302995819586
+            ],
+            "shifted": [
+              {
+                "sample": 1,
+                "feature": "mean",
+                "z": 29.929769878834687
+              }
+            ]
+          },
+          "transforms": [
+            {}
+          ],
+          "rmse": {
+            "energy": 0.3569119756960091
+          },
+          "new_errors": null,
+          "limits": {
+            "rmse": {
+              "energy": 0.01
+            },
+            "bytes": null,
+            "fp16_groups": null
+          },
+          "passed": false,
+          "reasons": [
+            "energy"
+          ],
+          "report_sha256": "fa7fa51660515cb6dbb44f16f693e1106afd20fb72f98869fe830982c114216a",
+          "continuation": {
+            "budget": 2,
+            "used": 2,
+            "prior_frontier": [
+              "T00",
+              "T02"
+            ],
+            "trials": [
+              {
+                "id": "T03",
+                "groups": [
+                  0,
+                  1
+                ],
+                "parent": "T02",
+                "bytes": 45621,
+                "rmse": {
+                  "energy": 0.0005805479679739955
+                },
+                "elapsed_ms": 1793
+              },
+              {
+                "id": "T04",
+                "groups": [
+                  1,
+                  2
+                ],
+                "parent": "T02",
+                "bytes": 44098,
+                "rmse": {
+                  "energy": 0.0005476756490458555
+                },
+                "elapsed_ms": 1776
+              }
+            ],
+            "frontier": [
+              "T00",
+              "T02",
+              "T04"
+            ],
+            "status": "needs_new_holdout",
+            "validation_sha256": "7885a9623ebd8ae7adc5bb982a11e968fb928b437d9a23ee8a6782589ee76360"
+          }
+        },
+        "delivery": {
+          "verified": false
+        }
+      },
+      "sources": {
+        "ingest": "batch.json",
+        "delivery": "stamp.json（未核验）"
+      }
+    },
+    {
+      "id": "B-5e0e044e737e816c",
+      "title": "帧能量回灌 · 正常正弦波",
+      "facts": {
+        "ingest": {
+          "schema_version": 1,
+          "kind": "ingest",
+          "batch": "B-5e0e044e737e816c",
+          "model_sha256": "611060e3839750a3404bfd0575a5e11a3453af0e7a9fc10c0a01561709dab1be",
+          "artifact_sha256": "651b6f02bf69bdd70ff52792f5fc4096daa3c9d21c2da75f34eb1bc7539b355f",
+          "calibration_sha256": "2a955053bf2ec1540f8aa765d58c83986f5dc7931722b68278527766faf5cf37",
+          "recipe_sha256": "37542bcfd3cb25f39ddb247c2e42353435025dd3f664eef90a35c114974c06e9",
+          "backend": "RKNN-Toolkit2 PC simulator",
+          "replay_builds": 1,
+          "sample_hashes": [
+            "341614ff001399f5e229863365222aab273c5db5ec72ec876651377e8b399b0d"
+          ],
+          "new_samples": [
+            1
+          ],
+          "distribution": {
+            "threshold": 3.0,
+            "features": [
+              "mean",
+              "std",
+              "min",
+              "max",
+              "mean_absolute_difference"
+            ],
+            "mean": [
+              -9.1552734375e-07,
+              0.36315630995114173,
+              -0.5533345540364584,
+              0.5533294677734375,
+              0.03977170226886739
+            ],
+            "std": [
+              2.0471813758848173e-06,
+              0.21248467484392802,
+              0.30340990389287475,
+              0.30340241626221914,
+              0.025185302995819586
+            ],
+            "shifted": []
+          },
+          "transforms": [
+            {}
+          ],
+          "rmse": {
+            "energy": 0.0008511139519369608
+          },
+          "new_errors": null,
+          "limits": {
+            "rmse": {
+              "energy": 0.01
+            },
+            "bytes": null,
+            "fp16_groups": null
+          },
+          "passed": true,
+          "reasons": [],
+          "report_sha256": "15d58732773bec4086984e93c797562921b83a775a3f54ebac276e9056535465"
+        },
+        "delivery": {
+          "verified": false
+        }
+      },
+      "sources": {
+        "ingest": "batch.json",
+        "delivery": "stamp.json（未核验）"
+      }
+    },
+    {
+      "id": "split",
+      "title": "NPU 编码器 → ARM 分类头",
+      "facts": {
+        "partition": {
+          "kind": "split",
+          "schema_version": 1,
+          "cut": {
+            "prefix": "encoder/hidden",
+            "node": "encoder/hidden",
+            "tensor": "encoder/hidden",
+            "shape": [
+              1,
+              128
+            ],
+            "dtype": "float32",
+            "cpu_nodes": [
+              "logits"
+            ]
+          },
+          "float": {
+            "backend": "ONNX Runtime CPU",
+            "rows": 128,
+            "limit": 1e-05,
+            "max_abs_error": 0.0,
+            "metrics": [
+              {
+                "name": "logits",
+                "elements": 1280,
+                "mae": 0.0,
+                "rmse": 0.0,
+                "max_abs": 0.0,
+                "squared_error_peak": {
+                  "sample": 1,
+                  "share": 0.0
+                },
+                "cosine": 1.0,
+                "worst_sample": 1,
+                "worst_sample_mae": 0.0
+              }
+            ]
+          },
+          "reason": "分类头权重在 CPU 侧做独立调试，保持 encoder/hidden 前缀在 NPU。",
+          "original_sha256": "ae4e739c794f90181741faed547c69bd4922bcd4a3e6b6e8f7abb0d4c4a36b94",
+          "model_sha256": "d6885e4a50439ca85af7da3c89e1ca2647f81cd2f38ecadc51772af91048639f",
+          "tail_sha256": "5576e45b6de4d83323fd70d17ef0e59d402452115ac576681145582f591d5921",
+          "end_to_end": {
+            "id": "T01",
+            "bytes": 46324,
+            "validation": {
+              "logits": 0.0001896576745793147
+            },
+            "holdout": {
+              "logits": 0.00019728341076948633
+            },
+            "classification": {
+              "output": "logits",
+              "classes": 10,
+              "truth": [
+                9,
+                2,
+                0,
+                7,
+                3,
+                6,
+                2,
+                7,
+                6,
+                5,
+                1,
+                3,
+                1,
+                5,
+                1,
+                8,
+                2,
+                7,
+                4,
+                7,
+                1,
+                4,
+                1,
+                4,
+                7,
+                9,
+                4,
+                9,
+                6,
+                9,
+                9,
+                4,
+                8,
+                1,
+                6,
+                1,
+                6,
+                9,
+                5,
+                1,
+                2,
+                9,
+                8,
+                8,
+                7,
+                2,
+                3,
+                4,
+                1,
+                7,
+                5,
+                9,
+                6,
+                6,
+                6,
+                9,
+                6,
+                4,
+                8,
+                8,
+                9,
+                2,
+                7,
+                7,
+                5,
+                4,
+                6,
+                9,
+                9,
+                7,
+                2,
+                5,
+                8,
+                4,
+                4,
+                0,
+                1,
+                7,
+                9,
+                4,
+                9,
+                8,
+                2,
+                9,
+                6,
+                2,
+                2,
+                0,
+                8,
+                4,
+                6,
+                0,
+                5,
+                2,
+                1,
+                7,
+                0,
+                7,
+                4,
+                4,
+                9,
+                3,
+                5,
+                5,
+                2,
+                2,
+                0,
+                1,
+                6,
+                1,
+                9,
+                0,
+                4,
+                4,
+                9,
+                8,
+                4,
+                0,
+                1,
+                9,
+                2,
+                2,
+                6,
+                1,
+                2,
+                5,
+                9,
+                8
+              ],
+              "reference": [
+                9,
+                2,
+                0,
+                7,
+                8,
+                6,
+                2,
+                7,
+                6,
+                5,
+                1,
+                3,
+                8,
+                5,
+                1,
+                8,
+                2,
+                7,
+                4,
+                7,
+                1,
+                4,
+                1,
+                4,
+                7,
+                9,
+                4,
+                9,
+                6,
+                9,
+                9,
+                4,
+                8,
+                1,
+                6,
+                1,
+                6,
+                9,
+                5,
+                1,
+                2,
+                9,
+                8,
+                1,
+                7,
+                2,
+                3,
+                4,
+                1,
+                7,
+                5,
+                9,
+                6,
+                6,
+                6,
+                9,
+                6,
+                4,
+                6,
+                1,
+                9,
+                2,
+                7,
+                7,
+                5,
+                4,
+                6,
+                9,
+                9,
+                7,
+                2,
+                5,
+                8,
+                4,
+                7,
+                0,
+                1,
+                7,
+                9,
+                4,
+                9,
+                3,
+                2,
+                9,
+                6,
+                2,
+                2,
+                0,
+                8,
+                4,
+                6,
+                0,
+                5,
+                2,
+                1,
+                7,
+                0,
+                7,
+                4,
+                4,
+                9,
+                3,
+                5,
+                5,
+                2,
+                2,
+                0,
+                1,
+                6,
+                1,
+                9,
+                0,
+                4,
+                4,
+                1,
+                8,
+                4,
+                0,
+                1,
+                9,
+                2,
+                2,
+                6,
+                1,
+                2,
+                5,
+                8,
+                8
+              ],
+              "candidate": [
+                9,
+                2,
+                0,
+                7,
+                8,
+                6,
+                2,
+                7,
+                6,
+                5,
+                1,
+                3,
+                8,
+                5,
+                1,
+                8,
+                2,
+                7,
+                4,
+                7,
+                1,
+                4,
+                1,
+                4,
+                7,
+                9,
+                4,
+                9,
+                6,
+                9,
+                9,
+                4,
+                8,
+                1,
+                6,
+                1,
+                6,
+                9,
+                5,
+                1,
+                2,
+                9,
+                8,
+                1,
+                7,
+                2,
+                3,
+                4,
+                1,
+                7,
+                5,
+                9,
+                6,
+                6,
+                6,
+                9,
+                6,
+                4,
+                6,
+                1,
+                9,
+                2,
+                7,
+                7,
+                5,
+                4,
+                6,
+                9,
+                9,
+                7,
+                2,
+                5,
+                8,
+                4,
+                7,
+                0,
+                1,
+                7,
+                9,
+                4,
+                9,
+                3,
+                2,
+                9,
+                6,
+                2,
+                2,
+                0,
+                8,
+                4,
+                6,
+                0,
+                5,
+                2,
+                1,
+                7,
+                0,
+                7,
+                4,
+                4,
+                9,
+                3,
+                5,
+                5,
+                2,
+                2,
+                0,
+                1,
+                6,
+                1,
+                9,
+                0,
+                4,
+                4,
+                1,
+                8,
+                4,
+                0,
+                1,
+                9,
+                2,
+                2,
+                6,
+                1,
+                2,
+                5,
+                8,
+                8
+              ]
+            }
+          },
+          "passed": true,
+          "artifact_sha256": "94a5df03f6b5e9b0c9660c63ffd56fd0b89c1c996cd0336cc0be9910e2783804"
+        },
+        "board_check": {
+          "kind": "board_check",
+          "schema_version": 1,
+          "artifact_sha256": "94a5df03f6b5e9b0c9660c63ffd56fd0b89c1c996cd0336cc0be9910e2783804",
+          "stamp_sha256": "63c23d0237744387b87acd5af2e902041cf87f2331f71b322eca1b4fccdab2c6",
+          "runtime_sha256": "11784d4a9c5bcb74288bfc78631d9bb9b35e1a5c520d208f3264fb84e7459e3f",
+          "reference_sha256": "ae4e739c794f90181741faed547c69bd4922bcd4a3e6b6e8f7abb0d4c4a36b94",
+          "outputs": {
+            "logits": {
+              "name": "logits",
+              "elements": 1280,
+              "mae": 0.00015762398411425237,
+              "rmse": 0.00019728341076948633,
+              "max_abs": 0.0006974488496780396,
+              "squared_error_peak": {
+                "sample": 18,
+                "share": 0.024782559303746263
+              },
+              "cosine": 0.9999997620117361,
+              "worst_sample": 18,
+              "worst_sample_mae": 0.0003110900172032416
+            }
+          },
+          "samples": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128
+          ],
+          "full_holdout": true,
+          "class_disagreements": [],
+          "new_errors": [],
+          "passed": true
+        },
+        "readback": {
+          "kind": "readback",
+          "schema_version": 1,
+          "target": "rk3588",
+          "artifact_sha256": "94a5df03f6b5e9b0c9660c63ffd56fd0b89c1c996cd0336cc0be9910e2783804",
+          "runtime": {
+            "kind": "runtime",
+            "api": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+            "driver": "0.8.8",
+            "artifact_sha256": "94a5df03f6b5e9b0c9660c63ffd56fd0b89c1c996cd0336cc0be9910e2783804",
+            "inputs": [
+              {
+                "dtype": "FP16",
+                "index": 0,
+                "layout": "NHWC",
+                "name": "image",
+                "quantization": "AFFINE",
+                "scale": 1,
+                "shape": [
+                  1,
+                  8,
+                  8,
+                  1
+                ],
+                "zero_point": 0
+              }
+            ],
+            "outputs": [
+              {
+                "dtype": "FP16",
+                "index": 0,
+                "layout": "UNDEFINED",
+                "name": "encoder/hidden",
+                "quantization": "AFFINE",
+                "scale": 1,
+                "shape": [
+                  1,
+                  128
+                ],
+                "zero_point": 0
+              }
+            ]
+          },
+          "passed": true,
+          "differences": []
+        },
+        "delivery": {
+          "verified": false
+        }
+      },
+      "sources": {
+        "partition": "split2/split.json",
+        "board_check": "split2-board-check.json",
+        "readback": "split2/readback.json",
+        "delivery": "stamp.json（未核验）"
+      }
+    },
+    {
+      "id": "schedule",
+      "title": "RK3588 分核 · 50 轮调度",
+      "facts": {
+        "schedule": {
+          "kind": "schedule_summary",
+          "schema_version": 1,
+          "schedule_sha256": "39f6c67d7046855fe0343506aa31a25f312e11a980ff9d5da8220d1e477e5152",
+          "runtime_sha256": "0227d4d3bfbf18dd5f6755202d4db81c2af868bd6c1c96a84da5b2199e269620",
+          "rounds": 50,
+          "jobs": [
+            {
+              "package": "stress",
+              "mask": 1,
+              "budget_ms": 2,
+              "order": 0,
+              "stamp_sha256": "9d5f3d11fb84d2b3d545a7f73aa66cb0342216c004712ba274785c99504a0ab5",
+              "load_ms": 5.742566,
+              "timeout_rounds": [],
+              "timings": [
+                {
+                  "queue_ms": 0.083416,
+                  "run_ms": 1.033948,
+                  "total_ms": 1.117364
+                },
+                {
+                  "queue_ms": 0.139415,
+                  "run_ms": 0.178207,
+                  "total_ms": 0.317622
+                },
+                {
+                  "queue_ms": 0.141165,
+                  "run_ms": 0.17179,
+                  "total_ms": 0.312955
+                },
+                {
+                  "queue_ms": 0.33308,
+                  "run_ms": 0.228372,
+                  "total_ms": 0.561452
+                },
+                {
+                  "queue_ms": 0.028,
+                  "run_ms": 0.16479,
+                  "total_ms": 0.19279
+                },
+                {
+                  "queue_ms": 0.036458,
+                  "run_ms": 0.169748,
+                  "total_ms": 0.206206
+                },
+                {
+                  "queue_ms": 0.085749,
+                  "run_ms": 0.164499,
+                  "total_ms": 0.250248
+                },
+                {
+                  "queue_ms": 0.037625,
+                  "run_ms": 0.166831,
+                  "total_ms": 0.204456
+                },
+                {
+                  "queue_ms": 0.019249,
+                  "run_ms": 0.165082,
+                  "total_ms": 0.184331
+                },
+                {
+                  "queue_ms": 0.225748,
+                  "run_ms": 0.345621,
+                  "total_ms": 0.571369
+                },
+                {
+                  "queue_ms": 0.269206,
+                  "run_ms": 0.363413,
+                  "total_ms": 0.632619
+                },
+                {
+                  "queue_ms": 0.036749,
+                  "run_ms": 0.166249,
+                  "total_ms": 0.202998
+                },
+                {
+                  "queue_ms": 0.077291,
+                  "run_ms": 0.171206,
+                  "total_ms": 0.248497
+                },
+                {
+                  "queue_ms": 0.157206,
+                  "run_ms": 0.22779,
+                  "total_ms": 0.384996
+                },
+                {
+                  "queue_ms": 0.216706,
+                  "run_ms": 0.341829,
+                  "total_ms": 0.558535
+                },
+                {
+                  "queue_ms": 0.086916,
+                  "run_ms": 0.164498,
+                  "total_ms": 0.251414
+                },
+                {
+                  "queue_ms": 0.155165,
+                  "run_ms": 0.291955,
+                  "total_ms": 0.44712
+                },
+                {
+                  "queue_ms": 0.032666,
+                  "run_ms": 0.166248,
+                  "total_ms": 0.198914
+                },
+                {
+                  "queue_ms": 0.037333,
+                  "run_ms": 0.17004,
+                  "total_ms": 0.207373
+                },
+                {
+                  "queue_ms": 0.013125,
+                  "run_ms": 0.177623,
+                  "total_ms": 0.190748
+                },
+                {
+                  "queue_ms": 0.028,
+                  "run_ms": 0.163623,
+                  "total_ms": 0.191623
+                },
+                {
+                  "queue_ms": 0.037041,
+                  "run_ms": 0.171499,
+                  "total_ms": 0.20854
+                },
+                {
+                  "queue_ms": 0.013416,
+                  "run_ms": 0.166249,
+                  "total_ms": 0.179665
+                },
+                {
+                  "queue_ms": 0.013708,
+                  "run_ms": 0.156624,
+                  "total_ms": 0.170332
+                },
+                {
+                  "queue_ms": 0.028292,
+                  "run_ms": 0.170623,
+                  "total_ms": 0.198915
+                },
+                {
+                  "queue_ms": 0.013709,
+                  "run_ms": 0.160706,
+                  "total_ms": 0.174415
+                },
+                {
+                  "queue_ms": 0.026249,
+                  "run_ms": 0.170915,
+                  "total_ms": 0.197164
+                },
+                {
+                  "queue_ms": 0.005541,
+                  "run_ms": 0.171499,
+                  "total_ms": 0.17704
+                },
+                {
+                  "queue_ms": 0.013416,
+                  "run_ms": 0.160415,
+                  "total_ms": 0.173831
+                },
+                {
+                  "queue_ms": 0.028291,
+                  "run_ms": 0.162749,
+                  "total_ms": 0.19104
+                },
+                {
+                  "queue_ms": 0.03675,
+                  "run_ms": 0.170915,
+                  "total_ms": 0.207665
+                },
+                {
+                  "queue_ms": 0.013416,
+                  "run_ms": 0.172374,
+                  "total_ms": 0.18579
+                },
+                {
+                  "queue_ms": 0.013417,
+                  "run_ms": 0.24033,
+                  "total_ms": 0.253747
+                },
+                {
+                  "queue_ms": 0.009041,
+                  "run_ms": 0.165082,
+                  "total_ms": 0.174123
+                },
+                {
+                  "queue_ms": 0.013416,
+                  "run_ms": 0.161291,
+                  "total_ms": 0.174707
+                },
+                {
+                  "queue_ms": 0.028291,
+                  "run_ms": 0.163332,
+                  "total_ms": 0.191623
+                },
+                {
+                  "queue_ms": 0.019542,
+                  "run_ms": 0.165665,
+                  "total_ms": 0.185207
+                },
+                {
+                  "queue_ms": 0.028583,
+                  "run_ms": 0.160707,
+                  "total_ms": 0.18929
+                },
+                {
+                  "queue_ms": 0.013125,
+                  "run_ms": 0.160123,
+                  "total_ms": 0.173248
+                },
+                {
+                  "queue_ms": 0.018958,
+                  "run_ms": 0.163915,
+                  "total_ms": 0.182873
+                },
+                {
+                  "queue_ms": 0.013417,
+                  "run_ms": 0.159248,
+                  "total_ms": 0.172665
+                },
+                {
+                  "queue_ms": 0.027708,
+                  "run_ms": 0.164499,
+                  "total_ms": 0.192207
+                },
+                {
+                  "queue_ms": 0.031208,
+                  "run_ms": 0.171498,
+                  "total_ms": 0.202706
+                },
+                {
+                  "queue_ms": 0.028583,
+                  "run_ms": 0.196581,
+                  "total_ms": 0.225164
+                },
+                {
+                  "queue_ms": 0.013417,
+                  "run_ms": 0.16304,
+                  "total_ms": 0.176457
+                },
+                {
+                  "queue_ms": 0.037333,
+                  "run_ms": 0.174415,
+                  "total_ms": 0.211748
+                },
+                {
+                  "queue_ms": 0.013124,
+                  "run_ms": 0.179082,
+                  "total_ms": 0.192206
+                },
+                {
+                  "queue_ms": 0.013125,
+                  "run_ms": 0.165665,
+                  "total_ms": 0.17879
+                },
+                {
+                  "queue_ms": 0.009042,
+                  "run_ms": 0.167414,
+                  "total_ms": 0.176456
+                },
+                {
+                  "queue_ms": 0.013416,
+                  "run_ms": 0.180832,
+                  "total_ms": 0.194248
+                }
+              ],
+              "mean_queue_ms": 0.05629686,
+              "p95_total_ms": 0.571369,
+              "max_total_ms": 1.117364
+            },
+            {
+              "package": "energy",
+              "mask": 2,
+              "budget_ms": 2,
+              "order": 1,
+              "stamp_sha256": "0418d71bf4dbdec0c07bd944f727abe51bf9588b4593b44d7f0752591f49f0e0",
+              "load_ms": 7.536006,
+              "timeout_rounds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                7,
+                9,
+                10,
+                11,
+                14,
+                15,
+                16,
+                17,
+                26,
+                29,
+                30,
+                32,
+                36,
+                38,
+                42
+              ],
+              "timings": [
+                {
+                  "queue_ms": 0.072625,
+                  "run_ms": 2.86122,
+                  "total_ms": 2.933845
+                },
+                {
+                  "queue_ms": 0.129498,
+                  "run_ms": 2.118645,
+                  "total_ms": 2.248143
+                },
+                {
+                  "queue_ms": 0.130665,
+                  "run_ms": 1.929355,
+                  "total_ms": 2.06002
+                },
+                {
+                  "queue_ms": 0.321997,
+                  "run_ms": 1.928771,
+                  "total_ms": 2.250768
+                },
+                {
+                  "queue_ms": 0.019542,
+                  "run_ms": 2.016271,
+                  "total_ms": 2.035813
+                },
+                {
+                  "queue_ms": 0.026833,
+                  "run_ms": 1.927897,
+                  "total_ms": 1.95473
+                },
+                {
+                  "queue_ms": 0.126291,
+                  "run_ms": 1.990021,
+                  "total_ms": 2.116312
+                },
+                {
+                  "queue_ms": 0.026541,
+                  "run_ms": 1.946855,
+                  "total_ms": 1.973396
+                },
+                {
+                  "queue_ms": 0.027708,
+                  "run_ms": 1.981854,
+                  "total_ms": 2.009562
+                },
+                {
+                  "queue_ms": 0.188998,
+                  "run_ms": 1.921772,
+                  "total_ms": 2.11077
+                },
+                {
+                  "queue_ms": 0.234498,
+                  "run_ms": 1.937813,
+                  "total_ms": 2.172311
+                },
+                {
+                  "queue_ms": 0.027124,
+                  "run_ms": 1.930522,
+                  "total_ms": 1.957646
+                },
+                {
+                  "queue_ms": 0.036166,
+                  "run_ms": 1.922064,
+                  "total_ms": 1.95823
+                },
+                {
+                  "queue_ms": 0.142623,
+                  "run_ms": 2.000813,
+                  "total_ms": 2.143436
+                },
+                {
+                  "queue_ms": 0.184039,
+                  "run_ms": 1.936939,
+                  "total_ms": 2.120978
+                },
+                {
+                  "queue_ms": 0.128041,
+                  "run_ms": 1.999646,
+                  "total_ms": 2.127687
+                },
+                {
+                  "queue_ms": 0.14029,
+                  "run_ms": 1.945397,
+                  "total_ms": 2.085687
+                },
+                {
+                  "queue_ms": 0.027708,
+                  "run_ms": 1.931105,
+                  "total_ms": 1.958813
+                },
+                {
+                  "queue_ms": 0.026833,
+                  "run_ms": 1.92848,
+                  "total_ms": 1.955313
+                },
+                {
+                  "queue_ms": 0.007583,
+                  "run_ms": 1.967855,
+                  "total_ms": 1.975438
+                },
+                {
+                  "queue_ms": 0.019542,
+                  "run_ms": 1.929938,
+                  "total_ms": 1.94948
+                },
+                {
+                  "queue_ms": 0.027125,
+                  "run_ms": 1.950063,
+                  "total_ms": 1.977188
+                },
+                {
+                  "queue_ms": 0.007875,
+                  "run_ms": 1.971938,
+                  "total_ms": 1.979813
+                },
+                {
+                  "queue_ms": 0.007875,
+                  "run_ms": 1.975146,
+                  "total_ms": 1.983021
+                },
+                {
+                  "queue_ms": 0.019542,
+                  "run_ms": 1.931688,
+                  "total_ms": 1.95123
+                },
+                {
+                  "queue_ms": 0.007584,
+                  "run_ms": 2.002854,
+                  "total_ms": 2.010438
+                },
+                {
+                  "queue_ms": 0.030333,
+                  "run_ms": 1.94773,
+                  "total_ms": 1.978063
+                },
+                {
+                  "queue_ms": 0.013416,
+                  "run_ms": 1.929356,
+                  "total_ms": 1.942772
+                },
+                {
+                  "queue_ms": 0.007875,
+                  "run_ms": 2.026187,
+                  "total_ms": 2.034062
+                },
+                {
+                  "queue_ms": 0.019833,
+                  "run_ms": 1.985063,
+                  "total_ms": 2.004896
+                },
+                {
+                  "queue_ms": 0.026833,
+                  "run_ms": 1.948022,
+                  "total_ms": 1.974855
+                },
+                {
+                  "queue_ms": 0.007583,
+                  "run_ms": 1.994105,
+                  "total_ms": 2.001688
+                },
+                {
+                  "queue_ms": 0.007583,
+                  "run_ms": 1.978063,
+                  "total_ms": 1.985646
+                },
+                {
+                  "queue_ms": 0.004083,
+                  "run_ms": 1.927022,
+                  "total_ms": 1.931105
+                },
+                {
+                  "queue_ms": 0.007875,
+                  "run_ms": 1.936063,
+                  "total_ms": 1.943938
+                },
+                {
+                  "queue_ms": 0.019833,
+                  "run_ms": 2.040187,
+                  "total_ms": 2.06002
+                },
+                {
+                  "queue_ms": 0.028,
+                  "run_ms": 1.926438,
+                  "total_ms": 1.954438
+                },
+                {
+                  "queue_ms": 0.019833,
+                  "run_ms": 2.051271,
+                  "total_ms": 2.071104
+                },
+                {
+                  "queue_ms": 0.007583,
+                  "run_ms": 1.975438,
+                  "total_ms": 1.983021
+                },
+                {
+                  "queue_ms": 0.027708,
+                  "run_ms": 1.92848,
+                  "total_ms": 1.956188
+                },
+                {
+                  "queue_ms": 0.007584,
+                  "run_ms": 1.93723,
+                  "total_ms": 1.944814
+                },
+                {
+                  "queue_ms": 0.019542,
+                  "run_ms": 2.035812,
+                  "total_ms": 2.055354
+                },
+                {
+                  "queue_ms": 0.026833,
+                  "run_ms": 1.951521,
+                  "total_ms": 1.978354
+                },
+                {
+                  "queue_ms": 0.019833,
+                  "run_ms": 1.976313,
+                  "total_ms": 1.996146
+                },
+                {
+                  "queue_ms": 0.007875,
+                  "run_ms": 1.976605,
+                  "total_ms": 1.98448
+                },
+                {
+                  "queue_ms": 0.027125,
+                  "run_ms": 1.95298,
+                  "total_ms": 1.980105
+                },
+                {
+                  "queue_ms": 0.007583,
+                  "run_ms": 1.941313,
+                  "total_ms": 1.948896
+                },
+                {
+                  "queue_ms": 0.007584,
+                  "run_ms": 1.978938,
+                  "total_ms": 1.986522
+                },
+                {
+                  "queue_ms": 0.004083,
+                  "run_ms": 1.925272,
+                  "total_ms": 1.929355
+                },
+                {
+                  "queue_ms": 0.007874,
+                  "run_ms": 1.938397,
+                  "total_ms": 1.946271
+                }
+              ],
+              "mean_queue_ms": 0.04958866,
+              "p95_total_ms": 2.248143,
+              "max_total_ms": 2.933845
+            }
+          ],
+          "overlap": false,
+          "timeouts": 20
+        },
+        "delivery": {
+          "verified": false
+        }
+      },
+      "sources": {
+        "schedule": "schedule-summary.json",
+        "delivery": "stamp.json（未核验）"
+      }
+    },
+    {
+      "id": "same",
+      "title": "RK3588 同核 · 50 轮调度",
+      "facts": {
+        "schedule": {
+          "kind": "schedule_summary",
+          "schema_version": 1,
+          "schedule_sha256": "e6ea84da8fd17ae468fbeb744d569c0d34dc5539d112a48e291dc2fb17f7de6d",
+          "runtime_sha256": "73d9e279b8d7930fe33b5e273dbddd899d5d577b13de2e28084dd05571ad7da5",
+          "rounds": 50,
+          "jobs": [
+            {
+              "package": "stress",
+              "mask": 1,
+              "budget_ms": 2,
+              "order": 0,
+              "stamp_sha256": "9d5f3d11fb84d2b3d545a7f73aa66cb0342216c004712ba274785c99504a0ab5",
+              "load_ms": 6.125687,
+              "timeout_rounds": [],
+              "timings": [
+                {
+                  "queue_ms": 0.091582,
+                  "run_ms": 0.866533,
+                  "total_ms": 0.958115
+                },
+                {
+                  "queue_ms": 0.140873,
+                  "run_ms": 0.263956,
+                  "total_ms": 0.404829
+                },
+                {
+                  "queue_ms": 0.139415,
+                  "run_ms": 0.240331,
+                  "total_ms": 0.379746
+                },
+                {
+                  "queue_ms": 0.088083,
+                  "run_ms": 0.240039,
+                  "total_ms": 0.328122
+                },
+                {
+                  "queue_ms": 0.084875,
+                  "run_ms": 0.235372,
+                  "total_ms": 0.320247
+                },
+                {
+                  "queue_ms": 0.032666,
+                  "run_ms": 0.174415,
+                  "total_ms": 0.207081
+                },
+                {
+                  "queue_ms": 0.032666,
+                  "run_ms": 0.176748,
+                  "total_ms": 0.209414
+                },
+                {
+                  "queue_ms": 0.269498,
+                  "run_ms": 0.177914,
+                  "total_ms": 0.447412
+                },
+                {
+                  "queue_ms": 0.079624,
+                  "run_ms": 0.179957,
+                  "total_ms": 0.259581
+                },
+                {
+                  "queue_ms": 0.368372,
+                  "run_ms": 0.323455,
+                  "total_ms": 0.691827
+                },
+                {
+                  "queue_ms": 0.388788,
+                  "run_ms": 0.230997,
+                  "total_ms": 0.619785
+                },
+                {
+                  "queue_ms": 0.205331,
+                  "run_ms": 0.32783,
+                  "total_ms": 0.533161
+                },
+                {
+                  "queue_ms": 0.019542,
+                  "run_ms": 0.174415,
+                  "total_ms": 0.193957
+                },
+                {
+                  "queue_ms": 0.01925,
+                  "run_ms": 0.172956,
+                  "total_ms": 0.192206
+                },
+                {
+                  "queue_ms": 0.140582,
+                  "run_ms": 0.236539,
+                  "total_ms": 0.377121
+                },
+                {
+                  "queue_ms": 0.224873,
+                  "run_ms": 0.343871,
+                  "total_ms": 0.568744
+                },
+                {
+                  "queue_ms": 0.032083,
+                  "run_ms": 0.174124,
+                  "total_ms": 0.206207
+                },
+                {
+                  "queue_ms": 0.026542,
+                  "run_ms": 0.174706,
+                  "total_ms": 0.201248
+                },
+                {
+                  "queue_ms": 0.139707,
+                  "run_ms": 0.176457,
+                  "total_ms": 0.316164
+                },
+                {
+                  "queue_ms": 0.214957,
+                  "run_ms": 0.330746,
+                  "total_ms": 0.545703
+                },
+                {
+                  "queue_ms": 0.203873,
+                  "run_ms": 0.358163,
+                  "total_ms": 0.562036
+                },
+                {
+                  "queue_ms": 0.278539,
+                  "run_ms": 0.230123,
+                  "total_ms": 0.508662
+                },
+                {
+                  "queue_ms": 0.02975,
+                  "run_ms": 0.177915,
+                  "total_ms": 0.207665
+                },
+                {
+                  "queue_ms": 0.039374,
+                  "run_ms": 0.176457,
+                  "total_ms": 0.215831
+                },
+                {
+                  "queue_ms": 0.028875,
+                  "run_ms": 0.171498,
+                  "total_ms": 0.200373
+                },
+                {
+                  "queue_ms": 0.296914,
+                  "run_ms": 0.250247,
+                  "total_ms": 0.547161
+                },
+                {
+                  "queue_ms": 0.02975,
+                  "run_ms": 0.170915,
+                  "total_ms": 0.200665
+                },
+                {
+                  "queue_ms": 0.02975,
+                  "run_ms": 0.16829,
+                  "total_ms": 0.19804
+                },
+                {
+                  "queue_ms": 0.030625,
+                  "run_ms": 0.169457,
+                  "total_ms": 0.200082
+                },
+                {
+                  "queue_ms": 0.231581,
+                  "run_ms": 0.347955,
+                  "total_ms": 0.579536
+                },
+                {
+                  "queue_ms": 0.028292,
+                  "run_ms": 0.174414,
+                  "total_ms": 0.202706
+                },
+                {
+                  "queue_ms": 0.236247,
+                  "run_ms": 0.354663,
+                  "total_ms": 0.59091
+                },
+                {
+                  "queue_ms": 0.030333,
+                  "run_ms": 0.173832,
+                  "total_ms": 0.204165
+                },
+                {
+                  "queue_ms": 0.304789,
+                  "run_ms": 0.233039,
+                  "total_ms": 0.537828
+                },
+                {
+                  "queue_ms": 0.156623,
+                  "run_ms": 0.237415,
+                  "total_ms": 0.394038
+                },
+                {
+                  "queue_ms": 0.029458,
+                  "run_ms": 0.166831,
+                  "total_ms": 0.196289
+                },
+                {
+                  "queue_ms": 0.030041,
+                  "run_ms": 0.16829,
+                  "total_ms": 0.198331
+                },
+                {
+                  "queue_ms": 0.005834,
+                  "run_ms": 0.180248,
+                  "total_ms": 0.186082
+                },
+                {
+                  "queue_ms": 0.155457,
+                  "run_ms": 0.241498,
+                  "total_ms": 0.396955
+                },
+                {
+                  "queue_ms": 0.029749,
+                  "run_ms": 0.179665,
+                  "total_ms": 0.209414
+                },
+                {
+                  "queue_ms": 0.029166,
+                  "run_ms": 0.166249,
+                  "total_ms": 0.195415
+                },
+                {
+                  "queue_ms": 0.079041,
+                  "run_ms": 0.175582,
+                  "total_ms": 0.254623
+                },
+                {
+                  "queue_ms": 0.013417,
+                  "run_ms": 0.166831,
+                  "total_ms": 0.180248
+                },
+                {
+                  "queue_ms": 0.013417,
+                  "run_ms": 0.160706,
+                  "total_ms": 0.174123
+                },
+                {
+                  "queue_ms": 0.013708,
+                  "run_ms": 0.165665,
+                  "total_ms": 0.179373
+                },
+                {
+                  "queue_ms": 0.028583,
+                  "run_ms": 0.22079,
+                  "total_ms": 0.249373
+                },
+                {
+                  "queue_ms": 0.009916,
+                  "run_ms": 0.172957,
+                  "total_ms": 0.182873
+                },
+                {
+                  "queue_ms": 0.013416,
+                  "run_ms": 0.165373,
+                  "total_ms": 0.178789
+                },
+                {
+                  "queue_ms": 0.013417,
+                  "run_ms": 0.223122,
+                  "total_ms": 0.236539
+                },
+                {
+                  "queue_ms": 0.013417,
+                  "run_ms": 0.288163,
+                  "total_ms": 0.30158
+                }
+              ],
+              "mean_queue_ms": 0.10345322,
+              "p95_total_ms": 0.619785,
+              "max_total_ms": 0.958115
+            },
+            {
+              "package": "energy",
+              "mask": 1,
+              "budget_ms": 2,
+              "order": 1,
+              "stamp_sha256": "0418d71bf4dbdec0c07bd944f727abe51bf9588b4593b44d7f0752591f49f0e0",
+              "load_ms": 6.934887,
+              "timeout_rounds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31,
+                32,
+                33,
+                34,
+                35,
+                36,
+                37,
+                38,
+                39,
+                40,
+                41,
+                42,
+                43,
+                44,
+                45,
+                46,
+                47,
+                48,
+                49,
+                50
+              ],
+              "timings": [
+                {
+                  "queue_ms": 1.062822,
+                  "run_ms": 2.490808,
+                  "total_ms": 3.55363
+                },
+                {
+                  "queue_ms": 0.429037,
+                  "run_ms": 1.957646,
+                  "total_ms": 2.386683
+                },
+                {
+                  "queue_ms": 0.405995,
+                  "run_ms": 1.917981,
+                  "total_ms": 2.323976
+                },
+                {
+                  "queue_ms": 0.359621,
+                  "run_ms": 1.905439,
+                  "total_ms": 2.26506
+                },
+                {
+                  "queue_ms": 0.349997,
+                  "run_ms": 1.913605,
+                  "total_ms": 2.263602
+                },
+                {
+                  "queue_ms": 0.235956,
+                  "run_ms": 1.952104,
+                  "total_ms": 2.18806
+                },
+                {
+                  "queue_ms": 0.238872,
+                  "run_ms": 1.910106,
+                  "total_ms": 2.148978
+                },
+                {
+                  "queue_ms": 0.47687,
+                  "run_ms": 1.910981,
+                  "total_ms": 2.387851
+                },
+                {
+                  "queue_ms": 0.339497,
+                  "run_ms": 1.992354,
+                  "total_ms": 2.331851
+                },
+                {
+                  "queue_ms": 0.740243,
+                  "run_ms": 1.95123,
+                  "total_ms": 2.691473
+                },
+                {
+                  "queue_ms": 0.648952,
+                  "run_ms": 1.906897,
+                  "total_ms": 2.555849
+                },
+                {
+                  "queue_ms": 0.577786,
+                  "run_ms": 1.942772,
+                  "total_ms": 2.520558
+                },
+                {
+                  "queue_ms": 0.222248,
+                  "run_ms": 1.913605,
+                  "total_ms": 2.135853
+                },
+                {
+                  "queue_ms": 0.219915,
+                  "run_ms": 2.270893,
+                  "total_ms": 2.490808
+                },
+                {
+                  "queue_ms": 0.405704,
+                  "run_ms": 1.911856,
+                  "total_ms": 2.31756
+                },
+                {
+                  "queue_ms": 0.599077,
+                  "run_ms": 1.914481,
+                  "total_ms": 2.513558
+                },
+                {
+                  "queue_ms": 0.234206,
+                  "run_ms": 1.953855,
+                  "total_ms": 2.188061
+                },
+                {
+                  "queue_ms": 0.229831,
+                  "run_ms": 1.914189,
+                  "total_ms": 2.14402
+                },
+                {
+                  "queue_ms": 0.343872,
+                  "run_ms": 1.911564,
+                  "total_ms": 2.255436
+                },
+                {
+                  "queue_ms": 0.589161,
+                  "run_ms": 1.936355,
+                  "total_ms": 2.525516
+                },
+                {
+                  "queue_ms": 0.660035,
+                  "run_ms": 1.946272,
+                  "total_ms": 2.606307
+                },
+                {
+                  "queue_ms": 0.54162,
+                  "run_ms": 1.956771,
+                  "total_ms": 2.498391
+                },
+                {
+                  "queue_ms": 0.235956,
+                  "run_ms": 1.918855,
+                  "total_ms": 2.154811
+                },
+                {
+                  "queue_ms": 0.243247,
+                  "run_ms": 1.933439,
+                  "total_ms": 2.176686
+                },
+                {
+                  "queue_ms": 0.227206,
+                  "run_ms": 1.917105,
+                  "total_ms": 2.144311
+                },
+                {
+                  "queue_ms": 0.583327,
+                  "run_ms": 1.934605,
+                  "total_ms": 2.517932
+                },
+                {
+                  "queue_ms": 0.228081,
+                  "run_ms": 1.921189,
+                  "total_ms": 2.14927
+                },
+                {
+                  "queue_ms": 0.224581,
+                  "run_ms": 1.915356,
+                  "total_ms": 2.139937
+                },
+                {
+                  "queue_ms": 0.227498,
+                  "run_ms": 1.913897,
+                  "total_ms": 2.141395
+                },
+                {
+                  "queue_ms": 0.624452,
+                  "run_ms": 1.927897,
+                  "total_ms": 2.552349
+                },
+                {
+                  "queue_ms": 0.230123,
+                  "run_ms": 1.911855,
+                  "total_ms": 2.141978
+                },
+                {
+                  "queue_ms": 0.635535,
+                  "run_ms": 1.992354,
+                  "total_ms": 2.627889
+                },
+                {
+                  "queue_ms": 0.231873,
+                  "run_ms": 1.91273,
+                  "total_ms": 2.144603
+                },
+                {
+                  "queue_ms": 0.566411,
+                  "run_ms": 1.908647,
+                  "total_ms": 2.475058
+                },
+                {
+                  "queue_ms": 0.426121,
+                  "run_ms": 1.999937,
+                  "total_ms": 2.426058
+                },
+                {
+                  "queue_ms": 0.224872,
+                  "run_ms": 2.037854,
+                  "total_ms": 2.262726
+                },
+                {
+                  "queue_ms": 0.227206,
+                  "run_ms": 1.973688,
+                  "total_ms": 2.200894
+                },
+                {
+                  "queue_ms": 0.21379,
+                  "run_ms": 1.910689,
+                  "total_ms": 2.124479
+                },
+                {
+                  "queue_ms": 0.429038,
+                  "run_ms": 2.040479,
+                  "total_ms": 2.469517
+                },
+                {
+                  "queue_ms": 0.235956,
+                  "run_ms": 1.922938,
+                  "total_ms": 2.158894
+                },
+                {
+                  "queue_ms": 0.221373,
+                  "run_ms": 1.920605,
+                  "total_ms": 2.141978
+                },
+                {
+                  "queue_ms": 0.282622,
+                  "run_ms": 1.909814,
+                  "total_ms": 2.192436
+                },
+                {
+                  "queue_ms": 0.207956,
+                  "run_ms": 1.923522,
+                  "total_ms": 2.131478
+                },
+                {
+                  "queue_ms": 0.202123,
+                  "run_ms": 1.959105,
+                  "total_ms": 2.161228
+                },
+                {
+                  "queue_ms": 0.20854,
+                  "run_ms": 1.905147,
+                  "total_ms": 2.113687
+                },
+                {
+                  "queue_ms": 0.32783,
+                  "run_ms": 1.969313,
+                  "total_ms": 2.297143
+                },
+                {
+                  "queue_ms": 0.210289,
+                  "run_ms": 1.983022,
+                  "total_ms": 2.193311
+                },
+                {
+                  "queue_ms": 0.207664,
+                  "run_ms": 1.960563,
+                  "total_ms": 2.168227
+                },
+                {
+                  "queue_ms": 0.265414,
+                  "run_ms": 1.914189,
+                  "total_ms": 2.179603
+                },
+                {
+                  "queue_ms": 0.331038,
+                  "run_ms": 1.966688,
+                  "total_ms": 2.297726
+                }
+              ],
+              "mean_queue_ms": 0.36782878,
+              "p95_total_ms": 2.627889,
+              "max_total_ms": 3.55363
+            }
+          ],
+          "overlap": true,
+          "timeouts": 50
+        },
+        "delivery": {
+          "verified": false
+        }
+      },
+      "sources": {
+        "schedule": "same-summary.json",
+        "delivery": "stamp.json（未核验）"
+      }
+    },
+    {
+      "id": "qwen",
+      "title": "Qwen2.5 0.5B · 留出问答",
+      "facts": {
+        "rkllm": {
+          "kind": "rkllm",
+          "schema_version": 1,
+          "version": "1.3.1",
+          "model": "Qwen2.5-0.5B-Instruct",
+          "model_sha256": "74bf6dd08049d862b3bd56ac2a84a8e1980ae93acfad71612a9ea00548e887b7",
+          "reference_sha256": "74bf6dd08049d862b3bd56ac2a84a8e1980ae93acfad71612a9ea00548e887b7",
+          "datasets": {
+            "calibration": {
+              "samples": 12,
+              "removed": 0,
+              "sha256": "7385c6f44908124c0ec4ea6594e94435f68997d5ca5ab80261726e9b4a5d31d6"
+            },
+            "holdout": {
+              "samples": 8,
+              "removed": 0,
+              "sha256": "86b24226a7db1595a8d13d37fe9ddb29cb900cd826dd600a03a4c788a9a6997d"
+            }
+          },
+          "budget": 2,
+          "requested_rates": [
+            0.0,
+            0.5
+          ],
+          "limits": {
+            "max_perplexity": 60.0,
+            "min_token_agreement": 0.94
+          },
+          "reference": "Hugging Face float32 CPU",
+          "backend": "RKLLM get_logits PC",
+          "trials": [
+            {
+              "id": "L00",
+              "recipe": {
+                "target": "rk3588",
+                "quantized_dtype": "w8a8",
+                "num_npu_core": 3,
+                "max_context": 512,
+                "format": "huggingface",
+                "quantized_algorithm": "normal",
+                "optimization_level": 1,
+                "hybrid_rate": 0.0
+              },
+              "artifact_sha256": "e70f3884350c18cd28819b1b3571a73bb9db82267ab306e7ce74fb0a804292f2",
+              "scores": [
+                {
+                  "tokens": 16,
+                  "matches": 12,
+                  "float_nll": 48.05826187133789,
+                  "quantized_nll": 52.778438568115234
+                },
+                {
+                  "tokens": 16,
+                  "matches": 13,
+                  "float_nll": 81.6116714477539,
+                  "quantized_nll": 81.93515014648438
+                },
+                {
+                  "tokens": 16,
+                  "matches": 12,
+                  "float_nll": 48.27019500732422,
+                  "quantized_nll": 47.75107192993164
+                },
+                {
+                  "tokens": 18,
+                  "matches": 15,
+                  "float_nll": 65.13455200195312,
+                  "quantized_nll": 68.09410858154297
+                },
+                {
+                  "tokens": 13,
+                  "matches": 12,
+                  "float_nll": 61.003211975097656,
+                  "quantized_nll": 66.40545654296875
+                },
+                {
+                  "tokens": 14,
+                  "matches": 14,
+                  "float_nll": 53.619483947753906,
+                  "quantized_nll": 56.14741134643555
+                },
+                {
+                  "tokens": 19,
+                  "matches": 16,
+                  "float_nll": 80.5650634765625,
+                  "quantized_nll": 83.15121459960938
+                },
+                {
+                  "tokens": 17,
+                  "matches": 14,
+                  "float_nll": 63.88900375366211,
+                  "quantized_nll": 64.04476928710938
+                }
+              ],
+              "tokens": 129,
+              "matches": 108,
+              "float_perplexity": 49.040517721220915,
+              "perplexity": 56.452095478363674,
+              "token_agreement": 0.8372093023255814,
+              "failures": [
+                "min_token_agreement"
+              ],
+              "passed": false
+            },
+            {
+              "id": "L01",
+              "recipe": {
+                "target": "rk3588",
+                "quantized_dtype": "w8a8",
+                "num_npu_core": 3,
+                "max_context": 512,
+                "format": "huggingface",
+                "quantized_algorithm": "normal",
+                "optimization_level": 1,
+                "hybrid_rate": 0.5
+              },
+              "artifact_sha256": "ae2221faf59e83b4f5f7629f906e6866eac1c971d42f738f1dbc51fb8c2bc198",
+              "scores": [
+                {
+                  "tokens": 16,
+                  "matches": 14,
+                  "float_nll": 48.05826187133789,
+                  "quantized_nll": 48.461395263671875
+                },
+                {
+                  "tokens": 16,
+                  "matches": 14,
+                  "float_nll": 81.6116714477539,
+                  "quantized_nll": 81.6668701171875
+                },
+                {
+                  "tokens": 16,
+                  "matches": 15,
+                  "float_nll": 48.27019500732422,
+                  "quantized_nll": 49.447120666503906
+                },
+                {
+                  "tokens": 18,
+                  "matches": 18,
+                  "float_nll": 65.13455200195312,
+                  "quantized_nll": 66.73285675048828
+                },
+                {
+                  "tokens": 13,
+                  "matches": 11,
+                  "float_nll": 61.003211975097656,
+                  "quantized_nll": 60.969608306884766
+                },
+                {
+                  "tokens": 14,
+                  "matches": 14,
+                  "float_nll": 53.619483947753906,
+                  "quantized_nll": 50.961463928222656
+                },
+                {
+                  "tokens": 19,
+                  "matches": 18,
+                  "float_nll": 80.5650634765625,
+                  "quantized_nll": 82.85943603515625
+                },
+                {
+                  "tokens": 17,
+                  "matches": 13,
+                  "float_nll": 63.88900375366211,
+                  "quantized_nll": 67.04946899414062
+                }
+              ],
+              "tokens": 129,
+              "matches": 117,
+              "float_perplexity": 49.040517721220915,
+              "perplexity": 51.37406580746125,
+              "token_agreement": 0.9069767441860465,
+              "failures": [
+                "min_token_agreement"
+              ],
+              "passed": false
+            }
+          ],
+          "accepted": [],
+          "recommendation": "rejected",
+          "skipped": 0,
+          "board": {
+            "kind": "rkllm_board",
+            "trial": "L01",
+            "source_sha256": "25b7a9643c8b866eb1023690485d546dd7a4ca2a70492982cab61b95b3202bf5",
+            "artifact_sha256": "ae2221faf59e83b4f5f7629f906e6866eac1c971d42f738f1dbc51fb8c2bc198",
+            "log_sha256": "1957373724e7c94fcfc1d11f977fc47d785e395bec95f743eb9d321ce69eb92f",
+            "runtime_sha256": "36dcb56ff56a9c5b71a5b972223bb1ceae5e5ef6901dbdc7de802d68d175b5f7",
+            "errors": 31277,
+            "valid": false,
+            "driver": "0.8.8",
+            "reason": "runtime_error"
+          },
+          "preview": {
+            "kind": "rkllm_preview",
+            "schema_version": 1,
+            "source_sha256": "25b7a9643c8b866eb1023690485d546dd7a4ca2a70492982cab61b95b3202bf5",
+            "preview": true,
+            "limits": {
+              "max_perplexity": 60,
+              "min_token_agreement": 0.9
+            },
+            "trials": [
+              {
+                "id": "L00",
+                "tokens": 129,
+                "matches": 108,
+                "float_perplexity": 49.040517721220915,
+                "perplexity": 56.452095478363674,
+                "token_agreement": 0.8372093023255814,
+                "failures": [
+                  "min_token_agreement"
+                ],
+                "passed": false
+              },
+              {
+                "id": "L01",
+                "tokens": 129,
+                "matches": 117,
+                "float_perplexity": 49.040517721220915,
+                "perplexity": 51.37406580746125,
+                "token_agreement": 0.9069767441860465,
+                "failures": [],
+                "passed": true
+              }
+            ]
+          }
+        },
+        "delivery": {
+          "verified": false
+        }
+      },
+      "sources": {
+        "rkllm": "rkllm.json",
+        "delivery": "stamp.json（未核验）"
+      }
+    }
+  ]
+}

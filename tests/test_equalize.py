@@ -130,3 +130,53 @@ def test_equalization_refuses_external_data_and_custom_domains():
     model.graph.initializer[0].data_location = TensorProto.EXTERNAL
     with pytest.raises(ValueError, match="内置权重"):
         equalize.balance_graph(model)
+
+
+def test_missing_absorption_in_next_layer_blocks_sdk_before_ptq(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("onnxruntime")
+    from rknn_bridge import assessment
+    from rknn_bridge.recipe import write_json_new
+
+    original = network()
+    source, manifest, _ = fixture_paths(tmp_path, original)
+    bad, _ = equalize.balance_graph(original)
+    # Deliberately restore only the second Gemm weight. The first layer still
+    # applies its new scale, so this catches the exact missing-absorption fault.
+    original_w = next(t for t in original.graph.initializer if t.name == "w1")
+    next(t for t in bad.graph.initializer if t.name == "w1").CopyFrom(original_w)
+    onnx.save(bad, tmp_path / "broken.onnx")
+    recipe = write_json_new(tmp_path / "bad.json", {
+        "schema_version": 1, "model": "broken.onnx", "dataset": "val.txt",
+        "target": "rk3588", "quant_mode": "ptq",
+    })
+    monkeypatch.setattr(assessment, "worker_result", lambda *a, **kw: pytest.fail("compiled bad weights"))
+    output = tmp_path / "result.json"
+    assert cli.main(["evaluate", str(recipe), "--validation", str(manifest), "--original-onnx", str(source),
+                     "-o", str(output)]) == 1
+    assert "浮点漂移" in capsys.readouterr().err
+    assert not output.exists()
+
+
+def test_floating_gate_is_absolute_and_uses_every_sample(tmp_path):
+    pytest.importorskip("onnxruntime")
+    from rknn_bridge.inspect_model import inspect_model
+
+    model = network()
+    path, _, _ = fixture_paths(tmp_path, model)
+    changed, _ = equalize.balance_graph(model)
+    proof = equalize.verify_outputs(model, changed, inspect_model(path)["inputs"],
+                                    [[tmp_path / f"{i}.npy"] for i in (0, 1)])
+    assert proof["limit"] == 1e-5 and proof["rows"] == 2
+    assert proof["max_abs_error"] == 0 and proof["metrics"][0]["rmse"] == 0
+
+
+def test_changed_equalized_weights_rejected_by_planner(tmp_path):
+    from rknn_bridge.plan import make_plan
+    path, manifest, _ = fixture_paths(tmp_path, network())
+    dest = tmp_path / "balanced"
+    equalize.equalize(path, manifest, dest)
+    model = dest / "equalized.onnx"
+    make_plan(model, "rk3588", [], manifest, mode="ptq")
+    model.write_bytes(path.read_bytes())
+    with pytest.raises(ValueError, match="均衡模型"):
+        make_plan(model, "rk3588", [], manifest, mode="ptq")

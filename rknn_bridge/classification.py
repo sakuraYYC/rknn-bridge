@@ -44,6 +44,23 @@ def _comparison(truth, before, after):
             "top1_delta": (len(rescued) - len(regressed)) / len(truth)}
 
 
+def new_errors(data):
+    """Identity is the one-based position in the fingerprinted input manifest."""
+    groups, samples = {}, []
+    for i, (truth, fp, quant) in enumerate(zip(data["truth"], data["reference"], data["candidate"], strict=True), 1):
+        if truth == fp and fp != quant:
+            groups.setdefault((fp, quant), []).append(i)
+            samples.append(i)
+    return {"count": len(samples), "samples": samples,
+            "pairs": [{"float": fp, "quantized": quant, "samples": ids}
+                      for (fp, quant), ids in sorted(groups.items())]}
+
+
+def prediction_rows(data):
+    return [{"sample": i, "truth": y, "float": a, "quantized": b}
+            for i, (y, a, b) in enumerate(zip(data["truth"], data["reference"], data["candidate"], strict=True), 1)]
+
+
 def _recalls(data, keys):
     """Group by true label. Never allocate a dense matrix from an imported class count."""
     truth, reference, candidate = data["truth"], data["reference"], data["candidate"]
@@ -86,6 +103,7 @@ def summarize(data, samples, baseline):
         "output": data["output"], "classes": data["classes"], "correct": correct,
         "top1": {k: v / samples for k, v in correct.items()},
         "per_class": _recalls(data, keys[1:]),
+        "new_errors": new_errors(data),
         **{"vs_" + k: _comparison(truth, data[k], data["candidate"]) for k in keys if k in ("baseline", "reference")},
     }
 
@@ -99,4 +117,7 @@ def attach(report, name, labels):
         if current["reference"] != prior["reference"] or current["classes"] != prior["classes"]:
             raise ValueError("两次 ONNX 分类结果不一致，请检查输入和随机算子。")
         data["baseline"] = prior["observed"]
-    report["classification"] = {**data, **summarize(data, report["candidate"]["samples"], "baseline" in report)}
+    stats = summarize(data, report["candidate"]["samples"], "baseline" in report)
+    report["classification"] = {**data, **stats, "predictions": prediction_rows(data)}
+    report["classification_gate"] = {"max_new_errors": 0,
+                                     "status": "rejected" if stats["new_errors"]["count"] else "passed"}

@@ -12,6 +12,10 @@ from pathlib import Path
 PACKAGE = Path(__file__).resolve().parent
 
 
+class GraphImportError(RuntimeError):
+    """The SDK failed to import/calibrate a source graph before evaluating any trial."""
+
+
 def ensure_image(plan):
     if not shutil.which("docker"):
         raise RuntimeError("转换需要 Docker CLI 和 Linux 容器引擎。inspect 和 plan 可直接使用。")
@@ -60,6 +64,12 @@ def worker_result(plan, samples, parent, filename, *, validation_dir=None):
                   (PACKAGE / "worker.py", "/bridge/worker.py", "ro"),
                   (job_dir, "/job", "ro"), (result_dir, "/out", "rw")]
         if validation_dir is not None:
+            if "partition" in plan:
+                for component in ("full.onnx", "tail.onnx"):
+                    shares.append((Path(plan["model"]).with_name(component), "/input/" + component, "ro"))
+            if plan.get("original_model"):
+                job["original_model"] = "/input/original.onnx"
+                shares.append((plan["original_model"], job["original_model"], "ro"))
             job["validation_dataset"] = "/validation/validation.txt"
             shares.extend([(PACKAGE / "sdk_evaluate.py", "/bridge/sdk_evaluate.py", "ro"),
                            (validation_dir, "/validation", "ro")])
@@ -75,7 +85,13 @@ def worker_result(plan, samples, parent, filename, *, validation_dir=None):
             command.extend(["--volume", f"{source}:{target}:{mode}"])
         command.extend(["--entrypoint", "python3", plan["image"],
                         "/bridge/worker.py", "/job/job.json"])
-        subprocess.run(command, check=True, stdout=sys.stderr)
+        try:
+            subprocess.run(command, check=True, stdout=sys.stderr)
+        except subprocess.CalledProcessError as exc:
+            marker = result_dir / "import-failed"
+            if plan.get("operation") == "tune" and marker.is_file() and marker.read_bytes() == b"pre-search":
+                raise GraphImportError("SDK 无法导入原图或完成搜索前校准。") from exc
+            raise
         artifact = result_dir / filename
         if artifact.is_symlink() or not artifact.is_file() or artifact.stat().st_size == 0:
             raise RuntimeError("SDK 未生成有效的输出文件，请查看上方的编译日志。")

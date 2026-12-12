@@ -18,6 +18,20 @@
 
 留出集第 96 组贡献该输出平方误差总和的 **32.92%**。模拟器按输出分块累加平方误差，只保留当前样本、历史最大样本和总量。最大误差变化时用同一比例重标定三者。每个输出额外使用常量空间。即使最大的单样本 MAE 与最大的平方误差落在不同样本上，也能分别定位。该占比衡量误差的集中程度，无法单独判定误差成因。
 
+### 追踪第 96 组
+
+冻结候选后，`attribute` 只把第 96 组作为验证输入传入每一次对照，校准集保持不变。先重放原候选，再分别切换 8 个 SDK 分组，最后恢复原配置复测。基线、8 次干预和恢复共 10 次诊断编译，在原搜索结束后另计，不参与选优。已有 FP16 组的干预方向是取消高精度，其余组为开启高精度。
+
+该样本平方误差为 24.29979，除以留出集总量 73.80733 得到 32.92%。把 `Plus214_Output_0_int8` 一组改为 FP16 后，该样本平方误差下降约 **0.2160%**。把 `Plus112_Output_0` 改为 FP16 时反而上升约 **0.3360%**。另外六组无变化。单次干预受层间交互影响，不能相加。其余 255 组未重跑，原结论保留。现有证据不能说明某一层造成了 32.92% 的总误差。
+
+```console
+python -m rknn_bridge attribute build/mnist/search/study.json --holdout build/mnist/hold.txt -o build/mnist/search/attribution.json
+python -m rknn_bridge voice-lab --library build/mnist
+python -m rknn_bridge ask "这个样本误差主要来自哪一层？" --record mnist
+```
+
+也可在下方审计脚本的 `--run` 后直接加 `--attribute`。示例运行 `attribute` 与脚本自动运行二选一。工作台从同一张表生成证据，模型只能选择工具。修改答案中的层名、变化比例或原始实验指纹都会令回放校验失败。
+
 ### 第二关，按标签排查分数掩盖的退化
 
 两个固定配方在 10,000 张测试图上预测类别逐例相同，logits RMSE 均为 0.110817。ONNX、PTQ、SDK 自动混合各答对 9,890 张。相对 ONNX，有 4 个预测变化。
@@ -46,7 +60,7 @@ python -m rknn_bridge review-study build/mnist/search/study.json --require-confi
 使用新输出目录。省略 `--run` 只准备样本和配方。运行脚本的退出码反映实验是否执行完成。最后三条独立验收命令在本次环境中分别返回 **0、3、3**。召回率检查是观察实测结果后增加的回归示例。测试集不会参与编译候选筛选。
 
 - `--max-top1-drop` 和 `--max-recall-drop` 均以 ONNX 为参照。`--min-recall 5=0.99` 只检查当前类别召回率。类别按真实标签分组，以 0 为起点。规则可重复，不接受测试集中未出现的类别。
-- `--max-regressions` 有基线时与基线比较。本次两个量化配方预测相同，因此限制为 0 仍会通过。检查相对 ONNX 的逐例退化时查看 `classification.vs_reference`，或不传 `--against` 重新评估。
+- `--max-regressions` 有基线时与基线比较，两个量化配方预测相同，因此限制为 0 仍会通过。`python -m rknn_bridge check-report build/mnist/test.json --max-new-errors 0` 始终对照浮点 ONNX，本次返回 3。查看 `classification.predictions` 和 `classification.new_errors.pairs` 可定位编号与混淆对。两份量化产物已在 RK3588 核查这 4 行，均与 PC 一致。[同一二进制复核步骤](edge-workflow.md)
 - `--max-abs Plus214_Output_0=5` 限制整个输出的单元素最大绝对误差。这批测试的实测最大值约 6.46。每个输出的 `squared_error_peak` 包含平方误差占比最高的样本行号与占比，所有误差为零时占比记为零。报告的分类数据按原始预测复算，张量误差仍依赖实测报告。
 
 ## 用本地模型查证

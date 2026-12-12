@@ -197,6 +197,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _study_action(self, data, question=None):
         from .study_assistant import advise
+        from .record_tools import ask_record
 
         if data.keys() - {"study_id", "limits"}:
             raise _Problem(400, "仅接受实验编号与复算约束。")
@@ -207,6 +208,9 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if question is None:
                 return decide(study, limits)
+            record = self.server.library.for_study(question, study, benchmark, preview=limits != study["limits"])
+            if record:
+                return ask_record(record, question, self.server.model)
             return advise(self.server.knowledge, question, study, limits, self.server.model, benchmark=benchmark)
         except ValueError as exc:
             raise _Problem(422, str(exc)) from exc
@@ -242,7 +246,14 @@ class _Handler(BaseHTTPRequestHandler):
             if audio is not None or baseline is not None:
                 raise _Problem(400, "请单独选择录音或量化报告。")
             try:
-                case = report_case(records.get(report, "report"), output, limit)
+                from .record_tools import intent, ask_record
+                from .library import make_record, classification
+                summary = records.get(report, "report")
+                if intent(question) == "new_errors" and summary.get("classification"):
+                    entry = make_record("classification", "本次评估", {
+                        "new_errors": ("report.json", classification(summary["classification"]))})
+                    return ask_record(entry, question, self.server.model)
+                case = report_case(summary, output, limit)
             except ValueError as exc:
                 raise _Problem(400, str(exc)) from exc
         else:
@@ -267,7 +278,7 @@ class _Handler(BaseHTTPRequestHandler):
         from .lab_help import answer
 
         data = self._read_json()
-        context_keys = ({"study_id", "limits"} if structured else
+        context_keys = ({"study_id", "limits", "record_id"} if structured else
                         {"audio_id", "baseline_id", "report_id", "output", "previous_id", "max_rmse"})
         if data.keys() - context_keys - {"question"}:
             raise _Problem(400, "提问参数无效，请使用已生成的诊断或报告编号。")
@@ -283,6 +294,15 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if structured:
                 from .rag import ask
+                if "record_id" in data:
+                    from .record_tools import ask_record
+                    if set(data) != {"record_id", "question"}:
+                        raise _Problem(400, "每次只能选择一个实验上下文。")
+                    record = self._library_record(data["record_id"])
+                    try:
+                        return ask_record(record, question.strip(), self.server.model)
+                    except ValueError as exc:
+                        raise _Problem(422, str(exc)) from exc
                 if context_keys.intersection(data):
                     data.pop("question")
                     return self._study_action(data, question.strip())
@@ -292,6 +312,12 @@ class _Handler(BaseHTTPRequestHandler):
             return answer(question.strip(), model=self.server.model)
         finally:
             self.server.question_slot.release()
+
+    def _library_record(self, key):
+        try:
+            return self.server.library.get(key)
+        except (ValueError, OSError, KeyError, TypeError, AttributeError, IndexError, StopIteration) as exc:
+            raise _Problem(422, "记录不存在或证据已变化，请刷新实验库。") from exc
 
     def do_GET(self):
         try:
@@ -303,9 +329,17 @@ class _Handler(BaseHTTPRequestHandler):
                 except OSError as exc:
                     raise _Problem(500, "无法读取工作台页面。请检查安装包中的 lab_ui/index.html。") from exc
                 self._send(200, page, "text/html; charset=utf-8")
-            elif route in ("/study.js", "/study.css", "/sweep.js"):
+            elif route in ("/study.js", "/study.css", "/sweep.js", "/library.js"):
                 media = "text/css" if route.endswith(".css") else "text/javascript"
                 self._send(200, INDEX.with_name(route[1:]).read_bytes(), media + "; charset=utf-8")
+            elif route == "/api/library":
+                self._json(200, {"records": self.server.library.index()})
+            elif route.startswith("/api/library/"):
+                from .library import describe
+                try:
+                    self._json(200, describe(self._library_record(route[len("/api/library/"):])))
+                except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+                    raise _Problem(422, "无法验证完整的记录字段。") from exc
             elif route == "/api/health":
                 probe = self.server.probe
                 status = {"probe_available": bool(probe and os.access(probe, os.X_OK))}
@@ -372,6 +406,11 @@ class _Handler(BaseHTTPRequestHandler):
                 result = self._case_note(self._read_json(), "report")
             elif route == "/api/study":
                 result = self._study(self._read_json(2 * 1024 * 1024))
+            elif route == "/api/library/schedule":
+                try:
+                    result = self.server.library.schedule(self._read_json())
+                except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError) as exc:
+                    raise _Problem(422, "需要同级且已验收的不同模型，请核对核心掩码、顺序和预算。") from exc
             elif route == "/api/study/review":
                 result = self._study_action(self._read_json(128 * 1024))
             elif route == "/api/study/case":
@@ -389,7 +428,9 @@ class _Handler(BaseHTTPRequestHandler):
                 self._finish_oversize()
 
 
-def create_server(port=8765, probe=None, model=None, knowledge_dir=None):
+def create_server(port=8765, probe=None, model=None, knowledge_dir=None, library=None):
+    from .library import Library
+    catalog = Library(library)
     command = "rknn-audio-probe"
     if probe is not None:
         path = Path(probe)
@@ -405,11 +446,12 @@ def create_server(port=8765, probe=None, model=None, knowledge_dir=None):
     server.analysis_slots = threading.BoundedSemaphore(2)
     server.question_slot = threading.BoundedSemaphore(1)
     server.records = _Records()
+    server.library = catalog
     return server
 
 
-def serve(port=8765, probe=None, model=None, knowledge_dir=None):
-    with create_server(port, probe, model, knowledge_dir) as server:
+def serve(port=8765, probe=None, model=None, knowledge_dir=None, library=None):
+    with create_server(port, probe, model, knowledge_dir, library) as server:
         print(f"http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()

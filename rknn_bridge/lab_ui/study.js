@@ -10,6 +10,7 @@ const statusLabels={confirmed:'独立复核通过',validation_only:'仅验证集
 const percent=n=>(100*n).toFixed(2)+'%';
 
 function sourceLocation(s) {
+  if (s.record_tool) return '实验记录 · '+s.document+' · SHA-256 '+s.sha256.slice(0,12);
   const kind={guide:'项目手册',case:'实测案例',local:'本地文档'}[s.kind]||'本地资料';
   const lines=s.lines[0]===s.lines[1]?s.lines[0]:s.lines.join('–');
   return kind+' · '+s.document+(s.page?' · 第 '+s.page+' 页':'')+' · 第 '+lines+' 行';
@@ -85,6 +86,9 @@ function showClassAudit(data) {
   byId('recallPanel').hidden=!c?.per_class?.length;
   if (!c?.per_class?.length) return;
   const pairs=c.vs_reference;
+  const identities=c.new_errors?.pairs||[];
+  byId('confusions').textContent=(c.gate==='rejected'?'新增错误超限，拒绝推荐。':'')
+    +identities.map(p=>p.float+' → '+p.quantized+'　样本 '+p.samples.join('、')+(p.count>p.samples.length?'…':'')).join('　');
   byId('recallStatus').textContent='相对 ONNX 纠正 '+pairs.rescued+' 例，新增错误 '+pairs.regressed
     +' 例。按召回率降幅排序，显示 '+c.per_class.length+' / '+c.observed_classes+' 个实测类别。';
   for (const entry of c.per_class) {
@@ -103,6 +107,7 @@ function groupLabel(row) {
 }
 
 function constraintName(problem) {
+  if (problem.metric==='new_errors') return '相对 ONNX 的新增错误数';
   return problem.output??(problem.metric==='bytes'?'文件字节数':'FP16 分支数');
 }
 
@@ -319,7 +324,7 @@ function renderOperation(data) {
   const names={selection:'条件筛选',one_group:'限制一组 FP16',ptq_size:'限制 PTQ 体积',
     interaction:'分支组合',holdout:'独立复核',board:'板端验证',benchmark:'SDK 对照实验'};
   const box=byId('actions');
-  box.append(el('h3','只读分析 · '+names[data.operation]));
+  box.append(el('h3','只读分析 · '+(names[data.operation] || data.sources?.[0]?.title || data.operation)));
   if (data.proposed_limits) {
     const apply=el('button','在实验中预览这组条件','line');
     apply.onclick=()=>{setLimits(data.proposed_limits);recompute();byId('studyTitle').scrollIntoView({block:'nearest'});};
@@ -365,7 +370,7 @@ callApi('/api/knowledge').then(info=>{
   byId('libraryTitle').textContent='本地知识库 · '+info.documents.length+' 份文档 / '+info.chunks+' 个片段';
   for (const doc of info.documents) byId('libraryDocs').append(el('p',doc.document+' · '+doc.chunks+' 段 · '+doc.sha256.slice(0,10),'mono'));
 }).catch(()=>{byId('libraryTitle').textContent='知识库状态暂不可用';});
-openTab(location.hash==='#audio'?'audio':['#report','#mnist'].includes(location.hash)?'report':'study',
+openTab(location.hash.startsWith('#records')?'records':location.hash==='#audio'?'audio':['#report','#mnist'].includes(location.hash)?'report':'study',
   location.hash==='#mnist-study'?'mnist':null);
 if (location.hash==='#mnist') importReport(null,'mnist');
 if (location.hash==='#sweep') byId('sweepPanel').open=true;

@@ -140,6 +140,34 @@ def reference_input(raw, info, attr, mean, std):
     return normalized
 
 
+def compiler_ports(sim, inputs, outputs):
+    """Freeze the compiler view before a device is involved (Toolkit2 2.5)."""
+    result = {"inputs": [], "outputs": []}
+    for key, names in (("inputs", inputs), ("outputs", outputs)):
+        for index, name in enumerate(names):
+            attr = sim.inputs_meta["attrs"][name]
+            shape = list(attr["shape"])
+            layout = "UNDEFINED"
+            if len(shape) == 4:
+                layout = "NHWC" if key == "inputs" else "NCHW"
+                if key == "inputs" and attr["layout_ori"] == "nchw":
+                    shape = [shape[0], shape[2], shape[3], shape[1]]
+            table = sim.quant_tab
+            matching = [table[n] for n in (name + "_int8", name + "_uint8", name) if n in table
+                        and table[n]["dtype"] in ("int8", "uint8")]
+            port = {"index": index, "name": name, "layout": layout, "shape": shape}
+            if matching:
+                q = matching[0]
+                if len(q["scale"]) != 1 or len(q["zero_point"]) != 1:
+                    raise ValueError("Only per-tensor port quantization is supported")
+                port.update(dtype=q["dtype"].upper(), quantization="AFFINE",
+                            scale=float(q["scale"][0]), zero_point=int(q["zero_point"][0]))
+            else:
+                port.update(dtype="FP16", quantization="AFFINE", scale=1.0, zero_point=0)
+            result[key].append(port)
+    return result
+
+
 def evaluate(sdk, job):
     import onnxruntime as ort
 
@@ -150,12 +178,24 @@ def evaluate(sdk, job):
     sim = sdk.rknn_base.simulator
     attrs = sim.inputs_meta["attrs"]
     session = ort.InferenceSession(job["model"], providers=["CPUExecutionProvider"])
+    original = (ort.InferenceSession(job["original_model"], providers=["CPUExecutionProvider"])
+                if job.get("original_model") else None)
     graph_inputs = [port.name for port in session.get_inputs()]
     graph_outputs = [port.name for port in session.get_outputs()]
-    if graph_inputs != [v["name"] for v in job["inputs"]] or graph_outputs != [v["name"] for v in job["outputs"]]:
+    part = job.get("partition")
+    ports = part["prefix_outputs"] if part else job["outputs"]
+    if graph_inputs != [v["name"] for v in job["inputs"]] or graph_outputs != [v["name"] for v in ports]:
         raise ValueError("ONNX Runtime I/O names differ from the plan")
     in_order = simulator_order(sim, attrs, graph_inputs, False)
     out_order = simulator_order(sim, attrs, graph_outputs, True)
+    tail = None
+    if part:
+        session = ort.InferenceSession("/input/full.onnx", providers=["CPUExecutionProvider"])
+        tail = ort.InferenceSession("/input/tail.onnx", providers=["CPUExecutionProvider"])
+        graph_outputs = [port.name for port in session.get_outputs()]
+        if (graph_outputs != [v["name"] for v in job["outputs"]] or len(out_order) != 1
+                or tail.get_inputs()[0].name != part["cut"]["tensor"] or original is not None):
+            raise ValueError("CPU tail, NPU boundary or reference output mismatch")
     # Toolkit2 represents original ONNX axes using layout_ori even if a leading
     # Transpose makes the source semantics NHWC. Follow the actual import metadata.
     formats = [attrs[n]["layout_ori"] if len(attrs[n]["shape"]) == 4 else "nchw" for n in in_order]
@@ -163,16 +203,23 @@ def evaluate(sdk, job):
         raise ValueError("Unrecognized SDK input axis convention")
     def run(manifest):
         return _run_manifest(sdk, job, manifest, session, graph_inputs, graph_outputs,
-                             attrs, in_order, out_order, formats)
+                             attrs, in_order, out_order, formats, original, tail)
 
     report = run(job["validation_dataset"])
+    if job.get("compiler_ports"):
+        report["compiler_ports"] = compiler_ports(sim, in_order, out_order)
+        report["source_layouts"] = {name: attrs[name]["layout_ori"].upper() for name in in_order
+                                    if len(attrs[name]["shape"]) == 4}
     if "holdout_dataset" in job:
         report["holdout"] = run(job["holdout_dataset"])
     return report
 
 
-def _run_manifest(sdk, job, manifest, session, graph_inputs, graph_outputs, attrs, in_order, out_order, formats):
+def _run_manifest(sdk, job, manifest, session, graph_inputs, graph_outputs, attrs, in_order, out_order, formats,
+                  original=None, tail=None):
     errors = {name: OutputErrors(name) for name in graph_outputs}
+    drift = {name: OutputErrors(name) for name in graph_outputs} if original else {}
+    final = {name: OutputErrors(name) for name in graph_outputs} if original else {}
     predictions = {"reference": [], "observed": []}
     means = job.get("mean_values") or [[0]] * len(graph_inputs)
     stds = job.get("std_values") or [[1]] * len(graph_inputs)
@@ -196,23 +243,39 @@ def _run_manifest(sdk, job, manifest, session, graph_inputs, graph_outputs, attr
                 reference[name] = reference_input(array, info, attrs[name], mean, std)
                 raw[name] = array
             golden = session.run(graph_outputs, reference)
+            source = dict(zip(graph_outputs, original.run(graph_outputs, reference), strict=True)) if original else {}
             observed = sdk.inference(inputs=[raw[n] for n in in_order], data_format=formats)
             if not isinstance(observed, (tuple, list)) or len(observed) != len(out_order):
                 raise RuntimeError("Incomplete simulator output at validation sample {}".format(samples))
             outputs = dict(zip(out_order, observed, strict=True))
-            for name, target in zip(graph_outputs, golden, strict=True):
+            if tail is not None:
+                boundary = np.asarray(observed[0], dtype=np.float32)
+                if list(boundary.shape) != job["partition"]["cut"]["shape"] or not np.isfinite(boundary).all():
+                    raise ValueError("NPU boundary must match the frozen cut")
+                outputs = dict(zip(graph_outputs, tail.run(graph_outputs, {out_order[0]: boundary}), strict=True))
+            for position, (name, target) in enumerate(zip(graph_outputs, golden, strict=True)):
                 errors[name].add(target, outputs[name], samples)
+                if original:
+                    drift[name].add(source[name], target, samples)
+                    final[name].add(source[name], outputs[name], samples)
+                if job.get("capture"):
+                    dest = Path(job["output"]).parent / f"result-{samples}-{position}.npy"
+                    np.save(dest, outputs[name], allow_pickle=False)
                 if name == job.get("class_output"):
                     shape = target.shape
                     if (len([d for d in shape if d != 1]) != 1 or target.size < 2
                             or (len(shape) > 1 and shape[0] != 1)
                             or predictions.setdefault("classes", target.size) != target.size):
                         raise ValueError("Classification requires one fixed-size score vector per sample")
-                    predictions["reference"].append(int(np.argmax(target)))
+                    predictions["reference"].append(int(np.argmax(source.get(name, target))))
                     predictions["observed"].append(int(np.argmax(outputs[name])))
     if samples == 0:
         raise ValueError("Validation manifest contains no samples")
     report = {"samples": samples, "outputs": [errors[n].report() for n in graph_outputs]}
+    if original:
+        report["drift"] = {"float": [drift[n].report() for n in graph_outputs],
+                           "quantization": [errors[n].report() for n in graph_outputs],
+                           "end_to_end": [final[n].report() for n in graph_outputs]}
     if job.get("class_output"):
         report["predictions"] = predictions
     return report

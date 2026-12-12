@@ -23,6 +23,15 @@ def sweep():
         verification = eq["verification"]
         size = sum(part["rows"] for part in study["splits"].values()) + summary["test_rows"]
         balanced = summary["methods"]["cle-ptq"]
+        drift = eq["drift"]
+        validation = study["splits"]["validation"]
+        if (drift["original_sha256"] != study["model_sha256"] or drift["transformed_sha256"] != eq["model_sha256"]
+                or drift["tensors_sha256"] != validation["sha256"] or drift["samples"] != validation["rows"]
+                or drift["preflight"]["tensors_sha256"] != drift["tensors_sha256"]
+                or drift["preflight"]["metrics"] != drift["float"] or drift["float"][0]["max_abs"] != 0
+                or drift["quantization"] != drift["end_to_end"]
+                or drift["end_to_end"][0]["rmse"] != balanced["validation_rmse"]):
+            raise ValueError("三项漂移的模型、验证集或实测误差与对照表不一致。")
         current = (eq["model_sha256"], verification["tensors_sha256"], study["splits"],
                    summary["test_sha256"], {k: v for k, v in balanced.items() if k != "vs_ptq"})
         if (verification["rows"] != size or verification["max_abs_error"] != 0 or not eq["pairs"]

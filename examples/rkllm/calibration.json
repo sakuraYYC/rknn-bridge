@@ -1,0 +1,50 @@
+[
+  {
+    "input": "<|im_start|>user\n什么是模型量化？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "将模型中的浮点数映射到低精度表示，可减少存储开销。"
+  },
+  {
+    "input": "<|im_start|>user\n训练集和测试集有什么区别？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "训练集用于学习，测试集用于评估泛化能力。"
+  },
+  {
+    "input": "<|im_start|>user\nRGB 代表哪三个颜色通道？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "红、绿、蓝。"
+  },
+  {
+    "input": "<|im_start|>user\n什么是采样率？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "每秒采集的样本数量，单位为赫兹。"
+  },
+  {
+    "input": "<|im_start|>user\n如何计算矩形面积？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "用矩形的长乘以宽。"
+  },
+  {
+    "input": "<|im_start|>user\n给出 Linux 中查看目录内容的命令。<|im_end|>\n<|im_start|>assistant\n",
+    "target": "可以使用 ls 命令。"
+  },
+  {
+    "input": "<|im_start|>user\n二进制 101 等于十进制的几？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "等于 5。"
+  },
+  {
+    "input": "<|im_start|>user\n为什么要保留日志？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "便于复现问题和定位运行故障。"
+  },
+  {
+    "input": "<|im_start|>user\nCPU 是什么？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "CPU 是中央处理器。"
+  },
+  {
+    "input": "<|im_start|>user\nNCHW 中的 N 表示什么？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "表示批次大小。"
+  },
+  {
+    "input": "<|im_start|>user\n如何比较两个文件是否相同？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "可以逐字节比较文件内容。"
+  },
+  {
+    "input": "<|im_start|>user\nHTTP 404 表示什么？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "表示没有找到请求的资源。"
+  }
+]

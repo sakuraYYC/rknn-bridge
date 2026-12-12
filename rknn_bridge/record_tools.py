@@ -1,0 +1,303 @@
+"""Local record tools. The LLM selects a tool and a row, never authors a metric."""
+
+import json
+import re
+
+from . import lab_help
+from .json_input import canonical_digest, parse_json
+
+TOOLS = {
+    "attribution": ("单样本分支干预", "这个样本误差主要来自哪一层？"),
+    "new_errors": ("新增错例与混淆对", "类别 5 有哪些新增错误？"),
+    "drift": ("均衡前后误差拆账", "均衡本身贡献了多少误差？"),
+    "patch": ("原图与补丁", "这次改了哪些节点？"),
+    "ingest": ("现场回灌批次", "这批现场数据还过不过，哪些样本是新的？"),
+    "delivery": ("部署目录与验收戳", "这次实验可交付吗？"),
+    "readback": ("运行时回读对账", "输入布局和量化参数对得上吗？"),
+    "schedule": ("核心调度和超时", "两个模型绑在不同核心上还超不超时？"),
+    "partition": ("切图边界与原因", "这一段为什么留在 CPU？"),
+    "rkllm": ("语言模型验收", "为什么没有推荐这个 RKLLM？"),
+    "board_cases": ("板端错例复现", "模拟器错例在板上重现了吗？"),
+    "board_check": ("整批板端复核", "板端完整留出集的最终误差是多少？"),
+}
+
+
+def intent(question):
+    for op, pattern in (
+        ("delivery", "可交付|交付|验收戳|打包|装配|能否部署|能部署|ship"),
+        ("schedule", "超时|排队|绑核|分核|不同核|调度|核心掩码"),
+        ("ingest", "现场|回灌|批次|哪些样本是新|这批"),
+        ("partition", "留在.*CPU|切图|切点|拆图|前半段|后半段"),
+        ("patch", "改.*节点|补丁|图适配|原图|改写"),
+        ("rkllm", "困惑度|PPL|token|RKLLM|hybrid.rate|语言模型|显存"),
+        ("readback", "回读|对账|零点|输入布局|dtype|量化参数"),
+        ("board_cases", "(?:板|设备).*(?:错例|重现|纠正|复现)|(?:错例|纠正).*(?:板|设备)"),
+        ("board_check", "(?:板端|板上|真板).*(?:留出|误差|RMSE)"),
+        ("new_errors", "类别\\s*\\d|新增错|混淆|新错例"),
+        ("drift", "漂移|拆账|均衡.*(?:贡献|误差|漂)"),
+        ("attribution", "归因|哪.*层|哪个分支.*误差|样本.*(?:分支|贡献|误差)|误差.*(?:来自|出在)"),
+    ):
+        if re.search(pattern, question, re.I):
+            return op
+    return None
+
+
+def _model_key(name):
+    value = name.lower().rsplit("/", 1)[-1].removesuffix(".gguf")
+    value = re.split(r"[-_:](?:instruct|chat|q[0-9]|latest|fp16|bf16)", value)[0]
+    return re.sub(r"[^a-z0-9.]", "", value)
+
+
+def _choose(question, facts, model):
+    if "rkllm" in facts and _model_key(facts["rkllm"]["model"]) == _model_key(model):
+        raise lab_help.ModelUnavailable("被测模型不能兼任解释模型，请选择独立的本机模型。")
+    options = {TOOLS[k][0]: k for k in facts}
+    schema = {"type": "object", "additionalProperties": False, "required": ["tool"],
+              "properties": {"tool": {"type": "string", "enum": [*options, "证据不足"]}}}
+    prompt = {"问题": question, "可选工具": {label: TOOLS[k][1] for label, k in options.items()}}
+    result = lab_help.chat(model, "按问题选择实验记录工具。只选最相关的一项，问题不匹配时选证据不足。"
+                           "不得自行生成事实、层名或数值。", json.dumps(prompt, ensure_ascii=False), schema)
+    doc = parse_json(result.pop("answer"))
+    if not isinstance(doc, dict) or set(doc) != {"tool"} or not isinstance(doc["tool"], str):
+        raise ValueError("工具选择结构无效。")
+    if "rkllm" in facts and _model_key(facts["rkllm"]["model"]) == _model_key(result["model"]):
+        raise lab_help.ModelUnavailable("实际响应来自被测模型，请更换独立的解释模型。")
+    op = options.get(doc["tool"])
+    expected = intent(question)
+    if op is None or (expected and op != expected):
+        raise ValueError("工具与实验问题不一致。")
+    return dict(mode="llm", model=result["model"], elapsed_ms=result["elapsed_ms"], operation=op)
+
+
+def _ids(numbers, cap=32):
+    return "、".join(map(str, numbers[:cap])) + ("…" if len(numbers) > cap else "")
+
+
+def _class(data, question):
+    labels = {int(v) for v in re.findall(r"(?:类别|分类|class)\s*(\d{1,9})", question, re.I)}
+    if len(labels) > 1 or any(x >= data["classes"] for x in labels):
+        raise ValueError("请指定一个记录范围内的类别。")
+    selected = next(iter(labels), None)
+    pairs = [p for p in data["new_errors"]["pairs"] if selected is None or p["float"] == selected]
+    items = []
+    for p in pairs:
+        shown = _ids(p["samples"])
+        if len(p["samples"]) < p.get("count", 0) and not shown.endswith("…"):
+            shown += "…"
+        items.append((f"{p['float']}→{p['quantized']}", "样本 " + shown))
+    if data["new_errors"].get("pair_count", len(pairs)) > len(data["new_errors"]["pairs"]):
+        raise ValueError("当前摘要已截断，请使用完整报告。")
+    count = sum(p.get("count", len(p["samples"])) for p in pairs)
+    if selected is not None and selected not in data["observed"]:
+        raise ValueError("这份留出记录中没有该类样本。")
+    scope = "全部类别" if selected is None else f"类别 {selected}"
+    message = f"{scope} 相对浮点新增错误 {count} 例。"
+    if items:
+        message += "，".join(f"{key} 对应{value}" for key, value in items[:8]) + "。"
+    if len(items) > 8 or any("…" in row[1] for row in items):
+        message += "仅展示部分编号，完整清单见原报告。"
+    gate = data["new_errors"]["count"] > data.get("max_new_errors", 0)
+    return message + ("整份报告拒绝推荐。" if gate else "新增错例门禁通过。"), items
+
+
+def render(op, data, question=""):
+    items = []
+    if op == "new_errors":
+        return _class(data, question)
+    if op == "attribution":
+        ids = {int(n) for n in re.findall(r"(?:第|样本|#)\s*(\d{1,9})", question)}
+        if ids and ids != {data["sample"]}:
+            raise ValueError("当前归因表没有这个样本。")
+        rows = sorted(data["interventions"], key=lambda v: -v["reduction"])
+        best = rows[0]
+        for r in rows:
+            direction = "下降" if r["reduction"] > 0 else "上升"
+            change = f"{direction} {abs(r['reduction']):.4%}" if r["reduction"] else "无变化"
+            items.append((r["name"], f"{r['precision'].upper()} · {change}"))
+        text = (f"第 {data['sample']} 组的平方误差为 {data['sample_sse']:.6g}，占留出集总量 "
+                f"{data['holdout_sse']:.6g} 的 {data['share']:.2%}。")
+        if best["reduction"] > 0:
+            text += (f"单组切换中，{best['name']} 改为 {best['precision'].upper()} 后下降最多，"
+                     f"该样本的平方误差下降 {best['reduction']:.4%}。")
+        else:
+            text += "逐组切换都没有降低该样本的平方误差。"
+        text += "各次干预不可相加，不能据此断定某一层是唯一主因。"
+    elif op == "drift":
+        text = f"相同的 {data['samples']} 组输入。"
+        for key, label in (("float", "浮点漂移"), ("quantization", "量化漂移"), ("end_to_end", "端到端")):
+            for r in data[key]:
+                val = f"RMSE {r['rmse']:.8g}，最大绝对误差 {r['max_abs']:.8g}"
+                items.append((label + " · " + r["name"], val))
+                text += f"{label} {val}。"
+    elif op == "patch":
+        items = [(r["node"], f"{r['type']} → " + "、".join(n["type"] for n in r["replacements"]))
+                 for r in data["nodes"]]
+        text = ("改写了 " + "、".join(k for k, _ in items)
+                + f"。浮点对照最大绝对误差 {data['proof']['max_abs_error']:.8g}。")
+        items = [("原图 SHA-256", data["original_sha256"]), *items, ("补丁后 SHA-256", data["model_sha256"])]
+        if search := data.get("search"):
+            text = "原图 → 补丁 → 搜索。" + text
+            result = {"confirmed": "通过独立复核", "validation_only": "仅验证集达标",
+                      "rejected": "独立复核拒绝推荐", "no_match": "没有达标候选"}[search["status"]]
+            text += f"搜索尝试 {search['attempted']} 次，{search['selected'] or ''} {result}。"
+            items.extend((name, f"留出 RMSE {v:.8g}") for name, v in (search["holdout"] or {}).items())
+        else:
+            text += "当前只有补丁记录，尚无配套的搜索结果。"
+    elif op == "ingest":
+        batch_ids = {n.lower() for n in re.findall(r"B-[0-9a-f]{16}", question, re.I)}
+        if batch_ids and batch_ids != {data["batch"].lower()}:
+            raise ValueError("指定批次编号与当前记录不一致。")
+        text = (f"批次 {data['batch']} " + ("通过。" if data["passed"] else "未通过。")
+                + f"新样本编号 {_ids(data['new_samples'])}。")
+        shifted = data["distribution"]["shifted"]
+        text += ("偏移样本 " + _ids([q["sample"] for q in shifted]) + "。" if shifted else "未发现超限偏移。")
+        for k, v in data["rmse"].items():
+            items.append((k, f"RMSE {v:.7g}"))
+        if data.get("reasons"):
+            text += "未满足 " + "、".join(data["reasons"]) + "。"
+        if continuation := data.get("continuation"):
+            text += (f"续搜消耗 {continuation['used']}/{continuation['budget']} 次编译，"
+                     "沿用原验证集，候选仍须独立复核。")
+    elif op == "delivery":
+        text = ("已验证部署目录的验收戳、报告和模型哈希，可交付。" if data.get("verified")
+                else "没有可核验的部署目录和有效验收戳，不能确认可交付。")
+        if data.get("verified"):
+            items.append(("留出报告 SHA-256", data["report_sha256"]))
+    elif op == "readback":
+        text = "运行时端口和量化参数对账通过。" if data["passed"] else "回读不匹配，禁止部署。"
+        for key, label in (("inputs", "输入"), ("outputs", "输出")):
+            for p in data["runtime"][key]:
+                value = f"{p['layout']} · {p['dtype']}"
+                if "scale" in p:
+                    value += f" · scale {p['scale']:.8g} · zp {p['zero_point']}"
+                items.append((label + " " + p["name"], value))
+        text += "，".join(k + " " + v for k, v in items) + "。"
+        items.extend((d["field"], "与编译合同不一致") for d in data["differences"])
+    elif op == "schedule":
+        text = ("核心掩码有重叠" if data["overlap"] else "核心掩码互不重叠")
+        text += f"，{data['rounds']} 轮共 {data['timeouts']} 次任务超时。"
+        for j in data["jobs"]:
+            value = (f"预算 {j['budget_ms']} ms · 平均排队 {j['mean_queue_ms']:.4f} ms · "
+                     f"P95 {j['p95_total_ms']:.4f} ms · 超时 {len(j['timeout_rounds'])} 次")
+            items.append((f"{j['package']} · 掩码 {j['mask']}", value))
+            text += f"{j['package']} 超时 {len(j['timeout_rounds'])} 次。"
+            if j["timeout_rounds"] and re.search("轮次|哪.*轮|哪.*次", question):
+                text += f"超时轮次 {_ids(j['timeout_rounds'], cap=64)}。"
+    elif op == "partition":
+        text = (f"切点 {data['cut']['tensor']}。{data['reason']} "
+                + ("最终输出已通过完整 ONNX 对照。" if data["passed"] else "最终输出没有通过独立复核。"))
+        items = [("CPU 子图", "、".join(data["cut"]["cpu_nodes"]))]
+        if data.get("end_to_end"):
+            items.extend((name, f"最终 RMSE {v:.7g}") for name, v in data["end_to_end"]["holdout"].items())
+    elif op == "rkllm":
+        limits = data["limits"]
+        text = (f"独立留出验收要求困惑度不高于 {limits['max_perplexity']:g}，"
+                f"逐 token 一致率至少 {limits['min_token_agreement']:.2%}。")
+        for row in data["trials"]:
+            label = f"{row['id']} · hybrid_rate={row['recipe']['hybrid_rate']:g}"
+            reason = "、".join({"max_perplexity": "困惑度超限", "min_token_agreement": "一致率不足"}[k]
+                              for k in row["failures"])
+            val = (f"困惑度 {row['perplexity']:.4f}，一致率 {row['token_agreement']:.2%}，"
+                   + (f"拒绝推荐，{reason}" if reason else "通过"))
+            items.append((label, val))
+            text += label + " " + val + "。"
+        if data.get("preview"):
+            allowed = [r["id"] for r in data["preview"]["trials"] if r["passed"]]
+            items.append(("事后预览，不改验收", f"一致率门槛 {data['preview']['limits']['min_token_agreement']:.0%} · "
+                          + ("、".join(allowed) or "无") + " 通过"))
+        if not data.get("board", {}).get("valid"):
+            text += "没有有效的板端性能记录。"
+        else:
+            log = data["board"]
+            items.append((log["trial"] + " · 生成速度", f"{log['tokens_per_second']:.3g} token/s"))
+            if "vmhwm_mb" in log:
+                items.append(("进程峰值驻留内存", f"{log['vmhwm_mb']:.3g} MB"))
+    elif op == "board_cases":
+        for row in data["rows"]:
+            a, b = row["candidate"], row.get("baseline")
+            value = f"浮点 {row['float']} · 候选 {a['simulator']}/{a['board']}"
+            if b:
+                value += f" · PTQ {b['simulator']}/{b['board']}"
+            items.append((f"样本 {row['sample']}", value))
+        diff = [r["sample"] for r in data["rows"] if not all(
+            r[k]["same"] for k in ("baseline", "candidate") if k in r)]
+        text = f"共核对 {len(items)} 个样本，类别按模拟器/板端排列。"
+        if data.get("artifact_verified") and all(data["artifact_verified"].values()):
+            text += "已核对同一批编译产物的指纹与端口。"
+        for port in data["source_inputs"]:
+            desc = f"ONNX {port['layout']} · {port['dtype']}"
+            for key, runtime in data["ports"].items():
+                item = next(t for t in runtime["inputs"] if t["name"] == port["name"])
+                desc += f" · {'候选' if key == 'candidate' else 'PTQ'} {item['layout']} {item['dtype']}"
+            items.append(("输入 " + port["name"], desc))
+        text += ("存在差异的样本 " + _ids(diff) + "。" if diff else "逐项一致。")
+        if all("baseline" in row for row in data["rows"]):
+            for k, label in (("simulator", "模拟器"), ("board", "板端")):
+                fixed = [r for r in data["rows"] if r["baseline"][k] != r["truth"] == r["candidate"][k]]
+                text += f"{label}相对 PTQ 纠正 {len(fixed)} 例。"
+        new = [r["sample"] for r in data["rows"] if r["candidate"]["board"] != r["truth"] == r["float"]]
+        if new:
+            text += "板端相对浮点新增错误的编号为 " + _ids(new) + "。"
+    elif op == "board_check":
+        text = f"板端回放 {len(data['samples'])} 组，" + ("覆盖完整留出集。" if data["full_holdout"] else "仅为抽样。")
+        items = [(name, f"RMSE {v['rmse']:.8g}") for name, v in data["outputs"].items()]
+        text += "、".join(k + " " + v for k, v in items) + f"。分类分歧 {len(data['class_disagreements'])} 例。"
+    else:
+        raise ValueError("没有可用的实验记录工具。")
+    return text, items
+
+
+def ask_record(record, question, model=None):
+    return _answer(record, question, model)
+
+
+def _answer(record, question, model, *, replay=None):
+    if not isinstance(question, str) or not 1 <= len(question.strip()) <= 1000:
+        raise ValueError("问题需要 1 到 1000 个字符。")
+    facts = record["facts"]
+    expected = intent(question)
+    base = {"kind": "record", "schema_version": 1, "record_id": record["id"],
+            "record_sha256": canonical_digest(record), "question_sha256": canonical_digest(question.strip()),
+            "sources": [], "actions": [], "evidence": [], "mode": "rules"}
+    if replay is not None:
+        if expected and expected != replay:
+            raise ValueError("问题与工具不一致。")
+        base["operation"] = replay
+    elif expected is None or expected in facts:
+        base = lab_help.with_model(base, model, _choose, question, facts)
+    op = base.get("operation", expected)
+    if op not in facts:
+        return {**base, "answer": "本次实验没有对应的可核验记录。", "status": "insufficient_evidence"}
+    text, items = render(op, facts[op], question)
+    evidence = [{"id": f"E{i}", "label": k, "value": v} for i, (k, v) in enumerate(items[:64], 1)]
+    source = {"id": "K1", "kind": "local", "title": record["title"] + " · " + TOOLS[op][0],
+              "document": record["sources"][op], "page": None, "lines": None, "record_tool": op, "score": None,
+              "sha256": canonical_digest(facts[op]), "excerpt": text}
+    return {**base, "operation": op, "answer": text, "sources": [source], "evidence": evidence,
+            "status": "fallback" if "fallback_reason" in base else "answered"}
+
+
+def check_record(record, data, question, *, expect_operation=None, require_llm=False):
+    """Recompute allowed layer names, effects and decisions, without running the LLM."""
+    try:
+        op = data.get("operation")
+        if (not op or (expect_operation and op != expect_operation)
+                or data["mode"] not in ("rules", "llm") or require_llm and data["mode"] != "llm"):
+            raise ValueError("记录工具或调用方式不一致。")
+        expected = _answer(record, question, "", replay=op if data["mode"] == "llm" else None)
+        if expected.get("operation") != op:
+            raise ValueError("问题与工具不一致。")
+        if data["mode"] == "llm":
+            if (not isinstance(data["model"], str) or not data["model"].strip()
+                    or type(data["elapsed_ms"]) is not int or data["elapsed_ms"] < 0):
+                raise ValueError("本地模型调用字段无效。")
+            if op == "rkllm" and _model_key(data["model"]) == _model_key(record["facts"]["rkllm"]["model"]):
+                raise ValueError("被测与解释模型重合。")
+            expected.update(mode="llm", model=data["model"], elapsed_ms=data["elapsed_ms"])
+        elif data.get("fallback_reason"):
+            expected.update(status="fallback", fallback_reason=data["fallback_reason"])
+        if canonical_digest(data) != canonical_digest(expected):
+            raise ValueError("回答、证据或实验指纹与本地复算不一致。")
+        return {"passed": True, "operation": op, "kind": "record", "mode": data["mode"]}
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        return {"passed": False, "reason": str(exc)}

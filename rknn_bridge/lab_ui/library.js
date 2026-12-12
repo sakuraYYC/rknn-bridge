@@ -1,0 +1,219 @@
+'use strict';
+
+let recordRevision=0, activeFact=null;
+
+function drawTimings(table,jobs) {
+  const section=el('section',null,'timing');
+  const header=el('div',null,'row between');
+  const select=el('select'), plot=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const slider=el('input'), caption=el('output'), legend=el('div',null,'timing-legend');
+  jobs.forEach((job,i)=>select.add(new Option(job.package+' · 掩码 '+job.mask,String(i))));
+  select.setAttribute('aria-label','查看任务时延');
+  select.selectedIndex=Math.max(0,jobs.findIndex(j=>j.timings.some(t=>t.total_ms>j.budget_ms)));
+  slider.type='range';slider.min='1';slider.step='1';slider.id='roundSlider';
+  slider.setAttribute('aria-label','选择调度轮次');
+  plot.setAttribute('viewBox','0 0 600 162');
+  plot.setAttribute('role','img');
+  plot.setAttribute('aria-label','各轮排队与运行时间堆叠图，虚线表示预算');
+  caption.setAttribute('for',slider.id);
+  for (const label of ['排队','运行','超时','预算']) legend.append(el('span',label));
+  header.append(el('h3','逐轮时延 · ms'),select);
+  section.append(header,legend,plot,slider,caption);
+  table.append(section);
+  const append=(tag,attrs,value='')=>{
+    const child=document.createElementNS(plot.namespaceURI,tag);
+    for (const [key,v] of Object.entries(attrs)) child.setAttribute(key,v);
+    child.textContent=value;
+    plot.append(child);
+    return child;
+  };
+  function paint() {
+    plot.replaceChildren();
+    const job=jobs[select.selectedIndex],rows=job.timings,budget=job.budget_ms;
+    const peak=Math.max(...rows.map(r=>r.total_ms)), bound=Math.max(1e-9,budget,peak)*1.08;
+    const step=548/rows.length, y=t=>149-138*(t/bound);
+    for (let i=0;i<=3;i++) {
+      const t=bound*i/3;
+      append('line',{x1:44,x2:592,y1:y(t),y2:y(t),stroke:'#dce6df'});
+      append('text',{x:39,y:y(t)+5,'text-anchor':'end',fill:'#52685f','font-size':13},Number(t.toPrecision(3)));
+    }
+    rows.forEach((r,i)=>{
+      const x=44+i*step+step*.09,width=step*.82;
+      append('rect',{x,width,y:y(r.queue_ms),height:149-y(r.queue_ms),fill:'#5964a7'});
+      append('rect',{x,width,y:y(r.total_ms),height:Math.max(0,y(r.queue_ms)-y(r.total_ms)),
+        fill:r.total_ms>budget?'#bc5726':'#23815c'});
+    });
+    append('line',{x1:44,x2:592,y1:y(budget),y2:y(budget),stroke:'#182e25','stroke-dasharray':'5 4','stroke-width':1.6});
+    const cursor=append('rect',{y:8,width:Math.max(3,step),height:144,fill:'none',stroke:'#152b22','stroke-width':1.5});
+    slider.max=String(rows.length);
+    slider.value=String(1+rows.findIndex(t=>t.total_ms===peak));
+    slider.oninput=()=>{
+      const i=Number(slider.value)-1,r=rows[i];
+      cursor.setAttribute('x',44+i*step);
+      caption.textContent='第 '+slider.value+' / '+rows.length+' 轮 · 排队 '+r.queue_ms.toFixed(4)
+        +' + 运行 '+r.run_ms.toFixed(4)+' = '+r.total_ms.toFixed(4)+' ms · 预算 '+budget+' ms · '
+        +(r.total_ms>budget?'超时':'按时');
+    };
+    plot.onclick=event=>{
+      const bounds=plot.getBoundingClientRect();
+      slider.value=String(1+Math.floor(((event.clientX-bounds.left)*600/bounds.width-44)/step));
+      slider.oninput();
+    };
+    slider.oninput();
+  }
+  select.onchange=paint;
+  paint();
+}
+
+function showFact(panel) {
+  activeFact=panel;
+  for (const button of byId('recordTools').children)
+    button.setAttribute('aria-pressed',String(button.dataset.operation===panel.operation));
+  byId('recordFile').textContent=panel.source;
+  byId('recordType').textContent=panel.name;
+  byId('recordSummary').textContent=panel.summary;
+  byId('recordHash').textContent='证据 SHA-256  '+panel.digest;
+  const table=byId('recordTable');
+  table.replaceChildren();
+  if (panel.jobs) drawTimings(table,panel.jobs);
+  const attribution=panel.operation==='attribution';
+  if (attribution) table.append(el('p','逐组切换精度 · 条长按误差变化的绝对值缩放，绿色为下降，橙色为上升','hint'));
+  const magnitudes=panel.items.map(([,v])=>Number(v.match(/([\d.]+)%/)?.[1])||0);
+  const bound=Math.max(...magnitudes,0.00001);
+  for (const [i,[label,value]] of panel.items.entries()) {
+    const row=el('div',null,'fact-row');
+    row.append(el('span',label,'fact-label'),el('span',value,'fact-val'));
+    if (attribution) {
+      const bar=el('progress');
+      bar.max=bound;
+      bar.value=magnitudes[i];
+      bar.className=value.includes('上升')?'loss':'gain';
+      bar.setAttribute('aria-label',label+' '+value);
+      row.append(bar);
+    }
+    table.append(row);
+  }
+  byId('askRecord').textContent=panel.prompt;
+  byId('recordDetail').hidden=false;
+}
+
+async function loadRecord() {
+  const request=++recordRevision;
+  recordView=null;
+  activeFact=null;
+  byId('recordDetail').hidden=true;
+  byId('recordTools').replaceChildren();
+  if (tab==='records') chooseContext();
+  try {
+    const record=await callApi('/api/library/'+encodeURIComponent(byId('recordSelect').value));
+    if (request!==recordRevision) return;
+    recordView=record;
+    for (const panel of record.panels) {
+      const button=el('button',panel.name,'line');
+      button.type='button';
+      button.dataset.operation=panel.operation;
+      button.onclick=()=>showFact(panel);
+      byId('recordTools').append(button);
+    }
+    showFact(record.panels[0]);
+    status('recordNote','');
+    if (tab==='records') chooseContext();
+    updateControls();
+  } catch(error) {
+    if (request===recordRevision) status('recordNote',error.message,true);
+  }
+}
+
+function drawPackages(records) {
+  const list=byId('scheduleEntries');
+  list.replaceChildren();
+  const packages=records.filter(row=>row.verified);
+  byId('scheduleForm').hidden=packages.length<2;
+  byId('scheduleHelp').textContent=packages.length<2
+    ?'当前不足两个可核验的本机部署包。启动工作台时用 --library 指定部署目录的上级目录。'
+    :'按同级目录勾选模型。运行顺序从小到大，预算包含排队时间。保存计划到模型目录的同级。';
+  if (packages.length<2) return;
+  for (const [i,p] of packages.entries()) {
+    const row=el('div',null,'package-line');
+    const name=el('label'),pick=el('input');
+    pick.type='checkbox';
+    pick.value=p.id;
+    name.append(pick,document.createTextNode(p.title));
+    const order=el('input');
+    order.type='number';order.min='1';order.value=i+1;
+    const mask=el('select');
+    for (const [v,t] of [[1,'核 0'],[2,'核 1'],[4,'核 2'],[3,'核 0 + 1'],[7,'全部核心']])
+      mask.add(new Option(t+' · '+v,String(v)));
+    mask.value=String([1,2,4][i%3]);
+    const budget=el('input');
+    budget.type='number';budget.min='0.001';budget.step='any';budget.value='2';
+    const dir=el('small','目录 '+p.group.slice(0,6),'mono');
+    name.append(dir);
+    row.append(name);
+    for (const [text,field] of [['顺序',order],['掩码',mask],['预算 ms',budget]]) {
+      const label=el('label',text);
+      label.append(field);
+      row.append(label);
+    }
+    list.append(row);
+  }
+}
+
+byId('scheduleForm').onsubmit=async event=>{
+  event.preventDefault();
+  const jobs=[];
+  for (const row of byId('scheduleEntries').children) {
+    const [pick,order,mask,budget]=row.querySelectorAll('input,select');
+    if (pick.checked) jobs.push({id:pick.value,order:order.valueAsNumber,mask:Number(mask.value),budget_ms:budget.valueAsNumber});
+  }
+  if (jobs.length<2||jobs.some(j=>!(j.budget_ms>0)||!(j.order>=1))||new Set(jobs.map(j=>j.order)).size!==jobs.length)
+    return status('scheduleNote','请至少选择两个模型，填写正数预算与不重复的顺序。',true);
+  jobs.sort((a,b)=>a.order-b.order);
+  try {
+    const payload=await postJson('/api/library/schedule',{jobs,rounds:byId('scheduleRounds').valueAsNumber});
+    saveDownload(JSON.stringify(payload,null,2)+'\n','application/json','schedule.json');
+    status('scheduleNote','已校验 '+jobs.length+' 个部署目录。请在开发板执行计划后查看实测超时。');
+  } catch(error) {status('scheduleNote',error.message,true);}
+};
+
+async function refreshLibrary() {
+  const request=++recordRevision;
+  const select=byId('recordSelect');
+  const selected=select.value||location.hash.split('/')[1];
+  status('recordNote','核验实验记录…');
+  status('scheduleNote','');
+  try {
+    const {records}=await callApi('/api/library');
+    if (request!==recordRevision) return;
+    select.replaceChildren();
+    for (const item of records) {
+      const prefix=item.verified?'已核验 · ':item.group?'本地 · ':'';
+      select.add(new Option(prefix+item.title,item.id));
+    }
+    if (records.some(r=>r.id===selected)) select.value=selected;
+    byId('recordCount').textContent=records.length+' 份记录';
+    drawPackages(records);
+    await loadRecord();
+  } catch(error) {
+    if (request===recordRevision) status('recordNote',error.message,true);
+  }
+}
+
+function appendLibrary(lines) {
+  lines.push('## '+plain(recordView.title));
+  for (const panel of recordView.panels) {
+    lines.push('### '+plain(panel.name),plain(panel.summary),plain(panel.source)+' · SHA-256 '+panel.digest);
+    for (const [k,v] of panel.items) lines.push('- '+plain(k)+'　'+plain(v));
+  }
+}
+
+byId('recordsTab').onclick=()=>openTab('records');
+byId('reloadRecords').onclick=refreshLibrary;
+byId('recordSelect').onchange=loadRecord;
+byId('askRecord').onclick=()=>{
+  byId('context').value='record';
+  resetQuestion();
+  byId('question').value=activeFact.prompt;
+  byId('ask').requestSubmit();
+  byId('ask').scrollIntoView({block:'nearest'});
+};

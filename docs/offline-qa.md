@@ -1,6 +1,6 @@
 # 本地 Qwen、RKNN 知识库与结构化接口
 
-工作台有两条问答路径。查手册时，BM25 检索本地知识库，Qwen 从候选段落选择证据句，后端按编号还原文字和出处。分析精度实验时，Qwen 选择只读操作，Python 在当前实验上重算结果。两条路径都返回[同一版本的 JSON 契约](../rknn_bridge/lab_contract.json)，也都支持不启动模型时的本地处理。
+查手册时，BM25 检索本地知识库，Qwen 从候选段落选择证据句，后端按编号还原文字和出处。分析精度实验或查看实验库时，Qwen 选择只读操作，Python 从当前记录计算结果。三类回答共用[同一版本的 JSON 契约](../rknn_bridge/lab_contract.json)，也支持不启动模型时的本地处理。
 
 ![本地知识库回答、引用原文与下载入口](lab-knowledge.png)
 
@@ -85,6 +85,28 @@ python -m rknn_bridge ask "@{MnistTest12} 类别 5 有哪些新增错误？" --k
 - 知识库路径只把问题、候选句及标题发给本机模型。模型用 [Ollama 结构化输出](https://docs.ollama.com/capabilities/structured-outputs) 选择至多 4 个证据句编号及一项建议。后端检查字段、枚举和引用，避免把不同案例的测量拼在一起。实验分析路径只发问题和允许的操作说明，实验原始数组、层名和测量值由 Python 处理。问题本身仍会传给本机模型。
 - 原始 SDK 日志、输入图片、音频、模型文件都不会被结构化问答自动上传。回答包含引用片段、文档相对名和实验细节。`local-knowledge/`、`*.case.md` 和 `rknn-answer-*.json` 已加入仓库忽略列表。自行选择的其他文件名和目录需要另行检查。
 
+## 在同一工作台查询实验记录
+
+```console
+python -m rknn_bridge library
+python -m rknn_bridge voice-lab --library build --model qwen3:8b
+python -m rknn_bridge ask "这个样本误差主要来自哪一层？" --record mnist --model qwen3:8b --require-llm -o rknn-answer-96.json
+python -m rknn_bridge check-answer rknn-answer-96.json --record mnist --question "这个样本误差主要来自哪一层？" --require-llm --expect-operation attribution
+```
+
+`--library` 需要已有的本机目录。命令行查询本机记录时给 `library`、`ask`、`check-answer` 都加上相同的 `--library` 参数。没有额外目录时仍可使用内置记录。目录扫描最多五级、512 个目录、128 条用户记录。单份 JSON 上限 16 MiB。用 `--record` 选一个编号。搜索实验中存在同一指纹的配套记录时，原问答栏也能直接读取。
+
+| 记录编号 | 示例问题 | 来源 |
+| --- | --- | --- |
+| `mnist` | 类别 5 有哪些新增错误？这个样本误差主要来自哪一层？ | 逐例预测、单样本干预、板端对照 |
+| `stress` | 均衡本身贡献了多少误差？模拟器错例在板上重现了吗？ | 三项漂移、板端分类与端口 |
+| `adapt`、`split` | 这次改了哪些节点？这一段为什么留在 CPU？ | 改写证明、切点与最终复核 |
+| `B-ac1e374d267a4707` | 这批现场数据还过不过，哪些样本是新的？ | 批次、偏移和额外编译预算 |
+| `schedule`、`same` | 哪些轮次超时？ | [实机日志与调度计划](edge-workflow.md) |
+| `qwen` | 为什么没有推荐这个 RKLLM？ | [独立的文本验收记录](rkllm.md) |
+
+回答的 `kind=record` 时，`record_sha256` 绑定当前实验，`sources[].record_tool` 指明取数操作，`sources[].sha256` 校验该操作的结构化事实，`lines=null`。本地文档检索的行号仍为数组。模型提交的 JSON 只允许一个枚举值。后端从证据生成可见文字和表格，缺失证据时会拒答或退回规则。`check-answer` 能重现内容，但不能认证操作者身份，也不能判断所有语义选择都合理。
+
 ## JSON 接口与自动化验收
 
 ### 保存并离线复核
@@ -121,6 +143,9 @@ python -m rknn_bridge check-answer rknn-answer-32.json --digits 32 --question "�
 | GET | `/api/report/mnist` | 10,000 张测试图的内置汇总，含按召回率降幅排序的类别指标和 `report_id` |
 | POST | `/api/report/case` | `{"report_id":"…","name":"MnistTest12"}`，也可使用从 `POST /api/report` 得到的编号 |
 | POST | `/api/knowledge/ask` | `{"question":"…"}` 检索本地资料。加 `study_id` 切换到实验分析，可再传入 `limits` |
+| GET | `/api/library`、`/api/library/mnist` | 实验编号列表与单条记录的证据面板 |
+| POST | `/api/knowledge/ask` | `{"record_id":"mnist","question":"类别 5 有哪些新增错误？"}`，不能同时传入另一份上下文 |
+| POST | `/api/library/schedule` | 传 `rounds` 与有序 `jobs` 数组，每项含本机记录 `id`、`mask`、`budget_ms`。服务器复核验收戳并返回可下载的计划 |
 
 问题长度为 1 至 1,000 个字符，提问请求体不超过 16 KiB。服务最多保留 96 份内存记录，30 分钟后或服务重启后过期，超出容量时先淘汰最早的记录。HTTP 410 时重新导入。一次只处理一个问答请求，繁忙时返回 429。
 
@@ -187,6 +212,7 @@ python examples/knowledge_eval.py --paraphrases
 python examples/knowledge_eval.py --paraphrases --model qwen3:8b
 python examples/knowledge_eval.py --transfer
 python examples/knowledge_eval.py --transfer --model qwen3:8b --runs 5
+python -m examples.knowledge_eval --records --model qwen3:8b
 python examples/knowledge_eval.py --controls --model qwen3:8b
 python examples/knowledge_eval.py --classes --model qwen3:8b
 ```
@@ -197,7 +223,9 @@ python examples/knowledge_eval.py --classes --model qwen3:8b
 | 改写知识题 | [10/10](benchmarks/rules-paraphrases.json) | [8/10](benchmarks/qwen-paraphrases.json) | 同上 |
 | 标准工具题 | 7/7 | 7/7 | 操作码相同 |
 | 口语工具开发题 | 20/21 | 20/21 | 操作码相同 |
-| 追加工具题，当前版本 | [9/21](benchmarks/rules-transfer.json) | [18/21](benchmarks/qwen-transfer.json) | 操作码相同 |
+| 0.7 追加工具题 | [9/21](benchmarks/rules-transfer.json) | [18/21](benchmarks/qwen-transfer.json) | 操作码相同 |
+| 0.8 加入单样本归因 | [10/22](benchmarks/rules-tools-22.json) | [19/22](benchmarks/qwen-tools-22.json) | 原 21 题仍为 18/21，归因题 1/1，连续三轮相同 |
+| 工作台内置提示 | 同一工具另有单测 | [18/18](benchmarks/qwen-records.json) | 选中指定操作并成功复算。示例提示是集成测试，单独计分 |
 
 另外用 8 个倍率和 4 种量化方式生成 32 个固定格式的问题，以本机 Qwen 查询答对数量和文件字节数。[32 个结果](benchmarks/qwen-controls.json)都与实测表相符，并可在关闭模型时复核。另用 MNIST 的 10 个类别测试“从报告导出、检索、回答、复核”。[纯检索](benchmarks/rules-classes.json)和 [Qwen](benchmarks/qwen-classes.json)各命中 10/10，均拒绝 3 条无效请求。这些测试检验按条件定位资料和 JSON 解析，不能代表自由提问的准确率。
 

@@ -1,0 +1,200 @@
+# 从 ONNX 到 RK3588 实机
+
+想先看结果，可以直接打开[离线实验库](http://127.0.0.1:8765/#records/mnist)。下表对应 [0.8.0 随包记录](../rknn_bridge/lab_records.json)。开发机使用 RKNN-Toolkit2 2.5.0。实机是 Orange Pi 5 Plus，RK3588、Linux 5.10.160、aarch64、librknnrt 2.3.2、RKNPU 0.8.8。涉及切图时在 ARM 上使用 ONNX Runtime 1.18.1。
+
+| 实验 | 采样范围 | 结果 |
+| --- | --- | --- |
+| MNIST-12 对照 | 官方测试 10,000 张中类别改变的 4 张 | PTQ 和自动混合都复现 #3559、#6561 的新增错误，也复现 #4202、#6174 的纠正 |
+| 32× 压力模型对照 | 相比 PTQ 在 PC 上纠正的 8 张 | 候选在板上 8 张都正确，板端 PTQ 自身答对 #106，故板上净纠正 7 张 |
+| 32× 整图 | 独立留出 128 张 | logits RMSE 在 PC 为 0.00191140，在板上为 0.00191595，分类分歧为 0 |
+| 32× 前半段 NPU、后半段 CPU | 同一批 128 张 | 最终输出相对完整浮点图的 RMSE 为 0.00019728，分类分歧为 0 |
+| 帧能量模型 | 5 条独立 1 秒波形 | PC 与板端 RMSE 均约 0.000614 |
+| 多模型调度 | 每种掩码 50 轮，两个任务各有 2 ms | 同核时音频超时 50 轮，分核时超时 20 轮，分类任务均为 0 轮 |
+
+前两行按编号抽查。表中的 10,000 张和 245 张完整测试集准确率来自 PC。板端未重跑这两个完整测试集。独立留出集和带标签测试集用途不同，同一个行号只在对应清单中有意义。
+
+## 1. 生成配方与独立复核
+
+以下命令在仓库根目录执行。Python 3.10 及以上，实际编译需要可运行 Linux x86-64 容器的 Docker。先准备[转换镜像](environments.md)。全部命令写入新目录，复跑请换输出目录。`build` 下的原始模型、清单和报告需要保留。
+
+```console
+python -m pip install ".[benchmark]"
+python -m examples.digits --stress --run --audit-holdout -o build/digits
+python -m examples.field_audio --run -o build/audio
+rknn-bridge check-report build/digits/report.json --max-new-errors 0 --require-tensor-disjoint
+rknn-bridge review-study build/digits/search/study.json --require-confirmed --verify-model build/digits/search/recommended.rknn
+```
+
+[压力模型脚本](../examples/digits.py)从 scikit-learn 生成数据和权重。`--audit-holdout` 只在新容器复核时使用留出标签，默认新增错误上限为零。[音频脚本](../examples/field_audio.py)生成帧能量模型和可控测试波形。以上例子无需下载训练权重或提供个人录音。若只准备数据，可省略 `--run`，再自行执行搜索。
+
+```console
+rknn-bridge tune build/digits/ptq.json --validation build/digits/validation.txt --holdout build/digits/holdout.txt --holdout-labels build/digits/holdout-labels.json --max-new-errors 0 --max-rmse logits=0.02 --budget 6 --max-fp16-groups 2 -o build/another-search
+```
+
+`study.json` 记录候选、预算和复核结果。只有 `confirmed` 且编译器返回输入输出属性时才生成 `acceptance.json` 和 `compiler.json`。没有独立留出集、没有可行解、重新编译不合格或新增错误超限，都不能装配。`check-report` 仅检查明确指定的门槛。未通过门槛返回 3，输入无效返回 1。
+
+## 2. 改图、前处理与切图
+
+### 固定规则改图
+
+```console
+python -m examples.layernorm_demo build/ln --softsign
+rknn-bridge inspect build/ln/model.onnx
+rknn-bridge tune build/ln/ptq.json --validation build/ln/validation.txt --holdout build/ln/holdout.txt --max-rmse scores=0.04 --budget 4 -o build/patched
+rknn-bridge voice-lab --library build
+```
+
+`inspect` 会列出预检节点。固定的 Toolkit2 2.5.0 规则识别 `Softsign` 的 CPU 回退风险，在搜索前触发改写。含 `LayerNormalization` 的图可能原生编过。可用 `tune --adapt` 主动试验，或独立执行下列命令。
+
+```console
+rknn-bridge adapt build/ln/ptq.json --validation build/ln/validation.txt -o build/patch
+rknn-bridge tune build/patch/adapted.json --validation build/ln/validation.txt --holdout build/ln/holdout.txt --max-rmse scores=0.04 --budget 4 -o build/retested
+```
+
+支持的子图限定在 [graph_patch.py](../rknn_bridge/graph_patch.py) 中，按 [ONNX 的 LayerNormalization 定义](https://onnx.ai/onnx/operators/onnx__LayerNormalization.html)处理归一化轴、epsilon、缩放和偏置。遇到不支持的数据类型、被消费的辅助输出等情况会中止。原图导入或首次校准失败且存在可处理节点时，只在搜索开始前尝试一次改写。搜索过程中出现的失败按原预算记录。
+
+`adapt` 保留 `original.onnx`，生成 `adapted.onnx`、`adapted.json` 和 `patch.json`。对齐输入后在 CPU 上逐个输出比较，最大绝对误差超过 1e-5 时取消导出。搜索前再检查指纹、规则和当前验证输入。工作台在同一条记录中显示改写节点与搜索结果。此例最大绝对误差约 1.19×10⁻⁷，留出 RMSE 为 0.00448621。编译日志仍可能将 `Div` 放在 CPU，改图通过不能证明整图都跑在 NPU。
+
+### 图像与音频
+
+```console
+rknn-bridge plan detector.onnx --target rk3588 --shape images=1,3,640,640 --save-recipe input.json
+rknn-bridge prepare-media input.json --contract examples/preprocess/detector.json photos/a.jpg photos/b.png -o build/prepared
+```
+
+[图像合同](../examples/preprocess/detector.json)控制 RGB、BGR 或灰度，NCHW 或 NHWC，原尺寸、拉伸或等比例填边，填充值和一次比例缩放。`transforms.json` 记录每张图的原尺寸、缩放尺寸和四边填充。可调用 `rknn_bridge.preprocessing.restore_boxes(boxes, transform)` 把 xyxy 框映射回 EXIF 校正后的图像。此处覆盖前处理与框坐标还原，未做具体检测头的解码、NMS 或 mAP 验收。
+
+分别生成校准、选优、留出三份独立的 NPY 清单，用校准清单生成 PTQ 配方，搜索时指定 `--preprocess examples/preprocess/detector.json`。已有的 NPY 应已按合同处理，程序只核对形状、类型和同目录合同。不要再通过 SDK 的 `std` 重复缩放。[PCM16 合同](../examples/preprocess/frame-energy.json)取单声道 16 kHz 录音的首个完整 1 秒，切成 50 帧，每帧 320 点。
+
+### 把分类头放到 CPU
+
+```console
+rknn-bridge split build/digits/ptq.json --prefix encoder/hidden --reason "在 ARM 上独立调试分类头" --group "encoder/*" --validation build/digits/validation.txt --holdout build/digits/holdout.txt --holdout-labels build/digits/holdout-labels.json --budget 3 --max-rmse logits=0.02 -o build/split
+```
+
+切点须能分为单一静态 float32 中间张量。跨越边界的旁路、多输出边界和不支持的类型会被拒绝。每一轮搜索都将 NPU 前缀的输出送进 ONNX Runtime 尾图，比较整个模型的最终结果。`split.json` 记录切点、原因、两段的指纹和独立复核。这里的理由由操作者提供。此例没有证明切图更快，时延需要在目标设备上测量。
+
+## 3. 板端编译与二进制对账
+
+把 [native_runner](../rknn_bridge/native_runner) 目录复制到开发板。准备 C++17、CMake 3.16 及以上、pkg-config、OpenSSL 和 jsoncpp 开发包，以及与板端运行时匹配的 [Rockchip 头文件](https://github.com/airockchip/rknn-toolkit2/blob/2c723177a94fac65cbc036d722907ddbc91980cf/rknpu2/runtime/Linux/librknn_api/include/rknn_api.h)。下例在板端执行，环境变量指向实际路径。整图运行可以省略 `-DORT_ROOT`，切图需要含有 `include` 和 `lib` 的 [ARM64 ONNX Runtime](https://github.com/microsoft/onnxruntime/releases/tag/v1.18.1)。
+
+```sh
+cmake -S native_runner -B bin -DCMAKE_BUILD_TYPE=Release \
+  -DRKNN_INCLUDE_DIR="$RKNN_INCLUDE_DIR" -DRKNN_LIBRARY="$RKNN_LIBRARY" -DORT_ROOT="$ORT_ROOT"
+cmake --build bin -j 3
+bin/bridge-audit digits/recommended.rknn digits-runtime.json
+bin/bridge-audit audio/recommended.rknn audio-runtime.json
+```
+
+这里的 `digits/recommended.rknn` 和 `audio/recommended.rknn` 分别从开发机 `build/digits/search` 和 `build/audio/search` 复制。取回两个 runtime JSON 放在开发机 `build` 下，依次执行以下命令。
+
+```console
+rknn-bridge readback build/digits/search build/digits-runtime.json
+rknn-bridge readback build/audio/search build/audio-runtime.json
+rknn-bridge ship build/digits/search --holdout build/digits/holdout.txt --sample 1 -o build/fleet/stress
+rknn-bridge ship build/audio/search --holdout build/audio/holdout.txt --sample 1 -o build/fleet/energy
+rknn-bridge check-package build/fleet/stress
+```
+
+对账逐项检查二进制 SHA-256、输入输出数量、端口名、顺序、形状、布局、dtype、量化方式、scale 和零点。scale 按浮点存储误差容许 1e-6 相对偏差。编译侧端口来自固定版本的模拟器元数据，支持逐张量端口量化。超出适配范围时可能保守拒绝。每次对账写入 `readbacks`，当前结果写入 `readback.json`。回读不匹配时返回 3 并禁止装配。
+
+单独核查历史产物也可以使用 `bridge-audit`。取回日志后执行下列命令重建配方的预期端口。此对账只能检查接口是否符合预期，不能证明两份权重等价，也不会签发验收戳。
+
+```console
+rknn-bridge audit-rknn build/digits/search/recommended.rknn --recipe build/digits/search/recommended.json --runtime build/digits-runtime.json --validation build/digits/validation.txt -o build/standalone-audit.json
+```
+
+## 4. 部署目录、留出回放与新输入
+
+`ship` 重新检查验收戳、当前回读、模型和报告指纹，检查现场批次，最后原子发布一个新目录。目录含二进制、前处理合同、标签、所选留出样本、报告、C++ 运行器源码和 `stamp.json`。分类标签默认为类别编号，可用 `--labels` 传入 JSON 字符串数组。切图时会附带 `tail.onnx`。可直接在板上对部署目录运行 `cmake -S` 构建运行器。校验使用 SHA-256，可发现缺件和内容变化。它没有使用私钥签名，不能认证生成者身份。
+
+重复使用 `--sample` 可选择多个编号，编号从 1 开始。省略时只封装第一组。要重复上表中的整批复核，将第 3 节的装配步骤替换成如下 Python 调用。已有输出必须换用新目录。
+
+```python
+from pathlib import Path
+from rknn_bridge.deployment import ship
+
+ship(Path("build/digits/search"), "build/full/stress",
+     holdout="build/digits/holdout.txt", samples=range(1, 129))
+```
+
+将 `fleet` 复制到板上，执行 `bin/bridge-runner run fleet/stress run.json`。把结果取回开发机后验证。
+
+```console
+rknn-bridge board-check build/fleet/stress build/run.json --reference build/digits/digits.onnx -o build/fleet/stress/board-check.json
+```
+
+`full_holdout` 标明是否覆盖全部留出样本。样本顺序、模型指纹或参考图不符时拒绝比较。目前板端数值对照要求每个输出至多 1,024 个元素。运行器按合同显式转置 NCHW 到设备要求的 NHWC，SDK 执行已编入模型的归一化。在测试的 2.3.2 环境中，直接按原始 NCHW 送入曾出现归一化报错，即使调用返回成功也必须复核输出。
+
+**使用新音频**。开发机执行 `rknn-bridge prepare-input build/fleet/energy build/audio/held.wav build/audio/clipped.wav -o build/incoming`。复制 `incoming` 到板上执行 `bin/bridge-runner infer fleet/energy incoming/inputs.json live.json`。媒体解码和填边由开发机按部署合同完成。C++ 只读取包内输入约定和指纹匹配的新张量。`live_inference` 不能充当 `board_replay` 留出报告。
+
+**接收方没有开发板时**，可以重建已核验的配方。Toolkit2 2.5.0 在本次测试中拒绝对 `load_rknn` 导入的二进制直接初始化模拟器。默认部署包不复制源模型或校准集。开发机可提供原配方，或由发布者在装配时显式选择 `--include-simulator`。
+
+```console
+rknn-bridge replay-package build/fleet/energy --recipe build/audio/search/recommended.json -o build/pc.json
+rknn-bridge ship build/audio/search --holdout build/audio/holdout.txt --include-simulator --sample 1 --sample 2 -o build/pc-energy
+rknn-bridge replay-package build/pc-energy -o build/pc-two.json
+```
+
+以上两种方式都复用了封装的留出输入，报告中 `ran_packaged_binary=false`。PC 模式不会冒充板端实测，也不能绕过装配前的真实回读。含模拟器附件的目录包含 ONNX 权重和校准样本。普通部署包也有选中的输入张量和可能含路径的报告，分发前请检查授权和隐私。
+
+## 5. 同芯调度
+
+![分核调度 50 轮，逐轮选择音频排队与运行时间，虚线表示 2 ms 预算](lab-timing.png)
+
+在 `rknn-bridge voice-lab --library build/fleet` 的实验库里，勾选同级部署目录，填写顺序、掩码、预算和轮次，下载 `schedule.json` 放到目录同级。也可以用命令行生成。仅生成计划不会在板上执行。
+
+```console
+rknn-bridge schedule --entry build/fleet/stress 1 2 --entry build/fleet/energy 2 2 --rounds 50 -o build/fleet/schedule.json
+```
+
+同步目录到板端，执行 `bin/bridge-runner schedule fleet/schedule.json schedule-run.json`。取回结果放到计划旁边，执行以下命令。
+
+```console
+rknn-bridge check-schedule build/fleet/schedule.json build/fleet/schedule-run.json -o build/summary.json
+```
+
+核心掩码为 1、2、4、3 或 7。每轮每个模型执行包内第一组样本，线程就绪后同时开始计时。掩码有交集时按顺序排队，互不重叠可并发。超时按排队加运行总耗时判断，含必要的数据搬运与 CPU 尾图。模型加载另计。日志保留每轮时延，检查器复算超时轮次，发生超时时仍输出摘要并返回 3。
+
+把第一条命令第二项掩码改为 1，可比较同核。实测音频平均排队时间从 0.3678 ms 降到 0.0496 ms，P95 总时间从 2.6279 ms 降到 2.2481 ms。分核后仍有 20/50 轮超时。该结果仅对应这两份模型、这些输入与当时的系统负载，调度器不提供硬实时保证。
+
+## 6. 现场数据回灌
+
+```console
+rknn-bridge ingest build/audio/search build/audio/held.wav --resume-budget 2
+rknn-bridge ingest build/audio/search build/audio/clipped.wav --resume-budget 2
+rknn-bridge library --library build/audio
+```
+
+两条 WAV 都由脚本生成，分别代表正弦波和近满幅方波。第一次通过，第二次返回 3。`--labels` 可传按原媒体文件名索引的分类标签。原来有分类门禁的实验缺少现场标签时不能判定通过。
+
+| 批次示例 | PC RMSE | 判定 |
+| --- | --- | --- |
+| `B-5e0e044e737e816c` | 0.00085111 | 通过 |
+| `B-ac1e374d267a4707` | 0.35691198 | 拒绝，追加 2 次编译 |
+
+批次编号由产物和有序张量指纹产生，重新编译可能改变编号。拒绝与校准、选优、留出、既有批次或同批重复的样本。用均值、标准差、极值和相邻元素平均绝对差计算相对校准分布的偏移，默认取标准化距离大于 3 的样本。这个提示不参与选优。判断是否通过仍按实际误差、标签和原门槛。
+
+每批仅按冻结配方重建一次。失败后从原 Pareto 前沿扩展未测试的组合。示例中前沿从 T00、T02 变为 T00、T02、T04。续搜过程只挂载原校准与选优数据，另计预算。新批次已经用于发现问题，不能再拿来证明新方案合格。旧实验禁止再次装配，候选需另备独立留出集复核。已复制到设备的旧包不会自动撤回。
+
+## 7. 按样本号核对模拟器与板端
+
+使用 `evaluate --export-artifacts` 可在评估的同一次 SDK 编译中导出两个模型。以下为压力模型的 8 个样本。
+
+```console
+rknn-bridge evaluate build/digits/search/recommended.json --against build/digits/ptq.json --validation build/digits/test.txt --class-labels build/digits/labels.json --export-artifacts build/binary -o build/test.json
+rknn-bridge board-probe build/digits/search/recommended.json --validation build/digits/test.txt --report build/test.json --fallback-layout NCHW --sample 4 --sample 46 --sample 106 --sample 131 --sample 156 --sample 174 --sample 218 --sample 236 -o build/binary/probe
+```
+
+将 `binary` 同步到板上。运行以下两条诊断命令，随后取回两个 JSON。诊断允许查看拒绝推荐的产物，不能把它加入部署或调度。
+
+```sh
+bin/bridge-audit binary/candidate.rknn candidate.json binary/probe/probe.json
+bin/bridge-audit binary/baseline.rknn baseline.json binary/probe/probe.json
+```
+
+```console
+rknn-bridge board-compare build/test.json --probe build/binary/probe/probe.json --candidate build/candidate.json --baseline build/baseline.json -o build/board-compare.json
+```
+
+检查 `artifact_verified`、`source_inputs`、`ports` 和 `rows`。旧报告若未绑定二进制只可作诊断，验证标志为假。#106 的 PTQ 在 PC 上把 9 排在 1 之前，板上顺序相反。现有测量只能证明分歧，尚不能把原因定位到某个算子。MNIST 同理，使用 [CNN 审计](mnist-audit.md)中的 `auto-hybrid.json`、`ptq.json`、`test.txt` 和 `labels.json`，抽取 3559、4202、6174、6561。

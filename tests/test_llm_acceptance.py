@@ -1,0 +1,118 @@
+import json
+import math
+
+import pytest
+
+from rknn_bridge import llm_study
+from rknn_bridge.json_input import read_json
+from rknn_bridge.recipe import write_json_new
+
+
+@pytest.mark.parametrize("target,dtype,cores", [
+    ("rk3588", "w4a16", 3), ("rk3588", "w8a8", 4), ("rk3576", "w8a8_g128", 1),
+    ("rv1126b", "w8a8", 2), ("rk3562", "w4a16", 1), ("rk3566", "w8a8", 1),
+    ("rk3588", "w8a8", True),
+])
+def test_reject_incompatible_sdk_recipe(target, dtype, cores):
+    with pytest.raises(ValueError):
+        llm_study.validate_job(target, dtype, cores, .5, 512)
+
+
+@pytest.mark.parametrize("rate", [-0.1, 1, float("nan"), float("inf"), False])
+def test_hybrid_bound(rate):
+    with pytest.raises(ValueError):
+        llm_study.validate_job("rk3588", "w8a8", 3, rate, 512)
+
+
+def test_deduplicate_across_answers_and_unicode_input():
+    a = {"input": "Ａ B", "target": "旧答案"}
+    b = {"input": "a  b\n", "target": "替换答案"}
+    c = {"input": "新问题", "target": "替换答案"}
+    x, y, stats = llm_study.datasets([a, b], [a, b, c, c])
+    assert x == [a] and y == [c]
+    assert stats["calibration"]["removed"] == 1
+    assert stats["holdout"]["removed"] == 3
+    with pytest.raises(ValueError, match="独立"):
+        llm_study.datasets([a], [b])
+
+
+def test_weighted_perplexity_is_over_tokens_and_finite():
+    rows = [{"tokens": 1, "matches": 0, "float_nll": 0, "quantized_nll": math.log(16)},
+            {"tokens": 3, "matches": 3, "float_nll": 0, "quantized_nll": 0}]
+    result = llm_study.summarize(rows, 2, .75)
+    assert result["perplexity"] == 2 and result["float_perplexity"] == 1 and result["passed"]
+    assert llm_study.summarize(rows, 1.9, .76)["failures"] == ["max_perplexity", "min_token_agreement"]
+    for value in (float("nan"), float("inf"), -1, 1e15):
+        with pytest.raises(ValueError):
+            llm_study.summarize([dict(rows[0], quantized_nll=value)], 2, .75)
+
+
+@pytest.fixture
+def inputs(tmp_path):
+    hf = tmp_path / "tiny-model"
+    hf.mkdir()
+    write_json_new(hf / "config.json", {})
+    (hf / "model.safetensors").write_bytes(b"fixture")
+    cal = write_json_new(tmp_path / "cal.json", [{"input": "a", "target": "x"}])
+    held = write_json_new(tmp_path / "held.json", [{"input": "b", "target": "y"}])
+    return hf, cal, held, tmp_path / "export"
+
+
+def worker(hf, gguf, job, data, destination):
+    assert len(data["calibration"]) == 1
+    if job["stage"] == "reference":
+        assert gguf is None
+        return write_json_new(destination / "reference.json", [{"nll": 0., "top": [2, 3]}])
+    assert "holdout" not in data
+    assert (gguf is not None) == (job["format"] == "gguf")
+    (destination / "model.rkllm").write_bytes(str(job["hybrid_rate"]).encode())
+    write_json_new(destination / "scores.json", [{"tokens": 2, "matches": 2 if job["hybrid_rate"] else 1,
+                                                 "float_nll": 0, "quantized_nll": .02}])
+
+
+def test_spend_only_authorized_budget_without_unearned_performance(inputs):
+    path = llm_study.experiment(*inputs, rates=[0., .5, .75], worker=worker, budget=2)
+    stored = llm_study.validate_record(read_json(path))
+    assert stored["accepted"] == ["L01"] and stored["skipped"] == 1
+    assert not (path.parent / "L02").exists()
+    assert all(k not in path.read_text(encoding="utf-8") for k in ("tokens_per_second", "vmhwm_mb"))
+    assert stored["trials"][1]["recipe"]["num_npu_core"] == 3
+    preview = llm_study.replay_limits(path, max_ppl=20, min_agreement=.5)
+    assert all(v["passed"] for v in preview["trials"]) and preview["preview"]
+    assert read_json(path)["accepted"] == ["L01"]
+    stored["trials"][0]["passed"] = True
+    with pytest.raises(ValueError, match="不一致"):
+        llm_study.validate_record(stored)
+
+
+def test_gguf_needs_corresponding_floating_reference(inputs):
+    hf, cal, held, out = inputs
+    gguf = hf.parent / "tiny.gguf"
+    gguf.write_bytes(b"fixture")
+    with pytest.raises(ValueError, match="reference"):
+        llm_study.experiment(gguf, cal, held, out, worker=worker)
+    result = llm_study.experiment(gguf, cal, held, out, reference=hf, budget=1, worker=worker)
+    report = read_json(result)
+    assert not report["accepted"] and report["trials"][0]["recipe"]["format"] == "gguf"
+    assert report["model_sha256"] != report["reference_sha256"]
+
+
+def test_board_metrics_require_clean_log_matching_artifact(inputs):
+    path = llm_study.experiment(*inputs, worker=worker)
+    model = read_json(path)["trials"][1]["artifact_sha256"]
+    log = path.parent / "runtime.log"
+    trace = "I rkllm: rkllm-runtime version: 1.3.1, rknpu driver version: 0.9.8\nI rkllm: rkllm-toolkit version: 1.3.1\n"
+    stats = dict(kind="rkllm_runtime", artifact_sha256=model, source="RKLLMPerfStat",
+                 generate_ms=2000.0, generate_tokens=12, vmhwm_mb=123)
+    file = write_json_new(path.parent / "runtime.json", stats)
+    for content in ("", trace.replace("0.9.8", "0.8.8"), trace + "E rkllm: matmul run failed\n",
+                    trace + "W rkllm: driver version is too low"):
+        log.write_text(content)
+        data = llm_study.board_stats(path, "L01", file, log)
+        assert not data["valid"] and not {"tokens_per_second", "vmhwm_mb"}.intersection(data)
+    log.write_text(trace)
+    result = llm_study.board_stats(path, "L01", file, log)
+    assert result["valid"] and result["tokens_per_second"] == 6 and result["vmhwm_mb"] == 123
+    file.write_text(json.dumps(dict(stats, artifact_sha256="0" * 64)))
+    with pytest.raises(ValueError, match="不匹配"):
+        llm_study.board_stats(path, "L01", file, log)

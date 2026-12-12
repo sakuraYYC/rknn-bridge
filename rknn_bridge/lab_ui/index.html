@@ -190,6 +190,7 @@
   <div class="row">
     <div class="tabs row" role="group" aria-label="切换诊断任务">
       <button type="button" id="studyTab" aria-pressed="false" aria-controls="studyPanel">精度实验</button>
+      <button type="button" id="recordsTab" aria-pressed="false" aria-controls="recordsPanel">实验库</button>
       <button type="button" id="audioTab" aria-pressed="true" aria-controls="audioPanel">录音对比</button>
       <button type="button" id="reportTab" aria-pressed="false" aria-controls="reportPanel">量化报告</button>
     </div>
@@ -245,6 +246,7 @@
           <details id="balanceProof">
             <summary>均衡前后核对了哪些数据？</summary>
             <p class="hint" id="balanceExplanation"></p>
+            <div class="drift-grid" id="driftLedger"></div>
             <div class="mono" id="balanceDigest"></div>
           </details>
           <a href="/api/study/sweep" download="rknn-sweep.json">下载 8 档实测数据与策略回放 JSON</a>
@@ -277,6 +279,41 @@
           <p class="status" id="saveCaseNote" role="status"></p>
         </details>
       </div>
+    </section>
+  </div>
+  <div id="recordsPanel" hidden>
+    <section class="card" aria-labelledby="recordTitle">
+      <div class="row between">
+        <h2 id="recordTitle">实验库</h2>
+        <button type="button" class="line" id="reloadRecords">刷新记录</button>
+      </div>
+      <div id="recordMenu" class="record-menu">
+        <label>选择实验<select id="recordSelect"></select></label>
+        <span id="recordCount" class="hint"></span>
+      </div>
+      <p id="recordNote" class="status" role="status"></p>
+      <div id="recordTools" class="row" role="group" aria-label="证据类型"></div>
+      <article id="recordDetail" hidden>
+        <div class="scoreboard">
+          <div class="row between">
+            <span id="recordType"></span><span class="mono" id="recordFile"></span>
+          </div>
+          <p id="recordSummary"></p>
+        </div>
+        <div id="recordTable"></div>
+        <p class="mono" id="recordHash"></p>
+        <button id="askRecord" type="button" class="line">用这份记录提问</button>
+      </article>
+    </section>
+    <section class="card" aria-labelledby="scheduleTitle">
+      <h2 id="scheduleTitle">RK3588 多模型调度</h2>
+      <p class="hint" id="scheduleHelp">从同一目录中勾选已核验的部署包，按顺序分配核心和时延预算。</p>
+      <form id="scheduleForm" hidden>
+        <div id="scheduleEntries"></div>
+        <div class="row schedule-foot"><label>运行轮次<input type="number" id="scheduleRounds" min="1" max="1000" value="50" required></label>
+        <button type="submit" class="line">下载 schedule.json</button></div>
+      </form>
+      <p id="scheduleNote" class="status" role="status"></p>
     </section>
   </div>
   <div id="audioPanel">
@@ -332,6 +369,7 @@
             <button id="openMnistStudy" class="text-button" hidden>查看 CNN 留出复核 →</button>
           </div>
           <p id="recallStatus" class="hint"></p>
+          <p id="confusions" class="hint"></p>
           <div class="report-table" tabindex="0" aria-label="与 ONNX 逐类对照">
             <table><thead><tr><th>类别</th><th>样本</th><th>ONNX 召回</th><th>当前召回</th><th>纠正 / 新错</th><th>首个新错</th></tr></thead>
             <tbody id="recallRows"></tbody></table>
@@ -391,6 +429,7 @@ const maxSize = 8 * 1024 * 1024;
 let selected = null, revision = 0, ready = false, checkedHealth = false, analyzing = false;
 let sampleURL = null, audio = null, baseline = null, comparison = null;
 let report = null, reportRevision = 0, tab = 'audio', contextRevision = 0, exchange = null;
+let recordView=null;
 let study = null, decision = null;
 const metricFields = [
   ['采样率','sample_rate_hz','Hz',1,0], ['时长','duration_ms','s',0.001,2],
@@ -494,7 +533,7 @@ function updateControls() {
   byId('retest').disabled = analyzing;
   byId('baseline').hidden = !baseline;
   byId('baselineName').textContent = baseline ? '基线 · '+baseline.name : '';
-  byId('export').disabled = !(tab==='study' ? decision : tab==='audio' ? audio : report) && !exchange;
+  byId('export').disabled = !(tab==='study' ? decision : tab==='audio' ? audio : tab==='records' ? recordView : report) && !exchange;
 }
 function status(id,text,problem=false) {
   const node=byId(id);
@@ -740,12 +779,13 @@ byId('openMnistStudy').onclick=()=>openTab('study','mnist');
 function openTab(next,preset=null) {
   if (next===tab) return;
   tab=next;
-  for (const type of ['audio','report','study']) {
+  for (const type of ['audio','report','study','records']) {
     byId(type+'Panel').hidden=type!==tab;
     byId(type+'Tab').setAttribute('aria-pressed',String(type===tab));
   }
   if (tab==='audio') drawWave();
   chooseContext();
+  if (tab==='records') refreshLibrary();
   if (tab==='study' && (preset||!study)) loadStudy(null,preset||'digits');
 }
 byId('audioTab').addEventListener('click',()=>openTab('audio'));
@@ -756,6 +796,7 @@ function chooseContext() {
   if (tab==='audio' && audio) menu.add(new Option(comparison?'本次录音与基线':'本次录音','audio'));
   if (tab==='report' && report) menu.add(new Option('量化评估报告','report'));
   if (tab==='study' && decision) menu.add(new Option('混合精度实验','study'));
+  if (tab==='records' && recordView) menu.add(new Option('实验库 · '+recordView.title,'record'));
   menu.add(new Option('本地知识库','manual'));
   resetQuestion();
 }
@@ -807,6 +848,7 @@ function resetQuestion() {
   byId('answerMode').classList.remove('busy');
   for (const id of ['asked','answer','evidence','actions','sources','presets']) byId(id).replaceChildren();
   const prompts={
+    record:recordView?.panels.map(p=>p.prompt)||[],
     manual:tab==='audio'?['削波后调低音量有用吗？','如何选择混合精度分支？']:['单独提高精度无效时，组合分支有用吗？','为什么 FP16 文件会更小？','如何避免数据泄漏？'],
     study:['最多保留一个高精度分支，还能达标吗？','哪些分支组合起来才达标？','不能增加模型体积，能满足约束吗？','独立留出集复核通过了吗？'],
     audio:comparison?['调整后哪些指标改善了？','两次录音可以直接比较吗？']:['这段录音的主要问题是什么？','下一次录音怎样验证改善？'],
@@ -814,8 +856,11 @@ function resetQuestion() {
       selectedLimit()===null?'这个输出的量化误差如何？':'当前和基线是否满足 RMSE 上限？','应该优先复查哪个样本？']
   };
   if (context==='study' && study?.test && decision && !decision.preview) {
+    prompts.study.push('均衡本身贡献了多少误差？');
     prompts.study.splice(2,0,'与 SDK 自动混合量化相比，准确率和体积怎样？');
   }
+  if (context==='study' && study?.holdout_report) prompts.study.unshift('这个样本误差主要来自哪一层？','类别 5 有哪些新增错误？');
+  if (context==='report' && report?.classification) prompts.report.unshift('类别 5 有哪些新增错误？');
   question.placeholder=prompts[context][0];
   for (const prompt of prompts[context]) {
     const chip=el('button',prompt);
@@ -894,6 +939,10 @@ byId('ask').addEventListener('submit', async event=>{
   const current=contextRevision;
   const body={question};
   const type=byId('context').value;
+  if (type==='record') {
+    if (!recordView) return;
+    body.record_id=recordView.id;
+  }
   if (type==='study') {
     if (!decision) return;
     body.study_id=study.study_id;
@@ -920,7 +969,7 @@ byId('ask').addEventListener('submit', async event=>{
   byId('answerMode').classList.add('busy');waiting();
   const timer=setInterval(()=>{if(current===contextRevision) waiting();},1000);
   try {
-    const data=await postJson(['manual','study'].includes(type)?'/api/knowledge/ask':'/api/ask',body);
+    const data=await postJson(['manual','study','record'].includes(type)?'/api/knowledge/ask':'/api/ask',body);
     if (current!==contextRevision) return;
     exchange={question,data};
     renderAnswer(data);
@@ -954,6 +1003,7 @@ function plain(value) {
 function downloadRecord() {
   const lines=['# RKNN Bridge 诊断记录',new Date().toISOString()];
   if (tab==='study' && decision) appendStudy(lines);
+  if (tab==='records' && recordView) appendLibrary(lines);
   if (tab==='audio' && audio) {
     lines.push('## 录音实测');
     for (const [label,key,unit,factor,digits,change,changeUnit] of metricFields) {
@@ -971,7 +1021,7 @@ function downloadRecord() {
     lines.push('## 量化评估',byId('reportMeta').textContent,byId('overlap').textContent);
     if (report.classification) lines.push(plain(byId('classification').textContent));
     if (!byId('recallPanel').hidden) {
-      lines.push(plain(byId('recallStatus').textContent));
+      lines.push(plain(byId('recallStatus').textContent),plain(byId('confusions').textContent));
       for (const row of byId('recallRows').rows) {
         const [label,n,ref,actual,changes,first]=Array.from(row.cells,c=>c.textContent);
         lines.push('- 类别 '+label+' 共 '+n+' 例，召回率 '+ref+' → '+actual+'，纠正 / 新错 '+changes+'，首个新错 '+first);
@@ -1013,6 +1063,7 @@ else window.addEventListener('resize',drawWave);
 selectFile(makeDemo(),'clipped').then(health);
 </script>
 <script src="/sweep.js"></script>
+<script src="/library.js"></script>
 <script src="/study.js"></script>
 </body>
 </html>

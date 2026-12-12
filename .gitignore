@@ -7,6 +7,15 @@ dist/
 build/
 *.onnx
 *.rknn
+*.rkllm
+*.gguf
+*.safetensors
+*.whl
+*.npz
+*.npy
+*.bin
+field-batches/
+.rknn-library/
 .rknn-*/
 local-knowledge/
 *.case.md

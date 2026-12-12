@@ -107,6 +107,16 @@ function renderSweep() {
     +'浮点模型的校准、验证、留出和测试共 '+eq.verification.rows+' 组输出逐值相同。8 档均衡后 ONNX 指纹、输入和标签相同，'
     +'共用一份 PTQ 对照。均衡后留出 RMSE 为 '+fmt(cle.holdout_rmse)+'。';
   byId('balanceDigest').textContent='均衡后 ONNX SHA-256  '+eq.model_sha256;
+  const grid=byId('driftLedger');
+  grid.replaceChildren();
+  if (eq.drift) {
+    for (const [key,label] of [['float','浮点漂移'],['quantization','量化漂移'],['end_to_end','端到端']]) {
+      const v=eq.drift[key][0],cell=el('div');
+      cell.append(el('span',label),el('strong',fmt(v.rmse)),el('small','最大绝对误差 '+fmt(v.max_abs)));
+      grid.append(cell);
+    }
+    grid.setAttribute('aria-label',eq.drift.samples+' 组验证输入的 RMSE');
+  }
   plotSweep();
 }
 

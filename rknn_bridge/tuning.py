@@ -14,7 +14,7 @@ from .plan import read_dataset
 from .quantization import available_modes
 from .recipe import read_recipe, save_recipe, write_json_new
 from .report_checks import _output_errors, parse_limits
-from .runner import worker_result
+from .runner import GraphImportError, worker_result
 from .search import MAX_BUDGET, MAX_GROUPS, STRATEGIES, layer_names, rank
 from .study import KIND, decide, validate_limits, validate_study
 from .validation import prepare_validation, tensor_keys
@@ -83,7 +83,7 @@ def _save_trials(raw, study, selection, plan, dataset, cal_keys, staging, output
     return plans[pick], runs[pick], runs["T00"], choice["selected"]
 
 
-def _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys, staging, output):
+def _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys, staging, output, labels=None):
     validation = splits["validation"]
     folder = root / "selection"
     write_manifest(folder, validation.tensors)
@@ -105,17 +105,32 @@ def _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys,
         holdout = splits["holdout"]
         write_manifest(root, validation.tensors)
         write_manifest(root, holdout.tensors, "holdout")
-        final = dict(chosen, operation="trial", holdout_dataset="/validation/holdout.txt")
+        final = dict(chosen, operation="trial", holdout_dataset="/validation/holdout.txt",
+                     compiler_ports=True)
+        if labels:
+            final["class_output"] = labels[0]
         with worker_result(final, calibration, None, "recheck.json", validation_dir=root) as path:
             metrics = json.loads(path.read_text(encoding="utf-8"))
             _artifact(path, model)
+        ports = metrics.pop("compiler_ports", None)
+        chosen["source_layouts"] = metrics.pop("source_layouts", {})
         recipe = output / f"{selected}.json"
         result, unseen = _run_metrics(recipe, chosen, metrics.pop("holdout"), holdout, cal_keys)
+        metrics.pop("predictions", None)
         candidate, retested = _run_metrics(recipe, chosen, metrics, validation, cal_keys)
         study["confirmation"] = {"id": selected, "bytes": model.stat().st_size,
                                  "validation": retested, "holdout": unseen}
-        write_json_new(staging / "holdout.json", evaluation_report(
-            study["model_sha256"], holdout.manifest, holdout.digest, study["resize"], result))
+        report = evaluation_report(study["model_sha256"], holdout.manifest, holdout.digest, study["resize"], result)
+        if labels:
+            from .classification import attach
+            attach(report, labels[0], labels[1])
+            raw = report["classification"]
+            study["confirmation"]["classification"] = {
+                k: raw[k] for k in ("output", "classes", "truth", "reference", "candidate")}
+            allowed = study["max_new_errors"]
+            report["classification_gate"] = {
+                "max_new_errors": allowed, "status": "rejected" if raw["new_errors"]["count"] > allowed else "passed"}
+        write_json_new(staging / "holdout.json", report)
     write_json_new(staging / "validation.json", evaluation_report(
         study["model_sha256"], validation.manifest, validation.digest, study["resize"], candidate, baseline))
     study = validate_study(study)
@@ -126,15 +141,52 @@ def _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys,
     else:
         model.unlink(missing_ok=True)
     write_json_new(staging / "study.json", study)
+    if "partition" in chosen:
+        from .partition import record
+        record(staging, chosen, study)
+    if study["decision"]["status"] == "confirmed" and ports:
+        from .deployment import freeze
+        freeze(staging, chosen, study, ports)
     return study
 
 
 def tune(recipe, validation, output, *, max_rmse, groups=(), budget=8, max_bytes=None,
-         max_fp16_groups=None, holdout=None, resize=False, strategy="sensitivity"):
+         max_fp16_groups=None, holdout=None, resize=False, strategy="sensitivity",
+         holdout_labels=None, max_new_errors=None, adapt_graph=False, preprocess=None):
     output = Path(output).absolute()
     if os.path.lexists(output):
         raise FileExistsError(f"输出目录已存在，请指定新目录：{output}")
     plan, calibration, dataset = read_recipe(recipe, include_dataset=True)
+    if adapt_graph or (plan["family"] == "toolkit2" and any(
+            n["reason"] == "cpu_fallback" for n in plan.get("preflight", []))):
+        from .graph_patch import adapt
+        patched = output.with_name(output.name + ".adapt")
+        adapt(recipe, validation, patched, resize=resize,
+              trigger="requested" if adapt_graph else "cpu_fallback")
+        recipe = patched / "adapted.json"
+        plan, calibration, dataset = read_recipe(recipe, include_dataset=True)
+    if preprocess:
+        from .preprocessing import check_prepared, validate_media
+        from .json_input import read_json
+        if len(plan["inputs"]) != 1:
+            raise ValueError("媒体前处理合同当前只支持单输入模型。")
+        plan["media"] = validate_media(read_json(preprocess), plan["inputs"][0])
+        check_prepared(plan["media"], calibration)
+        for split in (validation, holdout):
+            if split is not None:
+                check_prepared(plan["media"], read_dataset(Path(split).resolve(), 1))
+        if plan["media"].get("scale", 1) != 1 and "std_values" in plan:
+            raise ValueError("合同缩放与 SDK std 同时启用，可能重复归一化。")
+    labels = None
+    if holdout_labels is not None:
+        from .classification import read_labels
+        if not holdout:
+            raise ValueError("留出标签需要独立的 --holdout 清单。")
+        labels = read_labels(holdout_labels, holdout, plan)
+        if max_new_errors is None:
+            max_new_errors = 0
+    if max_new_errors is not None and (not labels or type(max_new_errors) is not int or max_new_errors < 0):
+        raise ValueError("--max-new-errors 需要非负整数和 --holdout-labels。")
     if (plan["family"] != "toolkit2" or "hybrid" not in available_modes(plan["target"])
             or plan["quant_mode"] != "ptq"):
         raise ValueError("tune 需要支持混合量化的 Toolkit2 芯片和一份带校准集的 PTQ 配方。")
@@ -157,17 +209,36 @@ def tune(recipe, validation, output, *, max_rmse, groups=(), budget=8, max_bytes
              "limits": limits, "trials": [],
              "splits": {"calibration": {"rows": len(cal_keys), "sha256": dataset_signature(cal_keys)}}}
     output.parent.mkdir(parents=True, exist_ok=True)
+    if labels:
+        study["max_new_errors"] = max_new_errors
     with tempfile.TemporaryDirectory(prefix="tune-") as scratch:
         root = Path(scratch)
         splits = {"validation": _Split.prepare(plan, validation, root / "selection", resize)}
         if holdout is not None:
             splits["holdout"] = _Split.prepare(plan, holdout, root / "unseen", resize)
         _check_splits(plan, calibration, splits, resize)
+        if "patch_sha256" in plan:
+            from .graph_patch import check_patch
+            check_patch(plan, tensors=splits["validation"].tensors)
         for name, split in splits.items():
             study["splits"][name] = {"rows": len(split.rows), "sha256": split.digest}
         with tempfile.TemporaryDirectory(dir=output.parent, prefix=".rknn-tune-") as directory:
             staging = Path(directory)
-            study = _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys, staging, output)
+            if "patch_sha256" in plan:
+                shutil.copyfile(Path(plan["model"]).with_name("patch.json"), staging / "patch.json")
+            try:
+                study = _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys,
+                                    staging, output, labels)
+            except GraphImportError:
+                if not plan.get("preflight") or "patch_sha256" in plan or "partition" in plan:
+                    raise
+                from .graph_patch import adapt
+                patched = output.with_name(output.name + ".adapt")
+                adapt(recipe, validation, patched, resize=resize, trigger="sdk_import_failed")
+                return tune(patched / "adapted.json", validation, output, max_rmse=max_rmse,
+                            groups=groups, budget=budget, max_bytes=max_bytes, max_fp16_groups=max_fp16_groups,
+                            holdout=holdout, resize=resize, strategy=strategy, holdout_labels=holdout_labels,
+                            max_new_errors=max_new_errors, preprocess=preprocess)
             if (file_digest(plan["model"]) != model_hash or
                     DatasetFingerprints().rows(read_dataset(dataset, len(plan["inputs"]))) != cal_keys):
                 raise ValueError("实验期间模型或校准数据发生变化，已取消发布结果。")

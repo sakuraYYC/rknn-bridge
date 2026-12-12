@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "kind": "image",
+  "color": "RGB",
+  "layout": "NCHW",
+  "mode": "letterbox",
+  "pad": 114,
+  "scale": 0.00392156862745098
+}

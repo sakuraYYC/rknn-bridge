@@ -1,0 +1,163 @@
+"""Command-line adapters for experiments and verified native artifacts."""
+
+import json
+from pathlib import Path
+
+from .recipe import write_json_new
+
+
+def register(sub):
+    def command(name, help_text, *, output=True):
+        p = sub.add_parser(name, help=help_text, description=help_text)
+        p.set_defaults(experiment_command=True)
+        if output:
+            p.add_argument("-o", "--output", type=Path, required=True, help="写入新文件或目录")
+        return p
+
+    p = command("prepare-media", "按冻结的图像或 PCM16 合同批量生成张量和几何记录")
+    p.add_argument("recipe", type=Path)
+    p.add_argument("--contract", type=Path, required=True)
+    p.add_argument("sources", type=Path, nargs="+")
+    p = command("prepare-input", "仅用已封装的前处理合同生成板端新输入，独立于留出集回放")
+    p.add_argument("package", type=Path)
+    p.add_argument("sources", type=Path, nargs="+")
+    p = command("adapt", "按固定规则改写 ONNX，浮点对照通过后导出 patch.json 和新配方")
+    p.add_argument("source", type=Path)
+    p.add_argument("--validation", type=Path, required=True)
+    p.add_argument("--target", default="rk3588")
+    p.add_argument("--resize", action="store_true")
+    p = command("split", "按层前缀切图，逐候选以完整 ONNX 为基准复核 NPU → CPU 最终输出")
+    p.add_argument("recipe", type=Path)
+    p.add_argument("--prefix", required=True)
+    p.add_argument("--reason")
+    p.add_argument("--validation", type=Path, required=True)
+    p.add_argument("--holdout", type=Path, required=True)
+    p.add_argument("--holdout-labels", type=Path)
+    p.add_argument("--max-new-errors", type=int)
+    p.add_argument("--max-rmse", action="append", required=True)
+    p.add_argument("--group", dest="groups", action="append", default=[])
+    p.add_argument("--budget", type=int, default=8)
+    p.add_argument("--max-bytes", type=int)
+    p.add_argument("--max-fp16-groups", type=int)
+    p.add_argument("--resize", action="store_true")
+    p.add_argument("--preprocess", type=Path)
+    p = command("ingest", "用已复核配方回灌独立现场数据，失败后在原验证集单独续搜", output=False)
+    p.add_argument("root", type=Path, help="已验收实验目录")
+    p.add_argument("sources", type=Path, nargs="+")
+    p.add_argument("--labels", type=Path)
+    p.add_argument("--threshold", type=float, default=3)
+    p.add_argument("--resume-budget", dest="budget", type=int, default=2)
+    p = command("board-probe", "按模拟器验证集的样本编号导出板端诊断输入")
+    p.add_argument("recipe", type=Path)
+    p.add_argument("--validation", dest="manifest", type=Path, required=True)
+    p.add_argument("--report", type=Path)
+    p.add_argument("--sample", dest="samples", type=int, action="append", required=True)
+    p.add_argument("--resize", action="store_true")
+    p.add_argument("--fallback-layout", choices=("NCHW", "NHWC"))
+    p = command("board-compare", "按编号并排比较浮点、模拟器和板端分类")
+    p.add_argument("report", type=Path)
+    p.add_argument("--probe", dest="plan", type=Path, required=True)
+    p.add_argument("--candidate", type=Path, required=True)
+    p.add_argument("--baseline", type=Path)
+    p = command("readback", "将 bridge-audit 查询结果与冻结的编译端口逐项核对", output=False)
+    p.add_argument("root", type=Path)
+    p.add_argument("runtime", type=Path)
+    p = command("audit-rknn", "核对独立 RKNN 二进制、板端端口与原配方，不能生成验收戳")
+    p.add_argument("artifact", type=Path)
+    p.add_argument("--recipe", type=Path, required=True)
+    p.add_argument("--runtime", type=Path, required=True)
+    p.add_argument("--validation", type=Path, required=True)
+    p.add_argument("--resize", action="store_true")
+    p = command("ship", "验证验收戳、回读和全部报告哈希后原子装配部署目录")
+    p.add_argument("root", type=Path)
+    p.add_argument("--holdout", type=Path, required=True)
+    p.add_argument("--labels", type=Path)
+    p.add_argument("--sample", dest="samples", type=int, action="append")
+    p.add_argument("--include-simulator", action="store_true",
+                   help="显式附带 ONNX 权重和校准数据供离线 PC 重建，注意不要分发私有数据")
+    p = command("replay-package", "重建冻结配方，在 PC 模拟器复测部署目录中的样本")
+    p.add_argument("package", type=Path)
+    p.add_argument("--recipe", type=Path, help="原实验 recommended.json，内含模拟器附件时可省略")
+    p = command("check-package", "离线校验部署目录", output=False)
+    p.add_argument("root", type=Path)
+    p = command("board-check", "把部署包板端最终输出与完整 ONNX 逐样本对照")
+    p.add_argument("package", type=Path)
+    p.add_argument("result", type=Path)
+    p.add_argument("--reference", type=Path, required=True)
+    p = command("schedule", "按给定顺序安排 RK3588 多模型任务，计划和模型目录同级")
+    p.add_argument("--entry", nargs=3, metavar=("PACKAGE", "MASK", "BUDGET_MS"), action="append", required=True)
+    p.add_argument("--rounds", type=int, default=20)
+    p = command("check-schedule", "从实测排队、推理和预算重新计算超时轮次")
+    p.add_argument("path", type=Path)
+    p.add_argument("result", type=Path)
+    p = command("rkllm", "独立 RKLLM 1.3.1 环境编译与留出文本逐 token 验收")
+    p.add_argument("model", type=Path, help="本机 HF 目录或 GGUF 模型")
+    p.add_argument("--reference", type=Path, help="GGUF 对应的原始浮点 HF 目录")
+    p.add_argument("--calibration", type=Path, required=True)
+    p.add_argument("--holdout", type=Path, required=True)
+    p.add_argument("--target", default="rk3588")
+    p.add_argument("--quantized-dtype", dest="dtype", default="w8a8")
+    p.add_argument("--num-npu-core", dest="cores", type=int, default=3)
+    p.add_argument("--hybrid-rate", dest="rates", type=float, action="append")
+    p.add_argument("--max-context", dest="context", type=int, default=512)
+    p.add_argument("--budget", type=int, default=2)
+    for name in ("rkllm", "rkllm-preview"):
+        if name == "rkllm-preview":
+            p = command(name, "回放已有 RKLLM 分数，预览新门槛，不改变原结论")
+            p.add_argument("path", type=Path)
+        p.add_argument("--max-ppl", type=float, required=True)
+        p.add_argument("--min-agreement", type=float, required=True)
+    p = command("rkllm-board", "核对板端运行日志，出现驱动或计算错误时丢弃性能数字")
+    p.add_argument("path", type=Path)
+    p.add_argument("--trial", required=True)
+    p.add_argument("--result", type=Path, required=True)
+    p.add_argument("--log", type=Path, required=True)
+
+
+def run(args):
+    from . import board, deployment, field, graph_patch, llm_study, partition, preprocessing, scheduling
+    from .json_input import read_json
+
+    kwargs = vars(args).copy()
+    command = kwargs.pop("command")
+    kwargs.pop("experiment_command")
+    output = kwargs.pop("output", None)
+    passed = True
+    if command == "schedule":
+        items = kwargs.pop("entry")
+        packages = [Path(d) for d, _, _ in items]
+        masks = [int(s, 0) for _, s, _ in items]
+        budgets = [float(b) for _, _, b in items]
+        value = scheduling.schedule(packages, masks, budgets, output, **kwargs)
+    elif command == "rkllm":
+        kwargs["rates"] = kwargs["rates"] or [0.0, 0.5]
+        value = llm_study.experiment(output=output, **kwargs)
+        passed = bool(read_json(value)["accepted"])
+    elif command == "split":
+        value = partition.split(output=output, **kwargs)["decision"]
+        passed = value["status"] == "confirmed"
+    elif command == "ingest":
+        value = field.ingest(**kwargs)
+        passed = read_json(value)["passed"]
+    elif command == "readback":
+        value = deployment.readback(**kwargs)
+        passed = value["passed"]
+    elif command == "check-package":
+        value = deployment.verify_package(**kwargs)
+    elif command in ("adapt", "board-probe", "ship", "prepare-media", "prepare-input"):
+        if command == "ship" and not kwargs["samples"]:
+            kwargs["samples"] = [1]
+        func = {"adapt": graph_patch.adapt, "board-probe": board.probe, "ship": deployment.ship,
+                "prepare-media": preprocessing.prepare_media, "prepare-input": preprocessing.prepare_input}[command]
+        value = func(output=output, **kwargs)
+    else:
+        from .replay import audit_rknn, replay_package
+        func = {"board-compare": board.compare_board, "board-check": board.verify_replay,
+                "audit-rknn": audit_rknn, "replay-package": replay_package,
+                "check-schedule": scheduling.summarize_schedule, "rkllm-preview": llm_study.replay_limits,
+                "rkllm-board": llm_study.board_stats}[command]
+        result = func(**kwargs)
+        passed = result.get("passed", True) and result.get("valid", True) and not result.get("timeouts")
+        value = write_json_new(output, result)
+    print(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) if isinstance(value, dict) else value)
+    return 0 if passed else 3

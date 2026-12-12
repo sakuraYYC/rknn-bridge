@@ -59,6 +59,12 @@ def report_note(summary, name=None):
             first = delta["first_regression"]
             if first:
                 value += f"，首个新错为第 {first['row']} 组，把 {label} 误判为 {first['predicted']}"
+                for pair in stats.get("new_errors", {}).get("pairs", []):
+                    if pair["float"] == label:
+                        ids = "、".join(map(str, pair["samples"]))
+                        value += f"。{label}→{pair['quantized']} 的样本编号为 {ids}"
+                        if pair.get("count", 0) > len(pair["samples"]):
+                            value += "（节选）"
             sections.append(f"## {title} · 类别 {label} 的召回率\n\n{value}。")
     sections.append(f"## {title} · 记录指纹\n\n报告摘要 SHA-256 为 {digest}。")
     return {"filename": key + ".case.md", "markdown": "\n\n".join(sections) + "\n"}
@@ -110,7 +116,8 @@ def case_note(data, name=None):
     aliases = {v: f"O{i:02d}" for i, v in enumerate(limits["rmse"], 1)}
     for split, problems in _failures(result, pick):
         for issue in problems:
-            metric = (aliases[issue["output"]] + " RMSE" if issue["metric"] == "rmse" else
+            metric = ("相对 ONNX 的新增错误数" if issue["metric"] == "new_errors" else
+                      aliases[issue["output"]] + " RMSE" if issue["metric"] == "rmse" else
                       "文件字节数" if issue["metric"] == "bytes" else "FP16 组数")
             sections.append(f"## {title} · {split}超限，没有推荐模型的原因\n\n"
                             f"{title} 没有推荐模型，因为 {pick} 的{split} {metric} 为 {issue['actual']}，"

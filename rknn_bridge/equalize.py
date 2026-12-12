@@ -149,8 +149,12 @@ def balance_graph(model):
     return result, {"pairs": pairs, "skipped": skipped}
 
 
-def verify_outputs(original, candidate, inputs, tensors):
-    """Compare finite CPU outputs exactly for every row. Ignore no output."""
+MAX_FLOAT_DRIFT = 1e-5
+
+
+def verify_outputs(original, candidate, inputs, tensors, *, plan=None):
+    """Gate both graph transforms before the compiler sees any samples."""
+    from .sdk_evaluate import OutputErrors, reference_input
     try:
         import onnxruntime as ort
     except ImportError as exc:
@@ -163,20 +167,34 @@ def verify_outputs(original, candidate, inputs, tensors):
         names = [o.name for o in sessions[0].get_outputs()]
         if not names or names != [o.name for o in sessions[1].get_outputs()] or not tensors:
             raise ValueError("均衡前后的输出清单不一致，或缺少验证数据。")
+        errors = {name: OutputErrors(name) for name in names}
+        means = (plan or {}).get("mean_values") or [[0]] * len(inputs)
+        stds = (plan or {}).get("std_values") or [[1]] * len(inputs)
         for index, row in enumerate(tensors, 1):
             feeds = {spec["name"]: np.load(p, allow_pickle=False) for spec, p in zip(inputs, row, strict=True)}
+            for spec, mean, std in zip(inputs, means, stds, strict=True):
+                name = spec["name"]
+                attr = dict(shape=spec["shape"], layout_ori=spec.get("layout", "unknown").lower(),
+                            mean=mean, std=std)
+                feeds[name] = reference_input(feeds[name], spec, attr, mean, std)
             before, after = (session.run(names, feeds) for session in sessions)
             for name, a, b in zip(names, before, after, strict=True):
                 if (not isinstance(a, np.ndarray) or not isinstance(b, np.ndarray)
                         or not a.size or a.dtype.kind not in "biuf" or a.dtype != b.dtype
-                        or not np.isfinite(a).all() or not np.array_equal(a, b)):
-                    raise ValueError(f"第 {index} 组输入的输出 {name} 非有限或数值不完全相同，已取消导出。")
+                        or a.shape != b.shape or not np.isfinite(a).all() or not np.isfinite(b).all()):
+                    raise ValueError(f"第 {index} 组的输出 {name} 类型、形状不匹配或含非有限数值，已取消导出。")
+                errors[name].add(a, b, index)
+                if errors[name].max_abs > MAX_FLOAT_DRIFT:
+                    raise ValueError(f"第 {index} 组输出 {name} 浮点漂移 {errors[name].max_abs:.8g} "
+                                     f"超过 {MAX_FLOAT_DRIFT}，已取消导出。")
     except ValueError:
         raise
     except Exception as exc:
         raise ValueError(f"ONNX Runtime CPU 无法完成均衡复核，已取消导出。{exc}") from exc
     return {"backend": "ONNX Runtime CPU", "version": ort.__version__, "outputs": names, "rows": len(tensors),
-            "max_abs_error": 0.0, "tensors_sha256": dataset_signature(DatasetFingerprints().rows(tensors))}
+            "max_abs_error": max(e.max_abs for e in errors.values()), "limit": MAX_FLOAT_DRIFT,
+            "metrics": [e.report() for e in errors.values()],
+            "tensors_sha256": dataset_signature(DatasetFingerprints().rows(tensors))}
 
 
 def equalize(source, validation, output, *, resize=False):

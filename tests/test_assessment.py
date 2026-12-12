@@ -65,6 +65,54 @@ def test_different_preprocessing_fails_before_compilation(experiment, monkeypatc
     sdk.assert_not_called()
 
 
+def test_board_diagnosis_binds_binary_and_ports_to_same_sdk_evaluation(experiment, monkeypatch):
+    from rknn_bridge.board import probe, compare_board
+    from rknn_bridge.fingerprints import file_digest
+    from rknn_bridge.recipe import write_json_new
+
+    ports = {"inputs": [{"name": "x", "layout": "NHWC", "dtype": "INT8", "shape": [1, 2, 2, 3],
+                         "scale": 1 / 255, "zero_point": -128}],
+             "outputs": [{"name": "y", "layout": "NCHW", "dtype": "FP16", "shape": [1, 3, 1, 1]}]}
+
+    @contextmanager
+    def sdk(plan, samples, parent, filename, validation_dir):
+        assert plan["operation"] == "trial" and plan["compiler_ports"]
+        path = validation_dir / "report.json"
+        path.write_text(json.dumps({"samples": 1, "outputs": [{"name": "y", "worst_sample": 1,
+                                                               "mae": .01, "rmse": .01}],
+                                    "predictions": {"classes": 3, "reference": [0], "observed": [1]},
+                                    "compiler_ports": ports}))
+        path.with_suffix(".rknn").write_bytes(b"candidate" if samples else b"baseline")
+        yield path
+
+    monkeypatch.setattr(assessment, "worker_result", sdk)
+    dest = experiment / "artifacts"
+    labels = write_json_new(experiment / "labels.json", {"schema_version": 1, "output": "y",
+                                                         "labels": {"validation-copy.npy": 0}})
+    recipe, manifest = experiment / "mixed.json", experiment / "val.txt"
+    report = assessment.assess(recipe, manifest, against=experiment / "float.json",
+                               export_artifacts=dest, class_labels=labels)
+    report_path = write_json_new(experiment / "result.json", report)
+    plan = probe(recipe, manifest, experiment / "probe", [1], report=report_path, fallback_layout="NCHW")
+    logs = {}
+    for name in ("candidate", "baseline"):
+        digest = file_digest(dest / f"{name}.rknn")
+        assert report[name]["artifact_sha256"] == digest
+        log = dict(ports, kind="runtime", api="fixture", driver="fixture", probe_sha256=file_digest(plan),
+                   artifact_sha256=digest, samples=[{"sample": 1, "outputs": [
+                       {"argmax": 1, "elements": 3, "values": [0., 1., 0.]}]}])
+        logs[name] = write_json_new(experiment / f"{name}.json", log)
+    verified = compare_board(report_path, plan, **logs)
+    assert verified["artifact_verified"] == {"candidate": True, "baseline": True}
+    assert verified["all_match"] and verified["simulator_new_errors"] == [1]
+    with pytest.raises(ValueError, match="产物或端口"):
+        compare_board(report_path, plan, logs["baseline"], logs["candidate"])
+    log["inputs"][0]["zero_point"] = 12
+    logs["baseline"].write_text(json.dumps(log))
+    with pytest.raises(ValueError, match="产物或端口"):
+        compare_board(report_path, plan, **logs)
+
+
 def test_tensor_overlap_and_strict_mode_on_unreadable_calibration(experiment, monkeypatch):
     from PIL import Image
     from rknn_bridge.lab_report import summarize_report

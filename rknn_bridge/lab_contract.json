@@ -8,7 +8,9 @@
     "question_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "study_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "requested_limits": {"type": "object", "required": ["rmse"]},
-    "kind": {"enum": ["knowledge", "study"]},
+    "kind": {"enum": ["knowledge", "study", "record"]},
+    "record_id": {"type": "string", "minLength": 1},
+    "record_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "mode": {"enum": ["llm", "rules", "extractive"]},
     "status": {"enum": ["answered", "insufficient_evidence", "fallback"]},
     "answer": {"type": "string", "minLength": 1},
@@ -16,7 +18,9 @@
     "elapsed_ms": {"type": "integer", "minimum": 0},
     "fallback_reason": {"type": "string"},
     "action": {"enum": ["inspect", "plan", "dataset", "layers", "tune", "evaluate", "board", "none"]},
-    "operation": {"enum": ["selection", "one_group", "ptq_size", "interaction", "holdout", "board", "benchmark"]},
+    "operation": {"enum": ["selection", "one_group", "ptq_size", "interaction", "holdout", "board", "benchmark",
+      "attribution", "new_errors", "drift", "patch", "ingest", "delivery", "readback", "schedule", "partition",
+      "rkllm", "board_cases", "board_check"]},
     "comparison": {
       "type": "object", "required": ["scale", "test_rows", "test_sha256", "model_sha256", "methods", "equalization"],
       "properties": {
@@ -71,13 +75,16 @@
           "kind": {"enum": ["guide", "case", "local"]},
           "title": {"type": "string"},
           "document": {"type": "string"},
-          "lines": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2},
+          "lines": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2},
+          "record_tool": {"type": "string", "minLength": 1},
           "page": {"type": ["integer", "null"], "minimum": 1},
           "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
           "score": {"type": ["number", "null"], "minimum": 0},
           "match": {"enum": ["scale", "class"]},
           "excerpt": {"type": "string", "minLength": 1}
-        }
+        },
+        "if": {"properties": {"lines": {"type": "null"}}},
+        "then": {"required": ["record_tool"], "properties": {"kind": {"const": "local"}}}
       }
     },
     "claims": {
@@ -103,7 +110,10 @@
     {"if": {"properties": {"mode": {"const": "llm"}}}, "then": {"required": ["model", "elapsed_ms"]}},
     {"if": {"properties": {"status": {"const": "fallback"}}}, "then": {"required": ["fallback_reason"]}},
     {"if": {"properties": {"kind": {"const": "knowledge"}}},
-      "then": {"required": ["action", "claims", "retrieved"]},
-      "else": {"required": ["operation", "decision", "study_sha256", "requested_limits", "proposed_limits", "evidence"]}}
+      "then": {"required": ["action", "claims", "retrieved"]}},
+    {"if": {"properties": {"kind": {"const": "study"}}},
+      "then": {"required": ["operation", "decision", "study_sha256", "requested_limits", "proposed_limits", "evidence"]}},
+    {"if": {"properties": {"kind": {"const": "record"}}},
+      "then": {"required": ["record_id", "record_sha256", "evidence"]}}
   ]
 }

@@ -1,0 +1,34 @@
+[
+  {
+    "input": "<|im_start|>user\n量化校准图片应该怎么选？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "选择能代表真实场景的图片，覆盖不同光照、角度和背景。"
+  },
+  {
+    "input": "<|im_start|>user\n为什么不能用测试集来调参？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "反复使用测试集调参会造成数据泄漏，让评估结果偏乐观。"
+  },
+  {
+    "input": "<|im_start|>user\n如何解释分类模型的召回率？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "在真实属于某一类的样本中，被模型正确识别出来的比例。"
+  },
+  {
+    "input": "<|im_start|>user\n简要介绍混合精度量化的作用。<|im_end|>\n<|im_start|>assistant\n",
+    "target": "对精度敏感的层保留较高精度，同时让其他层使用低精度计算。"
+  },
+  {
+    "input": "<|im_start|>user\n如何确定一次推理有没有超时？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "比较每次请求的实际耗时和设定的时延预算。"
+  },
+  {
+    "input": "<|im_start|>user\n为什么部署前要核对输入布局？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "输入张量的维度顺序如果不一致，可能导致推理结果错误。"
+  },
+  {
+    "input": "<|im_start|>user\n什么是留出集？<|im_end|>\n<|im_start|>assistant\n",
+    "target": "留出集是一批没有用于训练或调参的独立数据，用于最终验收。"
+  },
+  {
+    "input": "<|im_start|>user\n用一句话解释困惑度。<|im_end|>\n<|im_start|>assistant\n",
+    "target": "困惑度衡量模型预测下一个词元时的不确定性，通常越低越好。"
+  }
+]

@@ -163,6 +163,33 @@ def run(browser, url, output, require_llm):
                                        "buffer": json.dumps(malicious).encode()})
     expect(loc("#winnerTitle")).to_contain_text("<b>literal</b>")
     expect(loc("#winnerTitle b")).to_have_count(0)
+    loc("#recordsTab").click()
+    loc("#recordSelect").select_option("mnist")
+    expect(loc("#recordSummary")).to_contain_text("32.92%")
+    loc("#askRecord").click()
+    expect(loc("#answer")).to_contain_text("0.2160%")
+    with page.expect_download() as response:
+        loc("#downloadAnswer").click()
+    from rknn_bridge.library import Library
+    from rknn_bridge.record_tools import check_record
+    payload = json.loads(response.value.path().read_bytes())
+    assert check_record(Library().get("mnist"), payload, loc("#asked").inner_text(),
+                        expect_operation="attribution", require_llm=require_llm)["passed"]
+    page.get_by_role("button", name="新增错例与混淆对").click()
+    loc("#askRecord").click()
+    expect(loc("#answer")).to_contain_text("3559")
+    expect(loc("#answer")).not_to_contain_text("6561")
+    loc("#recordSelect").select_option("schedule")
+    expect(loc(".timing output")).to_contain_text("超时")
+    expect(loc(".timing svg rect")).to_have_count(101)
+    loc(".timing select").select_option(index=0)
+    loc("#roundSlider").press("Home")
+    expect(loc(".timing output")).to_contain_text("第 1 / 50 轮")
+    expect(loc(".timing output")).to_contain_text("按时")
+    loc("#recordSelect").select_option("qwen")
+    expect(loc("#recordSummary")).to_contain_text("90.70%")
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.body.scrollWidth<=window.innerWidth")
     assert not errors, errors
     page.close()
 

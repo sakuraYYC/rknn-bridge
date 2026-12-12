@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -27,7 +28,7 @@ def _normalization(plan, key, default):
 
 
 def _run(recipe, plan, calibration, folder, rows, manifest, fingerprints, validation_keys,
-         validation_tensors, resize):
+         validation_tensors, resize, *, artifact=None):
     calibration_keys = fingerprints.rows(calibration)
     calibrated = set(calibration_keys)
     # An SDK can accept calibration formats the host cannot decode (e.g.
@@ -38,9 +39,18 @@ def _run(recipe, plan, calibration, folder, rows, manifest, fingerprints, valida
         overlap = sum(key in prepared for key in validation_tensors)
     except ValueError:
         overlap = None
-    with worker_result(dict(plan, operation="evaluate"), calibration, None, "report.json",
+    job = dict(plan, operation="evaluate")
+    if artifact is not None:
+        job.update(operation="trial", compiler_ports=True)
+    with worker_result(job, calibration, None, "report.json",
                        validation_dir=folder) as path:
         metrics = json.loads(path.read_text(encoding="utf-8"))
+        if artifact is not None:
+            exported = path.with_suffix(".rknn")
+            if not exported.is_file() or not exported.stat().st_size or not metrics.get("compiler_ports"):
+                raise ValueError("评估编译未生成配套的二进制文件和端口记录。")
+            shutil.copyfile(exported, artifact)
+            metrics["artifact_sha256"] = file_digest(artifact)
     run = describe_run(recipe, plan, metrics, rows, manifest, calibration_keys,
                        sum(key in calibrated for key in validation_keys))
     run["validation_rows_matching_calibration_tensors"] = overlap
@@ -94,7 +104,17 @@ def evaluation_report(model_hash, manifest, tensor_hash, resize, candidate, base
     return report
 
 
-def assess(recipe, validation, *, against=None, resize=False, class_labels=None):
+def assess(recipe, validation, *, against=None, resize=False, class_labels=None, original_model=None,
+           export_artifacts=None):
+    kwargs = dict(against=against, resize=resize, class_labels=class_labels, original_model=original_model)
+    if export_artifacts is None:
+        return _assess(recipe, validation, None, **kwargs)
+    from .deployment import directory
+    with directory(export_artifacts) as folder:
+        return _assess(recipe, validation, folder, **kwargs)
+
+
+def _assess(recipe, validation, exports, *, against, resize, class_labels, original_model):
     plan, calibration = read_recipe(recipe)
     if plan["family"] != "toolkit2":
         raise ValueError("PC 模拟器评估需要 Toolkit2；Toolkit 1.7.5 的模型需在目标设备上验证。")
@@ -125,13 +145,34 @@ def assess(recipe, validation, *, against=None, resize=False, class_labels=None)
         tensors = prepare_validation(plan, rows, folder, resize=resize)
         write_manifest(folder, tensors)
         tensor_hash = dataset_signature(fingerprints.rows(tensors))
+        if original_model is not None:
+            import onnx
+            from .equalize import MAX_FLOAT_DRIFT, verify_outputs
+            from .inspect_model import inspect_model
+            original_model = Path(original_model).resolve()
+            original_hash = file_digest(original_model)
+            if against is not None or inspect_model(original_model)["external_data"]:
+                raise ValueError("跨图拆分需使用内置权重的原始模型，并与 --against 分开运行。")
+            proof = verify_outputs(onnx.load(original_model), onnx.load(plan["model"]), plan["inputs"],
+                                   tensors, plan=plan)
+            plan["original_model"] = str(original_model)
         validation_tensors = tensor_keys(tensors, plan["inputs"], resize, prepared=True)
         context = (folder, rows, manifest, fingerprints, validation_keys, validation_tensors, resize)
-        candidate = _run(recipe, plan, calibration, *context)
+        candidate = _run(recipe, plan, calibration, *context,
+                         artifact=exports / "candidate.rknn" if exports else None)
         baseline = None
         if against is not None:
-            baseline = _run(against, alternate, alt_calibration, *context)
+            baseline = _run(against, alternate, alt_calibration, *context,
+                            artifact=exports / "baseline.rknn" if exports else None)
     report = evaluation_report(model_hash, manifest, tensor_hash, resize, candidate, baseline)
+    if original_model is not None:
+        ledger = candidate.pop("drift")
+        if (file_digest(original_model) != original_hash or file_digest(plan["model"]) != model_hash
+                or proof["tensors_sha256"] != tensor_hash or
+                any(item["max_abs"] > MAX_FLOAT_DRIFT for item in ledger["float"])):
+            raise ValueError("拆分复测发现模型指纹、输入或浮点误差异常。")
+        report["drift"] = {**ledger, "preflight": proof, "original_sha256": original_hash,
+                           "transformed_sha256": model_hash, "samples": len(rows), "tensors_sha256": tensor_hash}
     if class_labels is not None:
         attach(report, name, labels)
     return report

@@ -61,8 +61,19 @@ jobs:
           from rknn_bridge.lab_sweep import digits
           assert len(bundled().documents) >= 4 and len(bundled().scale_pages) == 8
           assert len(digits("32")[1]["comparison"]["methods"]) == 4
-          for item in ("lab_ui/study.js", "lab_ui/sweep.js", "lab_ui/study.css", "lab_contract.json", "lab_digits.json", "lab_mnist.json"):
+          from rknn_bridge.library import Library
+          from rknn_bridge.record_tools import ask_record, check_record
+          for item in ("lab_ui/study.js", "lab_ui/sweep.js", "lab_ui/study.css", "lab_contract.json", "lab_digits.json",
+                       "lab_mnist.json", "lab_records.json", "lab_ui/library.js", "environments/rkllm/Dockerfile",
+                       "native_runner/CMakeLists.txt", "native_runner/run.cpp", "native_runner/tail.hpp"):
               assert files("rknn_bridge").joinpath(item).is_file()
+          record = Library().get("mnist")
+          question = "类别 5 有哪些新增错误？"
+          answer = ask_record(record, question, "")
+          assert "3559" in answer["answer"] and check_record(record, answer, question)["passed"]
+          from importlib.metadata import files as installed_files
+          assert not any(p.suffix in (".rknn", ".rkllm", ".onnx", ".gguf", ".safetensors", ".whl", ".bin")
+                         for p in installed_files("rknn-bridge"))
           cnn = read_json(files("rknn_bridge").joinpath("lab_mnist.json"))
           assert decide(validate_study(cnn["study"]))["status"] == "rejected"
           assert cnn["report"]["classification"]["vs_reference"]["regressed"] == 2

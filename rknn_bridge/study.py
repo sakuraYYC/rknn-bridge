@@ -114,10 +114,22 @@ def validate_study(data):
                  and _uint(check.get("bytes"), 1), "未找到入选方案的独立复核记录。")
         for field in ("validation", "holdout"):
             _errors(check.get(field), outputs)
-        check = {k: check[k] for k in ("id", "bytes", "validation", "holdout")}
+        fields = ("id", "bytes", "validation", "holdout")
+        if "classification" in check or "max_new_errors" in data:
+            from .classification import summarize
+            raw = check.get("classification")
+            _require(_uint(data.get("max_new_errors")) and isinstance(raw, dict)
+                     and set(raw) == {"output", "classes", "truth", "reference", "candidate"})
+            stats = summarize(raw, clean_splits["holdout"]["rows"], False)
+            _require(stats["output"] in outputs)
+            fields += ("classification",)
+        check = {k: check[k] for k in fields}
     else:
         _require(check is None, "独立复核与本次实验不匹配。")
     fields = ("schema_version", "kind", "target", "sdk_version", "resize", "model_sha256", "budget")
+    if "max_new_errors" in data:
+        _require("holdout" in splits and _uint(data["max_new_errors"]))
+        fields += ("max_new_errors",)
     if "artifact_sha256" in data:
         _require(_sha256(data["artifact_sha256"]), "RKNN 文件指纹格式无效。")
         fields += ("artifact_sha256",)
@@ -149,6 +161,13 @@ def decide(study, limits=None):
             for field in ("validation", "holdout"):
                 rerun = dict(trial, bytes=confirm["bytes"], rmse=confirm[field])
                 checks[field] = violations(rerun, limits)
+            if "max_new_errors" in study:
+                from .classification import new_errors
+                raw = confirm["classification"]
+                actual = new_errors(raw)["count"]
+                if actual > study["max_new_errors"]:
+                    checks["holdout"].append({"metric": "new_errors", "output": raw["output"],
+                                               "actual": actual, "limit": study["max_new_errors"]})
             status = "rejected" if any(checks.values()) else "confirmed"
     return {**result, "status": status, "limits": limits, "preview": preview, "recheck": checks,
             "coverage": coverage,

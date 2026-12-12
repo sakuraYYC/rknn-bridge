@@ -260,6 +260,26 @@ def test_study_http_recomputes_from_server_snapshot_and_hides_untrusted_fields(l
     api(lab, "study", {"comment": "x" * (2 * 1024 * 1024)}, 413)
 
 
+def test_library_shares_the_lab_context_and_does_not_trust_client_metrics(lab):
+    entries = api(lab, "library")["records"]
+    assert len(entries) >= 9 and all(not entry["verified"] for entry in entries)
+    panels = api(lab, "library/mnist")["panels"]
+    assert {p["operation"] for p in panels} == {"delivery", "attribution", "new_errors", "board_cases"}
+    query = {"record_id": "mnist", "question": "类别 5 有哪些新增错误？"}
+    answer = api(lab, "knowledge/ask", query)
+    assert "3559" in answer["answer"] and "5→0" in answer["answer"] and "6561" not in answer["answer"]
+    assert "拒绝推荐" in answer["answer"]
+    api(lab, "knowledge/ask", dict(query, tool="new_errors", count=0), 400)
+    api(lab, "knowledge/ask", dict(query, record_id="../credentials"), 422)
+    api(lab, "library/schedule", {"jobs": [{"id": "mnist"}] * 2, "rounds": 1}, 422)
+    cnn = api(lab, "study/mnist")
+    attr = api(lab, "knowledge/ask", {"study_id": cnn["study_id"], "question": "这个样本误差主要来自哪一层？"})
+    assert attr["record_id"] == "mnist" and "32.92%" in attr["answer"]
+    digits = api(lab, "study/digits")
+    release = api(lab, "knowledge/ask", {"study_id": digits["study_id"], "question": "能交付了吗？"})
+    assert "不能确认可交付" in release["answer"]
+
+
 def test_public_cnn_keeps_failed_selection_separate_from_labelled_report(lab):
     experiment = api(lab, "study/mnist")
     selection = experiment["decision"]

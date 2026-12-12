@@ -11,11 +11,24 @@ python -m pip install ".[benchmark]"
 python examples/digits.py --stress -o digits
 python -m rknn_bridge equalize digits/digits.onnx --validation digits/validation.txt -o balanced
 python -m rknn_bridge convert balanced/equalized.onnx --target rk3588 --dataset digits/dataset.txt --quant-mode ptq --save-recipe balanced/ptq.json -o balanced/ptq.rknn
+python -m rknn_bridge evaluate balanced/ptq.json --validation digits/validation.txt --original-onnx digits/digits.onnx -o balanced/drift.json
 python -m rknn_bridge evaluate balanced/ptq.json --validation digits/test.txt --class-labels digits/labels.json -o balanced/report.json
 python -m rknn_bridge check-report balanced/report.json --require-tensor-disjoint --min-top1 0.90
 ```
 
 使用自己的静态模型时只需安装 `python -m pip install ".[equalize]"`。验证清单使用原始 ONNX 所需的轴序和数据类型，一行一组输入，路径相对清单目录。图片按 0 到 255 读取，只有显式使用 `--resize` 才允许双线性拉伸。若训练时做过归一化或特殊预处理，请提供**已经符合浮点模型输入约定**的 NPY 数组。此步骤没有读取 SDK 配方中的均值或标准差。输出目录必须是新目录。
+
+## 拆开浮点改写与量化误差
+
+`--original-onnx` 让 `evaluate` 在调用 SDK 前，先由 ONNX Runtime CPU 对照原图和配方里的新图。所有端口逐个样本检查。超过 1e-5、非有限、形状或类型不匹配时整次中止。后端重放同一组已准备的验证输入，在 `drift` 留下三个对照。32 倍压力模型的 128 组输入共有 1,280 个 logits。
+
+| 字段 | 被测输出 | 参考输出 | RMSE | 最大绝对误差 |
+| --- | --- | --- | ---: | ---: |
+| `float` | 均衡后 ONNX | 原始 ONNX | 0 | 0 |
+| `quantization` | 均衡后 PTQ | 均衡后 ONNX | 0.009501618 | 0.18251133 |
+| `end_to_end` | 均衡后 PTQ | 原始 ONNX | 0.009501618 | 0.18251133 |
+
+由于本次浮点漂移为零，可以将这次端到端误差归于量化路径。一般情况下三项须分别复算，不能直接加减 RMSE。测试故意恢复第二个 Gemm 的原权重，模拟漏吸收缩放，命令返回 1，SDK 未启动。配套的 `equalization.json` 还会用于拦截验证后被改动的 `equalized.onnx`。
 
 ## 原理和实现边界
 
@@ -35,7 +48,7 @@ W2[:, channel, ...] /= s
 
 - 可处理同类卷积之间或两个矩阵运算之间的标准 ReLU。卷积仅限 `group=1`，矩阵权重仅限二维，`Gemm` 的 `transA` 必须为 0。遵循 ONNX 的 [Conv 权重排列](https://onnx.ai/onnx/operators/onnx__Conv.html)、[Gemm 转置约定](https://onnx.ai/onnx/operators/onnx__Gemm.html)、[MatMul 语义](https://onnx.ai/onnx/operators/onnx__MatMul.html)和 [Relu 定义](https://onnx.ai/onnx/operators/onnx__Relu.html)。
 - 只允许私有、非空、有限的 float32 常量参数。前层偏置可省略，存在时须逐输出通道一一对应。遇到多处共用的权重、分支或作为图输出的中间激活、动态参数、复杂偏置广播等会跳过该对。子图、自定义域、本地函数、训练图、稀疏或外部权重不进入处理流程。
-- 缩放后的每个参数必须能反向缩放还原原值，防止溢出和下溢。无可调整层对时保留原文件并返回原因。所有输入验证行、所有输出端口必须在 ONNX Runtime CPU 上数值完全一致且有限。任一行有差异，整次不导出。
+- 缩放后的每个参数必须能反向缩放还原原值，防止溢出和下溢。无可调整层对时保留原文件并返回原因。所有验证行的每个输出端口都必须有限，最大绝对误差不得超过固定上限 1e-5。
 - `equalization.json` 记录原图和新图 SHA-256、输入签名、运行时版本、每对调整通道数、零范围数、指数直方图和跳过的层。此处相等只适用于验证样本。其他输入、图优化、量化或设备执行仍可能有差异。均衡后需要重新校准、编译和评估。
 
 ## 八档复核

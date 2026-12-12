@@ -83,6 +83,65 @@
 #recallPanel td,#recallPanel th {padding:7px 8px;white-space:nowrap;font-size:12px}
 #recallPanel tr.lost {background:#fff5e8}
 #errorShares {overflow-wrap:anywhere}
+#recordMenu {display:flex;align-items:end;gap:14px;margin:17px 0 12px}
+#recordMenu label {flex:1;min-width:0}
+#recordSelect {width:100%;margin-top:6px;font-weight:600}
+#recordCount {white-space:nowrap;padding-bottom:8px}
+#recordTools {gap:6px}
+#recordTools button {padding:7px 12px;font-weight:500}
+#recordTools [aria-pressed=true] {background:var(--green);color:#fff;border-color:var(--green)}
+#recordType {color:var(--accent);font-size:13px;font-weight:600}
+#recordFile {font-size:11px;color:#c6dacf}
+#recordSummary {margin-top:12px;font-weight:500;font-size:16px;line-height:1.75;overflow-wrap:anywhere}
+#recordDetail {min-width:0}
+#recordTable {margin:14px 0}
+.timing {margin:18px 0;min-width:0}
+.timing select {max-width:100%;width:auto;font-size:13px;padding:6px 9px}
+.timing-legend {display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:12px}
+.timing-legend span::before {content:"";display:inline-block;width:10px;height:10px;background:#5964a7;
+  border-radius:2px;margin-right:6px}
+.timing-legend span:nth-child(2)::before {background:#23815c}
+.timing-legend span:nth-child(3)::before {background:#bc5726}
+.timing-legend span:nth-child(4)::before {background:none;border-bottom:2px dashed var(--ink);
+  height:0;border-radius:0;vertical-align:middle;width:16px}
+.timing svg {display:block;width:100%;cursor:crosshair}
+.timing input[type=range] {width:100%;display:block;padding:0;margin:4px 0 10px;accent-color:var(--green)}
+.timing output {display:block;font-size:13px;line-height:1.65;font-variant-numeric:tabular-nums}
+.fact-row {display:grid;grid-template-columns:minmax(120px,1fr) 1.4fr;gap:8px;align-items:center;
+  padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.fact-label {font-weight:600}
+.fact-val {text-align:right;color:var(--sub);font-variant-numeric:tabular-nums}
+.fact-row progress {grid-column:1/-1;width:100%;height:6px;border:0;appearance:none;
+  -webkit-appearance:none;border-radius:6px;overflow:hidden;background:#e8ede9}
+.fact-row progress::-webkit-progress-bar {background:#e8ede9}
+.fact-row progress::-webkit-progress-value {background:#43855c;border-radius:5px}
+.fact-row progress.loss::-webkit-progress-value {background:#c77234}
+.fact-row progress::-moz-progress-bar {background:#43855c}
+.fact-row progress.loss::-moz-progress-bar {background:#c77234}
+#recordHash {color:var(--sub);font-size:11px;overflow-wrap:anywhere;margin-bottom:12px}
+#askRecord {text-align:left;white-space:normal;line-height:1.5}
+.package-line {display:grid;grid-template-columns:minmax(90px,1fr) 60px 118px 84px;align-items:center;
+  gap:9px;padding:12px 0;border-bottom:1px solid var(--line)}
+.package-line label {font-size:12px;min-width:0;overflow-wrap:anywhere}
+.package-line input:not([type=checkbox]),.package-line select {display:block;width:100%;min-width:0;padding:7px 6px;margin-top:6px}
+.package-line input[type=checkbox] {width:auto;margin-right:7px;accent-color:var(--green)}
+.package-line small {display:block;margin-top:5px}
+.schedule-foot {margin-top:14px}
+.schedule-foot input {margin-left:8px;width:85px}
+.drift-grid {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.drift-grid div {padding:10px;font-size:12px;border-radius:8px;background:#e9f2e5;color:var(--green);overflow-wrap:anywhere}
+.drift-grid strong {display:block;font-size:16px;margin:5px 0;font-variant-numeric:tabular-nums}
+#confusions {overflow-wrap:anywhere;color:#864017}
+@media (max-width:620px) {
+  .tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+  .tabs button {padding:8px 3px}
+  #recordCount {display:none}
+  .package-line {grid-template-columns:minmax(40px,1fr) 124px 92px}
+  .package-line label:first-child {grid-column:1/-1}
+  .drift-grid {grid-template-columns:1fr}
+  .fact-row {grid-template-columns:1fr;gap:4px}
+  .fact-val {text-align:left}
+}
 @media (max-width:620px) {
   #sweepScales {grid-template-columns:repeat(4,1fr)}
   #sweepPanel {padding:10px}

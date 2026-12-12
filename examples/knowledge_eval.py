@@ -151,6 +151,19 @@ def benchmark(model, *, paraphrases=False, transfer=False):
                       "replayed": check_answer(kb, result, question, study=study, benchmark=test,
                                                require_llm=bool(model))["passed"],
                       "elapsed_ms": result.get("elapsed_ms")})
+    if transfer:
+        # Preserve the original 21 questions and their denominator. The last
+        # question uses a different, hash-bound experiment, not the digits study.
+        from rknn_bridge.library import Library
+        from rknn_bridge.record_tools import ask_record, check_record
+        record = Library().get("mnist")
+        question = "这个样本误差主要来自哪一层？"
+        result = ask_record(record, question, model)
+        replay = check_record(record, result, question, require_llm=bool(model), expect_operation="attribution")
+        tools.append({"query": question, "expected": "attribution", "actual": result.get("operation"),
+                      "correct": result.get("operation") == "attribution" and replay["passed"],
+                      "mode": result["mode"], "replayed": replay["passed"],
+                      "elapsed_ms": result.get("elapsed_ms")})
     unknown = [] if transfer else UNKNOWN
     negatives = sum(ask(kb, q, model)["status"] == "insufficient_evidence" for q in unknown)
     metrics = {
@@ -171,6 +184,10 @@ def benchmark(model, *, paraphrases=False, transfer=False):
     if timing:
         metrics.update(tool_call_median_ms=statistics.median(timing),
                        tool_call_p95_ms=sorted(timing)[math.ceil(0.95 * len(timing)) - 1])
+    if transfer:
+        metrics["original_questions"] = len(TOOL_TRANSFER)
+        metrics["original_correct"] = sum(t["correct"] for t in tools[:-1])
+        metrics["attribution_verified"] = tools[-1]["correct"]
     return {"model": model or None, "paraphrases": paraphrases, "transfer": transfer,
             "metrics": metrics, "questions": rows, "tools": tools,
             "documents": kb.info()["documents"]}
@@ -242,22 +259,43 @@ def class_checks(model):
             "documents": kb.info()["documents"]}
 
 
+def record_checks(model):
+    """Exercise the published workbench prompts. These are smoke tests, not unseen questions."""
+    from rknn_bridge.library import Library
+    from rknn_bridge.record_tools import ask_record, check_record, TOOLS as RECORD_TOOLS
+    results = []
+    for record in Library().bundled.values():
+        for key in record["facts"]:
+            if key == "delivery" and record["id"] != "mnist":
+                continue
+            question = RECORD_TOOLS[key][1]
+            answer = ask_record(record, question, model)
+            checked = check_record(record, answer, question, expect_operation=key, require_llm=bool(model))
+            results.append({"id": record["id"], "operation": key, "question": question, "mode": answer["mode"],
+                            "record_sha256": answer["record_sha256"], "elapsed_ms": answer.get("elapsed_ms"),
+                            "replayed": checked["passed"]})
+    return {"model": model or None, "questions": len(results), "replayed": sum(r["replayed"] for r in results),
+            "rows": results}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="", help="Optional local Ollama tag; default is retrieval only")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--paraphrases", action="store_true", help="Run the separate paraphrase set")
-    mode.add_argument("--transfer", action="store_true", help="Use only the frozen 21 additional routing questions")
+    mode.add_argument("--transfer", action="store_true", help="Frozen 21 routing questions plus MNIST attribution")
     mode.add_argument("--controls", action="store_true", help="Check each scale and method in the local results table")
     mode.add_argument("--classes", action="store_true", help="Export and query MNIST class regressions")
+    mode.add_argument("--records", action="store_true", help="Check the bundled record prompts and replay evidence")
     parser.add_argument("--runs", type=int, default=1, help="Repeat with fixed questions and summarize routing stability")
     args = parser.parse_args()
     if not 1 <= args.runs <= 20:
         parser.error("--runs must be between 1 and 20")
-    if args.controls or args.classes:
+    if args.controls or args.classes or args.records:
         if args.runs != 1:
             parser.error("Exact lookup checks require --runs 1")
-        result = controls(args.model) if args.controls else class_checks(args.model)
+        check = controls if args.controls else class_checks if args.classes else record_checks
+        result = check(args.model)
     else:
         runs = [benchmark(args.model, paraphrases=args.paraphrases, transfer=args.transfer) for _ in range(args.runs)]
         result = runs[0] if len(runs) == 1 else {"stability": routing_stability(runs), "runs": runs}

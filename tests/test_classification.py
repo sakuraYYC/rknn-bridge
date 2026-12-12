@@ -46,6 +46,31 @@ def test_cli_recomputes_gates_instead_of_trusting_a_claimed_accuracy(tmp_path):
     assert main(["check-report", str(path), "--min-top1", "95"]) == 1
 
 
+def test_identity_gate_uses_float_even_if_baseline_and_top1_match(tmp_path):
+    def run():
+        return {"samples": 5, "outputs": [{"name": "out", "rmse": 0.1, "worst_sample": 3}],
+                "predictions": {"classes": 10, "reference": [5, 1, 5, 8, 5], "observed": [3, 2, 3, 4, 5]}}
+    report = {"schema_version": 1, "candidate": run(), "baseline": run()}
+    attach(report, "out", [5, 2, 5, 4, 5])
+    c = report["classification"]
+    assert len(set(c["top1"].values())) == 1
+    assert c["predictions"][0] == {"sample": 1, "truth": 5, "float": 5, "quantized": 3}
+    expected = [{"float": 5, "quantized": 3, "samples": [1, 3]}]
+    assert c["new_errors"] == {"count": 2, "samples": [1, 3], "pairs": expected}
+    assert report["classification_gate"]["status"] == "rejected"
+    c["new_errors"] = {"count": 0, "pairs": [], "samples": []}
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(report))
+    assert main(["check-report", str(path), "--max-regressions", "0"]) == 0
+    assert main(["check-report", str(path), "--max-new-errors", "0"]) == 3
+    checked = check_report(path, max_new_errors=2)
+    assert checked["passed"] and checked["checks"][0]["pairs"] == expected
+    assert main(["check-report", str(path), "--max-new-errors", "-1"]) == 1
+    c["candidate"] = c["reference"]
+    path.write_text(json.dumps(report))
+    assert main(["check-report", str(path), "--max-new-errors", "0"]) == 0
+
+
 def test_top1_can_be_flat_while_paired_errors_regress(tmp_path):
     report = classified()
     data = report["classification"]

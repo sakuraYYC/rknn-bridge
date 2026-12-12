@@ -1,0 +1,169 @@
+{
+  "model": "qwen3:8b",
+  "questions": 18,
+  "replayed": 18,
+  "rows": [
+    {
+      "id": "mnist",
+      "operation": "attribution",
+      "question": "这个样本误差主要来自哪一层？",
+      "mode": "llm",
+      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
+      "elapsed_ms": 162,
+      "replayed": true
+    },
+    {
+      "id": "mnist",
+      "operation": "new_errors",
+      "question": "类别 5 有哪些新增错误？",
+      "mode": "llm",
+      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
+      "elapsed_ms": 190,
+      "replayed": true
+    },
+    {
+      "id": "mnist",
+      "operation": "board_cases",
+      "question": "模拟器错例在板上重现了吗？",
+      "mode": "llm",
+      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
+      "elapsed_ms": 232,
+      "replayed": true
+    },
+    {
+      "id": "mnist",
+      "operation": "delivery",
+      "question": "这次实验可交付吗？",
+      "mode": "llm",
+      "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
+      "elapsed_ms": 239,
+      "replayed": true
+    },
+    {
+      "id": "stress",
+      "operation": "drift",
+      "question": "均衡本身贡献了多少误差？",
+      "mode": "llm",
+      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
+      "elapsed_ms": 190,
+      "replayed": true
+    },
+    {
+      "id": "stress",
+      "operation": "new_errors",
+      "question": "类别 5 有哪些新增错误？",
+      "mode": "llm",
+      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
+      "elapsed_ms": 243,
+      "replayed": true
+    },
+    {
+      "id": "stress",
+      "operation": "board_cases",
+      "question": "模拟器错例在板上重现了吗？",
+      "mode": "llm",
+      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
+      "elapsed_ms": 235,
+      "replayed": true
+    },
+    {
+      "id": "stress",
+      "operation": "board_check",
+      "question": "板端完整留出集的最终误差是多少？",
+      "mode": "llm",
+      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
+      "elapsed_ms": 259,
+      "replayed": true
+    },
+    {
+      "id": "stress",
+      "operation": "readback",
+      "question": "输入布局和量化参数对得上吗？",
+      "mode": "llm",
+      "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
+      "elapsed_ms": 236,
+      "replayed": true
+    },
+    {
+      "id": "adapt",
+      "operation": "patch",
+      "question": "这次改了哪些节点？",
+      "mode": "llm",
+      "record_sha256": "0b233db429aab084477de2ca4f7ba8e604c30c3e220ef9a69b6793f3d769c417",
+      "elapsed_ms": 201,
+      "replayed": true
+    },
+    {
+      "id": "B-ac1e374d267a4707",
+      "operation": "ingest",
+      "question": "这批现场数据还过不过，哪些样本是新的？",
+      "mode": "llm",
+      "record_sha256": "4444b0db67d0b9886813f1aa2118afabb5aa87be290e1f817512455260d9f5ec",
+      "elapsed_ms": 162,
+      "replayed": true
+    },
+    {
+      "id": "B-5e0e044e737e816c",
+      "operation": "ingest",
+      "question": "这批现场数据还过不过，哪些样本是新的？",
+      "mode": "llm",
+      "record_sha256": "9f442d10a7a8b3e50cb9aaa3d7d8597eba29855c0176a384149f030fc3eb23cd",
+      "elapsed_ms": 156,
+      "replayed": true
+    },
+    {
+      "id": "split",
+      "operation": "partition",
+      "question": "这一段为什么留在 CPU？",
+      "mode": "llm",
+      "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
+      "elapsed_ms": 178,
+      "replayed": true
+    },
+    {
+      "id": "split",
+      "operation": "board_check",
+      "question": "板端完整留出集的最终误差是多少？",
+      "mode": "llm",
+      "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
+      "elapsed_ms": 221,
+      "replayed": true
+    },
+    {
+      "id": "split",
+      "operation": "readback",
+      "question": "输入布局和量化参数对得上吗？",
+      "mode": "llm",
+      "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
+      "elapsed_ms": 238,
+      "replayed": true
+    },
+    {
+      "id": "schedule",
+      "operation": "schedule",
+      "question": "两个模型绑在不同核心上还超不超时？",
+      "mode": "llm",
+      "record_sha256": "f5d28c2b80f018f1b051aa547f9469cd4b1cfa48a4f28324d4254468a0e76148",
+      "elapsed_ms": 193,
+      "replayed": true
+    },
+    {
+      "id": "same",
+      "operation": "schedule",
+      "question": "两个模型绑在不同核心上还超不超时？",
+      "mode": "llm",
+      "record_sha256": "37a7ece922da8f4144c039d4dc2a17d9ce010334fc6f9b8d0564d9656e412ef1",
+      "elapsed_ms": 169,
+      "replayed": true
+    },
+    {
+      "id": "qwen",
+      "operation": "rkllm",
+      "question": "为什么没有推荐这个 RKLLM？",
+      "mode": "llm",
+      "record_sha256": "ce130a3f59227166ba8dc7ef73ccdea0d833204ede34677ca0c28904adee40f2",
+      "elapsed_ms": 149,
+      "replayed": true
+    }
+  ]
+}

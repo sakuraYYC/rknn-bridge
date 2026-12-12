@@ -21,6 +21,28 @@ jobs:
       - run: rknn-bridge tune-demo -o build/offline --prepare-only
       - run: rknn-bridge ask "SDK auto-hybrid Top-1" --digits 32 -o build/answer.json
       - run: rknn-bridge check-answer build/answer.json --question "SDK auto-hybrid Top-1" --digits 32 --expect-operation benchmark
+      - run: rknn-bridge ask "这个样本误差主要来自哪一层？" --record mnist -o build/attribution-answer.json
+      - run: rknn-bridge check-answer build/attribution-answer.json --record mnist --question "这个样本误差主要来自哪一层？" --expect-operation attribution
+      - run: python -m examples.field_audio -o build/audio
+      - run: python -m examples.layernorm_demo build/onnx --softsign
+      - run: rknn-bridge adapt build/onnx/ptq.json --validation build/onnx/validation.txt -o build/adapted
+
+  native-interfaces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check C++ against checksum-pinned vendor headers without a device
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libjsoncpp-dev libssl-dev
+          mkdir -p build/sdk
+          cd build/sdk
+          curl --retry 3 -fsSL https://raw.githubusercontent.com/airockchip/rknn-toolkit2/2c723177a94fac65cbc036d722907ddbc91980cf/rknpu2/runtime/Linux/librknn_api/include/rknn_api.h -o rknn_api.h
+          curl --retry 3 -fsSL https://raw.githubusercontent.com/airockchip/rknn-llm/f7390530443bf84f0394255a449d7cbe81e69d1c/rkllm-runtime/Linux/librkllm_api/include/rkllm.h -o rkllm.h
+          echo '2d4160cd868efd7b83a72587e411c16d6972da5876e067bd73665cea778ce666  rknn_api.h' | sha256sum -c -
+          echo '4ad19442de58df1b7d1ed0884ed75b8d4b5107cc4e75b7e44900b1f95a32c57c  rkllm.h' | sha256sum -c -
+          g++ -std=c++17 -Wall -Wextra -Wpedantic -fsyntax-only -I. $(pkg-config --cflags jsoncpp) ../../rknn_bridge/native_runner/*.cpp
 
   browser:
     runs-on: ubuntu-latest

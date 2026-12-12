@@ -116,6 +116,27 @@ def make_plan(model, target, shapes, dataset, mean=None, std=None, *,
     if std is not None:
         plan["std_values"] = normalization(std, inputs, True)
     apply_quantization(plan, mode=mode, algorithm=algorithm, granularity=granularity, dtype=dtype)
+    if info.get("preflight"):
+        plan["preflight"] = info["preflight"]
+    proof_path = Path(model).with_name("equalization.json")
+    if Path(model).name == "equalized.onnx" and proof_path.is_file():
+        from .equalize import MAX_FLOAT_DRIFT
+        from .fingerprints import file_digest
+        from .json_input import read_json
+        receipt = read_json(proof_path)
+        proof = receipt.get("verification", {}) if isinstance(receipt, dict) else {}
+        measured = proof.get("max_abs_error") if isinstance(proof, dict) else None
+        if (type(measured) not in (float, int) or not 0 <= measured <= MAX_FLOAT_DRIFT
+                or proof.get("limit") != MAX_FLOAT_DRIFT or receipt.get("equalized_sha256") != file_digest(model)):
+            raise ValueError("均衡模型已变更或浮点漂移证明无效，请重新生成均衡结果。")
+    if info.get("adapted") or (Path(model).name == "adapted.onnx" and Path(model).with_name("patch.json").exists()):
+        from .graph_patch import check_patch
+        from .fingerprints import file_digest
+        check_patch(plan)
+        plan["patch_sha256"] = file_digest(Path(model).with_name("patch.json"))
+    if "partition" in info:
+        from .partition import configure
+        configure(plan, info["partition"])
     if keep_layers and quantize_layers:
         raise ValueError("--keep-layer 和 --quantize-layer 请选择其中一种。")
     for key, selection in (("hybrid_layers", keep_layers), ("quantize_layers", quantize_layers)):

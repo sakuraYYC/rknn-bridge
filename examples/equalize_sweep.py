@@ -101,7 +101,8 @@ def measure(folder, output, signature, verify):
         path = output / f"{split}.json"
         if not verify:
             labels = folder / "labels.json" if split == "test" else None
-            write_json_new(path, assess(recipe, folder / f"{split}.txt", class_labels=labels))
+            write_json_new(path, assess(recipe, folder / f"{split}.txt", class_labels=labels,
+                                        original_model=folder / "digits.onnx"))
         report = read_json(path)
         current = report["candidate"]
         expected = signature[3] if split == "test" else signature[2][split]["sha256"]
@@ -136,6 +137,20 @@ def run(source, output, verify=False):
     metric, cls = measure(source / "scale-1", output, shared, verify)
     for key, record in records.items():
         result = summarize(dict(cls, baseline=baselines[key]), len(cls["truth"]), baseline=True)
+        folder = source / f"scale-{key}"
+        path = output / f"scale-{key}" / "drift.json"
+        if not verify:
+            ledger = (read_json(output / "validation.json") if key == "1" else
+                      assess(output / "equalized-ptq.json", folder / "validation.txt",
+                             original_model=folder / "digits.onnx"))
+            write_json_new(path, ledger["drift"])
+        drift = read_json(path)
+        require(drift["original_sha256"] == record["study"]["model_sha256"]
+                and drift["transformed_sha256"] == shared[0]
+                and drift["tensors_sha256"] == record["study"]["splits"]["validation"]["sha256"]
+                and drift["float"][0]["max_abs"] <= 1e-5
+                and drift["quantization"][0]["rmse"] == metric["validation_rmse"], "drift identity")
+        record["comparison"]["equalization"]["drift"] = drift
         methods = record["comparison"]["methods"]
         require(result["correct"]["baseline"] == methods["ptq"]["correct"], "PTQ score")
         paired = result["vs_baseline"]

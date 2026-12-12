@@ -96,10 +96,19 @@ def inspect_model(path):
         info = _tensor_info(value)
         info["layout"], info["layout_reason"] = _input_layout(info, consumers)
         inputs.append(info)
-    return {
+    result = {
         "ir_version": model.ir_version,
         "opsets": {item.domain or "ai.onnx": item.version for item in model.opset_import},
         "inputs": inputs,
         "outputs": [_tensor_info(value) for value in graph.output],
         "external_data": _uses_external_data(model),
     }
+    if any(n.op_type in ("LayerNormalization", "Softsign") for n in graph.node):
+        from .graph_patch import inspect_nodes
+        result["preflight"] = inspect_nodes(model)
+    if any(p.key == "rknn_bridge.adapted_from" for p in model.metadata_props):
+        result["adapted"] = True
+    for p in model.metadata_props:
+        if p.key == "rknn_bridge.cpu_tail":
+            result["partition"] = p.value
+    return result

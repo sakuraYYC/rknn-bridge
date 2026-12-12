@@ -17,6 +17,8 @@ from .wizard import quantize
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="rknn-bridge", description="读取 ONNX 并按目标芯片选择 RKNN 编译器。")
     sub = parser.add_subparsers(dest="command", required=True)
+    from . import experiment_cli
+    experiment_cli.register(sub)
     sub.add_parser("targets", help="显示芯片、SDK 和版本")
     lab = sub.add_parser("voice-lab", help="启动精度实验、录音对比、量化报告、知识库问答及本地 HTTP API")
     lab.add_argument("--port", type=int, default=8765, help="本机监听端口，0 表示自动分配")
@@ -40,10 +42,16 @@ def main(argv=None):
     check.add_argument("--question", required=True, help="生成回答时使用的原问题")
     check.add_argument("--require-llm", action="store_true", help="拒绝检索、规则和降级记录")
     from .study_assistant import TOOL_LABELS
-    check.add_argument("--expect-operation", choices=list(TOOL_LABELS), help="要求实验分析选择指定操作")
+    from .record_tools import TOOLS
+    check.add_argument("--expect-operation", choices=[*TOOL_LABELS, *TOOLS], help="要求实验分析选择指定操作")
+    registry = sub.add_parser("library", help="列出实测案例与本机实验记录编号")
+    for p in (lab, ask, check, registry):
+        p.add_argument("--library", type=Path, default=os.environ.get("RKNN_LAB_LIBRARY") or None,
+                       help="只读加载本机实验库根目录")
     for p in (ask, check):
         scope = p.add_mutually_exclusive_group()
         scope.add_argument("--study", type=Path, help="可选的 tune 实验记录")
+        scope.add_argument("--record", help="library 命令列出的实测案例编号")
         scope.add_argument("--digits", type=str, metavar="SCALE", help="分析内置手写数字实测，选 1 到 128 的 2 的幂")
     for p in (lab, kb, ask, check):
         p.add_argument("--knowledge-dir", type=Path, default=os.environ.get("RKNN_LAB_KNOWLEDGE_DIR") or None,
@@ -84,9 +92,13 @@ def main(argv=None):
     tune.add_argument("--validation", type=Path, required=True, help="用于选优的验证清单")
     tune.add_argument("--holdout", type=Path, help="仅用于最终复核的独立清单，占用一次编译预算")
     tune.add_argument("--budget", type=int, default=8, help="总编译次数上限，含基线、失败尝试和可选复核")
+    tune.add_argument("--holdout-labels", type=Path, help="冻结后再评估的留出分类标签，默认不允许新错")
+    tune.add_argument("--max-new-errors", type=int, help="允许的留出集新增错误数，相对 ONNX")
     tune.add_argument("--strategy", choices=("sensitivity", "greedy"), default="sensitivity",
                       help="sensitivity 先组合对未达标输出影响大的分支，greedy 按单组达标程度排序")
     tune.add_argument("--group", action="append", default=[], help="分支名或前缀*，可重复，省略时按 SDK 层名分组")
+    tune.add_argument("--adapt", action="store_true", help="在搜索前强制运行受支持的图适配和浮点对照")
+    tune.add_argument("--preprocess", type=Path, help="冻结 prepare-media 使用的前处理合同")
     tune.add_argument("--resize", action="store_true", help="允许拉伸验证与复核图片，校准须与 SDK 预处理一致")
     tune.add_argument("-o", "--output", type=Path, required=True, help="新的实验目录")
     review = sub.add_parser("review-study", help="离线复算混合精度实验，变更条件仅用于预览")
@@ -108,6 +120,8 @@ def main(argv=None):
     ev.add_argument("--validation", type=Path, required=True, help="独立验证集清单")
     ev.add_argument("--against", type=Path, help="在同一批输入上额外评估一份基线配置")
     ev.add_argument("--class-labels", type=Path, help="按输入清单路径索引的单样本分类标签 JSON")
+    ev.add_argument("--original-onnx", type=Path, help="在编译前验证改图漂移并复算三项误差")
+    ev.add_argument("--export-artifacts", type=Path, help="从同一次评估编译导出带哈希和端口记录的板端对照产物")
     ev.add_argument("--resize", action="store_true", help="允许按模型尺寸对验证图片做双线性拉伸")
     ev.add_argument("-o", "--output", type=Path, help="保存 JSON 报告，默认将 JSON 写到标准输出")
     check = sub.add_parser("check-report", help="离线检查评估报告，超出指定误差时返回退出码 3")
@@ -128,6 +142,12 @@ def main(argv=None):
                        help="各输出中单个元素的绝对误差上限，可重复")
     check.add_argument("--max-regressions", type=int, metavar="N",
                        help="最多允许 N 个原本正确的样本变错。有对照时比较基线，否则比较 ONNX")
+    check.add_argument("--max-new-errors", type=int, metavar="N", help="相对浮点 ONNX 的新增错误数上限")
+    attr = sub.add_parser("attribute", help="复跑留出集平方误差最高的样本，逐分组切换精度")
+    attr.add_argument("study", type=Path)
+    attr.add_argument("--holdout", type=Path, required=True)
+    attr.add_argument("--port", help="多输出时指定输出名")
+    attr.add_argument("-o", "--output", type=Path, required=True)
     for name, help_text in [("plan", "检查参数并打印转换计划"), ("convert", "编译并写入 RKNN 文件"),
                             ("layers", "用实际 SDK 列出可选择精度的层"),
                             ("quantize", "交互式选图、选择量化方式和模型分支")]:
@@ -157,6 +177,15 @@ def main(argv=None):
             p.add_argument("--save-recipe", type=Path, metavar="FILE.json", help="保存可编辑、可复用的转换设置")
     args = parser.parse_args(argv)
     try:
+        if getattr(args, "experiment_command", False):
+            try:
+                return experiment_cli.run(args)
+            except (KeyError, TypeError, IndexError, AttributeError, StopIteration) as exc:
+                raise ValueError(f"请检查实验记录的字段和类型（{exc}）。") from exc
+        if args.command == "library":
+            from .library import Library
+            print(json.dumps(Library(args.library).index(), ensure_ascii=False, indent=2))
+            return 0
         if args.command == "voice-lab":
             from .lab_server import serve
             if not 0 <= args.port <= 65535:
@@ -171,7 +200,8 @@ def main(argv=None):
                 name = "rknn-audio-probe.exe" if os.name == "nt" else "rknn-audio-probe"
                 probe = next((p for p in (args.build_dir / "Release" / name, args.build_dir / name)
                               if p.is_file()), None)
-            serve(port=args.port, probe=probe, model=args.model, knowledge_dir=args.knowledge_dir)
+            serve(port=args.port, probe=probe, model=args.model, knowledge_dir=args.knowledge_dir,
+                  **({"library": args.library} if args.library else {}))
             return 0
         if args.command == "case-note":
             from .case_note import case_note, report_note
@@ -197,7 +227,24 @@ def main(argv=None):
                 else:
                     data = read_json(args.study)
                 study = validate_study(data)
-            if args.command == "knowledge":
+            record = None
+            if study is not None or getattr(args, "record", None):
+                from .library import Library
+                lib = Library(args.library)
+                if args.record:
+                    lib.index()
+                    record = lib.get(args.record)
+                else:
+                    record = lib.for_study(args.question, study, benchmark)
+            if record is not None:
+                from .record_tools import ask_record, check_record
+                if args.command == "check-answer":
+                    result = check_record(record, read_json(args.answer), args.question,
+                                          expect_operation=args.expect_operation, require_llm=args.require_llm)
+                    print(json.dumps(result, ensure_ascii=False, indent=2))
+                    return 0 if result["passed"] else 3
+                result = ask_record(record, args.question, args.model)
+            elif args.command == "knowledge":
                 if args.schema:
                     result = read_json(Path(__file__).with_name("lab_contract.json"))
                 else:
@@ -255,15 +302,22 @@ def main(argv=None):
                                    min_top1=args.min_top1, max_top1_drop=args.max_top1_drop,
                                    min_recall=args.min_recall, max_recall_drop=args.max_recall_drop,
                                    max_abs=args.max_abs,
-                                   max_regressions=args.max_regressions,
+                                   max_regressions=args.max_regressions, max_new_errors=args.max_new_errors,
                                    require_tensor_disjoint=args.require_tensor_disjoint)
             print(json.dumps(checked, indent=2, ensure_ascii=False, allow_nan=False))
             return 0 if checked["passed"] else 3
+        if args.command == "attribute":
+            from .attribution import attribute
+            record = attribute(args.study, args.holdout, args.output, port=args.port)
+            print(json.dumps(record, ensure_ascii=False, indent=2))
+            return 0
         if args.command == "tune":
             from .tuning import tune
             study = tune(args.recipe, args.validation, args.output, max_rmse=args.max_rmse, groups=args.group,
                          budget=args.budget, max_bytes=args.max_bytes, max_fp16_groups=args.max_fp16_groups,
-                         holdout=args.holdout, resize=args.resize, strategy=args.strategy)
+                         holdout=args.holdout, resize=args.resize, strategy=args.strategy,
+                           holdout_labels=args.holdout_labels, max_new_errors=args.max_new_errors,
+                           adapt_graph=args.adapt, preprocess=args.preprocess)
             print(f"实验记录 {args.output / 'study.json'}", file=sys.stderr)
             print(json.dumps(study["decision"], indent=2, ensure_ascii=False, allow_nan=False))
             return 0 if study["decision"]["recommended"] else 3
@@ -321,7 +375,8 @@ def main(argv=None):
             if args.output and os.path.lexists(args.output):
                 raise FileExistsError(f"报告已存在，请用 -o 指定新文件：{args.output}")
             report = assess(args.recipe, args.validation, against=args.against, resize=args.resize,
-                            class_labels=args.class_labels)
+                             class_labels=args.class_labels, original_model=args.original_onnx,
+                             export_artifacts=args.export_artifacts)
             for label, scheme in (("当前配置", report["candidate"]), ("基线配置", report.get("baseline"))):
                 if scheme and scheme["validation_rows_matching_calibration_content"]:
                     count = scheme["validation_rows_matching_calibration_content"]
