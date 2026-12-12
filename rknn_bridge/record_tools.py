@@ -11,6 +11,7 @@ TOOLS = {
     "new_errors": ("新增错例与混淆对", "类别 5 有哪些新增错误？"),
     "drift": ("均衡前后误差拆账", "均衡本身贡献了多少误差？"),
     "patch": ("原图与补丁", "这次改了哪些节点？"),
+    "softsign": ("Softsign 板端差异", "为什么 Softsign 在模拟器正常，上板却超限？"),
     "ingest": ("现场回灌批次", "这批现场数据还过不过，哪些样本是新的？"),
     "delivery": ("部署目录与验收戳", "这次实验可交付吗？"),
     "readback": ("运行时回读对账", "输入布局和量化参数对得上吗？"),
@@ -31,6 +32,9 @@ def intent(question):
         ("schedule", "超时|排队|绑核|分核|不同核|调度|核心掩码"),
         ("ingest", "现场|回灌|批次|哪些样本是新|这批|续搜|沿用.*前沿"),
         ("partition", "留在.*CPU|切图|切点|拆图|前半段|后半段"),
+        ("softsign", "Softsign.*(?:模拟器|超限|误差|负值|异常|上板)|负值.*(?:偏差|误差)|"
+                     "模拟器.*(?:上板|板上|实机).*(?:超限|偏差)|SubMax|Max\\(x,|"
+                     "区间.*(?:误差|偏差|RMSE)|(?:误差|偏差|RMSE).*区间"),
         ("patch", "改.*节点|补丁|图适配|原图|改写"),
         ("rkllm", "困惑度|PPL|token|RKLLM|hybrid.rate|语言模型|显存"),
         ("readback", "回读|对账|零点|输入布局|dtype|量化参数"),
@@ -135,6 +139,39 @@ def render(op, data, question=""):
                 text += (r["name"] + " " if multi else "") + f"{label} {val}。"
         if len(data["float"]) > 6:
             text += "仅展示前 6 个输出，选择单个输出可单独复核。"
+    elif op == "softsign":
+        methods = {"submax": "Max(x, 0−x)", "abs": "Abs(x)", "negmax": "Max(x, Neg(x))",
+                   "mulmax": "Max(x, −1×x)", "split": "CPU 尾图"}
+        old = data["rejected"]
+        controls = {r["method"]: r for r in data["selection"]}
+        original, fixed = controls["submax"], controls["abs"]
+        if not question or "区间" in question:
+            bins = [b for b in data["bins"] if b["count"]]
+            peak = max(bins, key=lambda b: b["rmse"]["submax"])
+            interval = f"[{peak['lo']:g}, {peak['hi']:g})"
+            scores = peak["rmse"]
+            focus = (f"按完整 ONNX 的浮点输出分组，旧写法在 {interval} 区间的板端误差最大。"
+                     f"这里有 {peak['count']} 个输出值，RMSE 从 {scores['submax']:.6f} "
+                     f"降到 Abs(x) 的 {scores['abs']:.6f}。")
+            if question:
+                return focus, [(methods[k], f"RMSE {v:.6f}") for k, v in scores.items()]
+        text = (f"旧写法在 {old['samples']} 组留出输入上的模拟器 RMSE 为 {old['pc_rmse']:.6f}，"
+                f"板上为 {old['rmse']:.6f}，超过 {old['limit']:g}。"
+                f"在另外 {original['samples']} 组验证输入上，四种等价写法的模拟器结果一致。"
+                f"按浮点输出的符号分组，Max(x, 0−x) 在 {original['negative']} 个负值上的板端 RMSE 为 "
+                f"{original['negative_rmse']:.6f}，换成 Abs(x) 后为 {fixed['negative_rmse']:.6f}。"
+                f"非负部分均为 {fixed['nonnegative_rmse']:.6f}。")
+        for method, r in controls.items():
+            items.append((methods[method], f"负值 {r['negative_rmse']:.6f} · 非负 {r['nonnegative_rmse']:.6f}"))
+        fresh = data["fresh"]
+        text += f"最后用 {fresh[0]['samples']} 组全新留出输入复核，"
+        text += "，".join(f"{methods[r['method']]} 的板端 RMSE 为 {r['rmse']:.6f}" for r in fresh)
+        text += "。证据将偏差定位到这条表达式，无法单独判定编译器或某个算子有问题。"
+        for r in fresh:
+            items.append((f"独立复核 · {methods[r['method']]}", f"RMSE {r['rmse']:.6f}"))
+        if not question:
+            text = (f"旧写法在模拟器上通过，实板 RMSE 达 {old['rmse']:.6f}，超过 {old['limit']:g}。"
+                    f"{focus}在 {fresh[0]['samples']} 组新留出输入上，改写和切图两种方案均通过。")
     elif op == "patch":
         items = [(r["node"], f"{r['type']} → " + "、".join(n["type"] for n in r["replacements"]))
                  for r in data["nodes"]]
@@ -168,6 +205,8 @@ def render(op, data, question=""):
             text += (f"续搜消耗 {continuation['used']}/{continuation['budget']} 次编译，"
                      f"沿用原验证集，前沿从 {old} 变为 {new}。候选仍须独立复核。")
     elif op == "delivery":
+        if data.get("board_failed"):
+            return "板端复核未通过，禁止交付和调度。需要重新实验并独立验收。", [("板端复核", "未通过")]
         text = ("已验证部署目录的验收戳、报告和模型哈希，可交付。" if data.get("verified")
                 else "没有可核验的部署目录和有效验收戳，不能确认可交付。")
         if data.get("verified"):
@@ -267,7 +306,10 @@ def render(op, data, question=""):
     elif op == "board_check":
         text = f"板端回放 {len(data['samples'])} 组，" + ("覆盖完整留出集。" if data["full_holdout"] else "仅为抽样。")
         items = [(name, f"RMSE {v['rmse']:.8g}") for name, v in data["outputs"].items()]
-        text += "、".join(k + " " + v for k, v in items) + f"。分类分歧 {len(data['class_disagreements'])} 例。"
+        text += "、".join(k + " " + v for k, v in items) + "。"
+        if data.get("classification", True):
+            text += f"分类分歧 {len(data['class_disagreements'])} 例。"
+        text += "本次回放通过。" if data["passed"] else "板端复核未通过，禁止交付和调度。"
     else:
         raise ValueError("没有可用的实验记录工具。")
     return text, items

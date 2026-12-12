@@ -220,12 +220,15 @@ def tune(recipe, validation, output, *, max_rmse, groups=(), budget=8, max_bytes
         if "patch_sha256" in plan:
             from .graph_patch import check_patch
             check_patch(plan, tensors=splits["validation"].tensors)
+            study["patch_sha256"] = plan["patch_sha256"]
         for name, split in splits.items():
             study["splits"][name] = {"rows": len(split.rows), "sha256": split.digest}
         with tempfile.TemporaryDirectory(dir=output.parent, prefix=".rknn-tune-") as directory:
             staging = Path(directory)
             if "patch_sha256" in plan:
                 shutil.copyfile(Path(plan["model"]).with_name("patch.json"), staging / "patch.json")
+                if file_digest(staging / "patch.json") != study["patch_sha256"]:
+                    raise ValueError("补丁在准备搜索期间发生变化。")
             try:
                 study = _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys,
                                     staging, output, labels)
@@ -239,6 +242,8 @@ def tune(recipe, validation, output, *, max_rmse, groups=(), budget=8, max_bytes
                             groups=groups, budget=budget, max_bytes=max_bytes, max_fp16_groups=max_fp16_groups,
                             holdout=holdout, resize=resize, strategy=strategy, holdout_labels=holdout_labels,
                             max_new_errors=max_new_errors, preprocess=preprocess)
+            if "patch_sha256" in plan and file_digest(Path(plan["model"]).with_name("patch.json")) != plan["patch_sha256"]:
+                raise ValueError("补丁在实验期间发生变化，已取消发布结果。")
             if (file_digest(plan["model"]) != model_hash or
                     DatasetFingerprints().rows(read_dataset(dataset, len(plan["inputs"]))) != cal_keys):
                 raise ValueError("实验期间模型或校准数据发生变化，已取消发布结果。")

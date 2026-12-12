@@ -311,10 +311,70 @@ def test_native_output_replay_against_whole_model(tmp_path, accepted):
     log = write_json_new(tmp_path / "run.json", native)
     actual = board.verify_replay(package, log, tmp_path / "source/model.onnx")
     assert actual["passed"] and actual["full_holdout"] and actual["outputs"]["y"]["rmse"] == 0.
+    write_json_new(package / "board-check.json", actual)
+    assert deployment.verify_package(package)["selected"] == "T01"
+    native["samples"][0]["outputs"][0]["argmax"] = 1
+    log.write_text(json.dumps(native))
+    with pytest.raises(ValueError, match="argmax"):
+        board.verify_replay(package, log, tmp_path / "source/model.onnx")
+    native["samples"][0]["outputs"][0].pop("argmax")
     native["samples"].reverse()
     log.write_text(json.dumps(native))
     with pytest.raises(ValueError, match="顺序"):
         board.verify_replay(package, log, tmp_path / "source/model.onnx")
+
+
+def test_board_veto_follows_receipt_and_cannot_be_overridden_by_output_name(tmp_path, accepted):
+    from rknn_bridge import cli
+    from rknn_bridge.record_tools import ask_record
+
+    hold = tmp_path / "source/hold.txt"
+    package, other = tmp_path / "shipped", tmp_path / "second"
+    for directory in (package, other):
+        deployment.ship(accepted, directory, holdout=hold, samples=[2, 1])
+    native = {"kind": "board_replay", "artifact_sha256": file_digest(package / "recommended.rknn"),
+              "stamp_sha256": file_digest(package / "stamp.json"), "samples": [
+                  {"sample": 2, "outputs": [{"values": [6., 3.], "elements": 2}]},
+                  {"sample": 1, "outputs": [{"values": [0., 9.], "elements": 2}]}]}
+    log = write_json_new(tmp_path / "run.json", native)
+    report = tmp_path / "elsewhere.json"
+    reference = tmp_path / "source/model.onnx"
+    different = tmp_path / "different"
+    shutil.copytree(accepted, different)
+    receipt = different / "acceptance.json"
+    receipt.write_bytes(receipt.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="源实验"):
+        board.check_device(package, log, reference, experiment=different, output=report)
+    assert not board.board_blocked(package) and not board.board_blocked(different)
+    assert cli.main(["board-check", str(package), str(log), "--reference", str(reference),
+                     "--experiment", str(accepted), "-o", str(report)]) == 3
+    failed = read_json(report)
+    assert not failed["passed"] and failed["class_disagreements"] == failed["new_errors"] == [1]
+    assert read_json(package / "board-block.json") == read_json(accepted / "board-block.json") == failed
+    with pytest.raises(ValueError, match="板端复核"):
+        deployment.verify_package(package)
+    with pytest.raises(ValueError, match="板端复核"):
+        deployment.ship(accepted, tmp_path / "again", holdout=hold)
+    with pytest.raises(ValueError, match="板端复核"):
+        scheduling.schedule([other, package], [1, 2], [1., 2.], tmp_path / "schedule.json", 5)
+    with pytest.raises(ValueError, match="板端复核"):
+        field.ingest(accepted, [])
+    assert not (tmp_path / "again").exists() and not (tmp_path / "schedule.json").exists()
+    lib = Library(tmp_path)
+    rows = {r["title"]: r for r in lib.index()}
+    assert not rows["shipped"]["verified"] and not rows["search"]["verified"]
+    assert not rows["second"]["verified"]
+    with pytest.raises(ValueError, match="板端复核"):
+        lib.schedule({"rounds": 1, "jobs": [
+            {"id": rows[name]["id"], "mask": mask, "budget_ms": 1.}
+            for name, mask in (("second", 1), ("shipped", 2))]})
+    question = "这次实验可交付吗？"
+    record = lib.for_study(question, read_json(accepted / "study.json"))
+    assert "禁止交付" in ask_record(record, question, "")["answer"]
+    for changes in ({"passed": True}, {"samples": [2, True]}, {"new_errors": [3]}, {"classification": False}):
+        (package / "board-block.json").write_text(json.dumps(dict(failed, **changes)))
+        with pytest.raises(ValueError, match="板端复核"):
+            deployment.verify_package(package)
 
 
 def test_ingest_excludes_reencoded_or_reused_tensors(tmp_path, accepted, monkeypatch):

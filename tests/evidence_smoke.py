@@ -6,6 +6,7 @@ from pathlib import Path
 import statistics
 
 from rknn_bridge.json_input import canonical_digest, read_json
+from rknn_bridge.fingerprints import file_digest
 from rknn_bridge.library import Library
 from rknn_bridge.record_tools import TOOLS
 from rknn_bridge.report_checks import check_report
@@ -46,6 +47,62 @@ def verify_pairs(record):
     print(f"Checked {len(rows)} rounds of {len(record['jobs'])} tasks against packaged records.")
 
 
+def verify_softsign(record):
+    audit = read_json(ROOT / "softsign-rk3588.json")
+    path = ROOT / "softsign-rk3588.csv"
+    assert audit == record["softsign"] and audit["scores_sha256"] == file_digest(path)
+    assert audit["reference_sha256"] == record["patch"]["original_sha256"]
+    assert record["patch"]["proof"]["max_abs_error"] <= 1e-5
+    assert [r["type"] for r in record["patch"]["nodes"][-1]["replacements"]] == ["Abs", "Add", "Div"]
+    with path.open(encoding="ascii", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == (8 + 8 + 32) * 64
+
+    def measure(batch, field):
+        return math.sqrt(math.fsum((float(r["reference"]) - float(r[field])) ** 2 for r in batch) / len(batch))
+
+    parts = {}
+    for stage, size in (("validation", 8), ("rejected", 8), ("fresh", 32)):
+        batch = [r for r in rows if r["stage"] == stage]
+        assert len(batch) == size * 64
+        for i, row in enumerate(batch):
+            assert (int(row["sample"]) - 1, int(row["element"])) == divmod(i, 64)
+        parts[stage] = batch
+    validation = parts["validation"]
+    negatives = [r for r in validation if float(r["reference"]) < 0]
+    others = [r for r in validation if float(r["reference"]) >= 0]
+    controls = {r["method"]: r for r in audit["selection"]}
+    assert set(controls) == {"submax", "abs", "negmax", "mulmax"}
+    assert len({r["validation_sha256"] for r in controls.values()}) == 1
+    assert len({r["pc_rmse"] for r in controls.values()}) == 1
+    for key, r in controls.items():
+        assert r["preflight_max_abs"] <= 1e-5
+        assert r["negative"] == len(negatives) and r["positive_or_zero"] == len(others)
+        for batch, metric in [(validation, "rmse"), (negatives, "negative_rmse"), (others, "nonnegative_rmse")]:
+            assert math.isclose(measure(batch, key), r[metric], rel_tol=1e-12)
+    assert sum(b["count"] for b in audit["bins"]) == len(validation)
+    for b in audit["bins"]:
+        part = [r for r in validation if b["lo"] <= float(r["reference"]) < b["hi"]]
+        assert len(part) == b["count"]
+        for key in controls:
+            if part:
+                assert math.isclose(measure(part, key), b["rmse"][key], rel_tol=1e-12)
+            else:
+                assert b["rmse"][key] is None
+    failed = audit["rejected"]
+    assert failed["pc_rmse"] <= failed["limit"] < failed["rmse"] and not failed["passed"]
+    assert math.isclose(measure(parts["rejected"], "submax"), failed["rmse"], rel_tol=1e-12)
+    assert len({r["holdout_sha256"] for r in audit["fresh"]}) == 1
+    for row in audit["fresh"]:
+        assert row["holdout_sha256"] != failed["holdout_sha256"] and row["limit"] == failed["limit"]
+        assert row["passed"] and row["rmse"] <= row["limit"] and row["samples"] == 32
+        assert math.isclose(measure(parts["fresh"], row["method"]), row["rmse"], rel_tol=1e-12)
+    winner = audit["fresh"][0]
+    assert winner["artifact_sha256"] == record["readback"]["artifact_sha256"] == record["board_check"]["artifact_sha256"]
+    assert winner["rmse"] == record["board_check"]["outputs"]["scores"]["rmse"]
+    print(f"Checked {len(rows)} Softsign reference values across the controls and both holdouts.")
+
+
 def verify_prompts(lib):
     data = read_json(ROOT / "qwen-records.json")
     tested = set()
@@ -66,4 +123,5 @@ if __name__ == "__main__":
     assert read_json(source)["drift"] == library.get("stress")["facts"]["drift"]
     assert check_report(source, max_end_to_end_rmse=["logits=0.01"])["passed"]
     verify_pairs(library.get("schedule")["facts"]["schedule_pairs"])
+    verify_softsign(library.get("adapt")["facts"])
     verify_prompts(library)

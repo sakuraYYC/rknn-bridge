@@ -43,6 +43,7 @@ def test_graph_rewrite_equivalence_and_tamper_block(tmp_path, version, monkeypat
     assert doc["original_sha256"] == raw == file_digest(tmp_path / "original.onnx")
     assert doc["proof"]["max_abs_error"] <= 1e-5
     assert [n["node"] for n in doc["nodes"]] == ["encoder/norm", "encoder/end"]
+    assert [r["type"] for r in doc["nodes"][-1]["replacements"]] == ["Abs", "Add", "Div"]
     plan, _ = read_recipe(out / "adapted.json")
     assert plan["model"] == str((out / "adapted.onnx").resolve())
     assert plan["patch_sha256"] == file_digest(out / "patch.json")
@@ -53,6 +54,23 @@ def test_graph_rewrite_equivalence_and_tamper_block(tmp_path, version, monkeypat
     with pytest.raises(ValueError, match="补丁"):
         tuning.tune(out / "adapted.json", tmp_path / "val.txt", tmp_path / "search", max_rmse=["out=.1"])
     assert not (tmp_path / "search").exists()
+
+
+def test_patch_receipt_verifies_proof_and_study_binding(tmp_path):
+    recipe = make_graph(tmp_path, softsign=True)
+    out = tmp_path / "patch"
+    graph_patch.adapt(recipe, tmp_path / "val.txt", out)
+    doc = read_json(out / "patch.json")
+    study = dict(patch_sha256=file_digest(out / "patch.json"), sdk_version=doc["version"],
+                 target=doc["target"], model_sha256=doc["model_sha256"])
+    assert graph_patch.study_patch(out, study) == doc
+    with pytest.raises(ValueError, match="指纹"):
+        graph_patch.study_patch(out, dict(study, patch_sha256="a" * 64))
+    for fields in ({"limit": .01}, {"max_abs_error": -1}, {"rows": True},
+                   {"metrics": [{"name": "out", "max_abs": 1e-3}]}, {"tensors_sha256": "invalid"}):
+        changed = dict(doc, proof=dict(doc["proof"], **fields))
+        with pytest.raises(ValueError, match="补丁"):
+            graph_patch.verify_patch_record(changed, doc["target"], doc["version"], doc["model_sha256"])
 
 
 def test_bad_patch_does_not_publish_or_start_search(tmp_path, monkeypatch):

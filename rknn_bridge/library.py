@@ -4,7 +4,8 @@ import os
 from pathlib import Path
 
 from .attribution import validate_attribution
-from .deployment import verify_package
+from .board import board_blocked, local_check
+from .deployment import accepted, verify_package
 from .fingerprints import file_digest
 from .json_input import canonical_digest, read_json
 from .lab_report import summarize_report
@@ -66,6 +67,8 @@ def describe(record):
                                   for j in fact["jobs"]]
         if key == "schedule_pairs":
             panels[-1]["comparison"] = {"rounds": fact["rounds"], "jobs": fact["jobs"]}
+        if key == "softsign":
+            panels[-1]["score_bins"] = [r for r in fact["bins"] if r["count"]]
     return {"id": record["id"], "title": record["title"], "panels": panels}
 
 
@@ -84,12 +87,9 @@ def _experiment(root, *, scope=None):
         for f in ("attribution.json", "attribute.json"):
             if f in files:
                 data["attribution"] = (f, validate_attribution(_safe(root, f), study))
-        if "patch.json" in files:
-            patch = _safe(root, "patch.json")
-            if (patch.get("kind") != "patch" or patch["model_sha256"] != study["model_sha256"]
-                    or patch["version"] != study["sdk_version"] or patch["target"] != study["target"]
-                    or patch["proof"]["limit"] != 1e-5 or not 0 <= patch["proof"]["max_abs_error"] <= 1e-5):
-                raise ValueError("补丁不属于当前实验。")
+        if "patch_sha256" in study:
+            from .graph_patch import study_patch
+            patch = study_patch(root, study)
             choice = decide(study)
             patch["search"] = {"status": choice["status"], "selected": choice["selected"],
                                "attempted": len(study["trials"]), "study_sha256": canonical_digest(study),
@@ -106,8 +106,19 @@ def _experiment(root, *, scope=None):
             data["readback"] = ("readback.json", reconcile(_safe(root, "compiler.json"), runtime,
                                                           study["artifact_sha256"]))
         if "stamp.json" in files:
-            stamp = verify_package(root)
-            data["delivery"] = ("stamp.json", {"verified": True, "report_sha256": stamp["report_sha256"]})
+            stamp = verify_package(root, diagnostic=True)
+            check = local_check(root, study)
+            blocked = bool(check and not check["passed"])
+            source = "board-block.json" if board_blocked(root) else "board-check.json"
+            data["delivery"] = ("stamp.json + " + source if blocked else "stamp.json", {
+                "verified": not blocked, "board_failed": blocked, "report_sha256": stamp["report_sha256"]})
+            if check:
+                data["board_check"] = (source, check)
+        elif board_blocked(root):
+            accepted(root)
+            check = local_check(root, study)
+            data["delivery"] = ("board-block.json", {"verified": False, "board_failed": True})
+            data["board_check"] = ("board-block.json", check)
         if "holdout.json" in files:
             raw = _safe(root, "holdout.json")
             if raw.get("classification") and raw.get("model_sha256") == study["model_sha256"]:
@@ -119,12 +130,12 @@ def _experiment(root, *, scope=None):
         if root.name.endswith(".adapt") and (root.with_suffix("") / "study.json").exists():
             return {}
         patch = _safe(root, "patch.json")
-        if (patch.get("kind") != "patch" or patch["proof"]["limit"] != 1e-5
-                or not 0 <= patch["proof"]["max_abs_error"] <= 1e-5
-                or not {"original.onnx", "adapted.onnx"}.issubset(files)
+        from .graph_patch import verify_patch_record
+        if (not {"original.onnx", "adapted.onnx"}.issubset(files)
                 or file_digest(root / "original.onnx") != patch["original_sha256"]
                 or file_digest(root / "adapted.onnx") != patch["model_sha256"]):
             raise ValueError("独立补丁与当前模型或数值证明不匹配。")
+        verify_patch_record(patch, patch["target"], patch["version"], patch["model_sha256"])
         patch.pop("search", None)
         data["patch"] = ("patch.json", patch)
     elif "batch.json" in files:
@@ -168,8 +179,6 @@ def _experiment(root, *, scope=None):
             data["drift"] = ("report.json", report["drift"])
         if report.get("classification"):
             data["new_errors"] = ("report.json", classification(report["classification"]))
-    if "board-check.json" in files:
-        data["board_check"] = ("board-check.json", _safe(root, "board-check.json"))
     if "board-compare.json" in files:
         data["board_cases"] = ("board-compare.json", _safe(root, "board-compare.json"))
     return data
@@ -182,10 +191,12 @@ class Library:
             raise ValueError("实验库需要本机目录。")
         self.bundled = {r["id"]: r for r in read_json(CATALOG)["records"]} if CATALOG.exists() else {}
         self.paths = {}
+        self._blocks = {}
 
     def index(self):
         records = list(self.bundled.values())
         paths = {}
+        blocks = {}
         if self.root:
             for index, (path, dirs, files) in enumerate(os.walk(self.root, followlinks=False)):
                 if index >= 512 or len(paths) >= 128:
@@ -199,13 +210,19 @@ class Library:
                     continue
                 key = "local-" + canonical_digest(folder.relative_to(self.root).as_posix())[:16]
                 try:
-                    record = self._load(key, folder)
+                    record = self._load(key, folder, include_blocks=False)
+                    if record["facts"]["delivery"].get("board_failed"):
+                        blocks[file_digest(folder / "acceptance.json")] = record["facts"]["board_check"]
                     if record["facts"].keys() - {"delivery"} or record["facts"]["delivery"]["verified"]:
                         paths[key] = folder
                         records.append(record)
                 except (ValueError, OSError, KeyError, TypeError, AttributeError, IndexError, StopIteration):
                     continue
+        self._blocks = blocks
         self.paths = paths
+        for record in records:
+            if record["id"] in paths:
+                self._apply_blocks(record, paths[record["id"]])
         return [{"id": r["id"], "title": r["title"], "tools": list(r["facts"]),
                  "verified": r["facts"]["delivery"]["verified"],
                  "group": canonical_digest(str(paths[r["id"]].parent))[:12] if r["id"] in paths else None}
@@ -217,7 +234,7 @@ class Library:
         tool = intent(question)
         if not tool:
             return None
-        digest = canonical_digest(study)
+        digest = canonical_digest(validate_study(study))
         if not preview:
             if self.root:
                 self.index()
@@ -229,10 +246,15 @@ class Library:
                             or canonical_digest(validate_study(_safe(folder, "study.json"))) != digest):
                         continue
                     item = self._load(key, folder)
-                    if tool in item["facts"] and (tool != "delivery" or item["facts"][tool]["verified"]):
+                    if tool in item["facts"] and (tool != "delivery" or item["facts"][tool]["verified"]
+                                                 or item["facts"][tool].get("board_failed")):
                         matches.append(item)
                 except (ValueError, OSError, KeyError, TypeError, AttributeError, IndexError, StopIteration):
                     continue
+            if tool in ("board_check", "delivery"):
+                for match in matches:
+                    if match["facts"]["delivery"].get("board_failed"):
+                        return match
             if len(matches) == 1:
                 return matches[0]
             for record in self.bundled.values():
@@ -251,10 +273,13 @@ class Library:
         jobs = data.get("jobs")
         if not isinstance(jobs, list) or not 2 <= len(jobs) <= 16:
             raise ValueError("请勾选 2 到 16 个已验收部署目录。")
+        self.index()
         known = self.paths
         paths = [known[j["id"]] for j in jobs]
         if not self.root or any(not p.resolve(strict=True).is_relative_to(self.root) for p in paths):
             raise ValueError("部署包不在当前实验库。")
+        if any(self.get(j["id"])["facts"]["delivery"].get("board_failed") for j in jobs):
+            raise ValueError("同一验收戳的板端复核未通过，禁止调度。")
         return schedule_payload(paths, [j["mask"] for j in jobs], [j["budget_ms"] for j in jobs],
                                 paths[0].parent / "schedule.json", data["rounds"])
 
@@ -268,8 +293,30 @@ class Library:
             raise ValueError("找不到指定的实验记录。")
         return self._load(key, folder)
 
-    def _load(self, key, folder):
+    def _apply_blocks(self, record, folder):
+        """A second copy of a receipt in this library cannot override a device veto."""
+        facts = record["facts"]
+        if self._blocks and facts["delivery"]["verified"]:
+            failure = self._blocks.get(file_digest(folder / "acceptance.json"))
+            if failure:
+                facts["delivery"].update(verified=False, board_failed=True)
+                facts["board_check"] = failure
+                record["sources"]["delivery"] = record["sources"]["board_check"] = "同一验收戳 · board-block.json"
+
+    def _load(self, key, folder, *, include_blocks=True):
         if not folder.resolve(strict=True).is_relative_to(self.root):
             raise ValueError("记录位置已变化。")
         data = _experiment(folder, scope=self.root)
-        return make_record(key, folder.name, data)
+        # Only attach the public diagnostic controls to the exact package they explain.
+        reference = self.bundled.get("adapt", {})
+        audit = reference.get("facts", {}).get("softsign")
+        if audit and "patch" in data and "board_check" in data:
+            check = data["board_check"][1]
+            if (check["passed"] and check["stamp_sha256"] == audit["fresh"][0]["stamp_sha256"]
+                    and check["artifact_sha256"] == audit["fresh"][0]["artifact_sha256"]
+                    and check["reference_sha256"] == audit["reference_sha256"]):
+                data["softsign"] = (reference["sources"]["softsign"], audit)
+        record = make_record(key, folder.name, data)
+        if include_blocks:
+            self._apply_blocks(record, folder)
+        return record

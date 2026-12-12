@@ -19,8 +19,50 @@ bool equivalent(const JsonValue& a, const JsonValue& b) {
     return a == b;
 }
 
+void verify_device(const fs::path& dir, const JsonValue& study, const JsonValue& contract,
+                   const std::set<unsigned>& ids) {
+    const auto path = local(dir, "board-check.json");
+    if (!fs::exists(path)) return;
+    const auto check = read_json(path);
+    const auto& confirmed = study["confirmation"];
+    const auto& outputs = check["outputs"];
+    const auto& limits = study["limits"]["rmse"];
+    const auto& reference = contract.isMember("partition")
+        ? contract["partition"]["original_sha256"] : study["model_sha256"];
+    const bool classification = confirmed.isMember("classification") && !confirmed["classification"].isNull();
+    require(check["kind"] == "board_check" && check["schema_version"] == 1 && check["passed"] == true &&
+            check["stamp_sha256"] == sha256(dir / "stamp.json") &&
+            check["artifact_sha256"] == study["artifact_sha256"] &&
+            (check["reference_sha256"] == reference ||
+             (study.isMember("patch_sha256") &&
+              check["reference_sha256"] == read_json(dir / "patch.json")["original_sha256"])) &&
+            check["full_holdout"] == (ids.size() == study["splits"]["holdout"]["rows"].asUInt()) &&
+            check.get("classification", classification) == classification &&
+            check["samples"].isArray() && check["samples"].size() == ids.size(),
+            "device check mismatch or failure");
+    for (unsigned i = 0; i < ids.size(); ++i)
+        require(check["samples"][i] == contract["samples"][i]["sample"], "device check row mismatch");
+    for (auto key : {"new_errors", "class_disagreements"}) {
+        std::set<unsigned> seen;
+        require(check[key].isArray() && (classification || check[key].empty()), "invalid class comparison");
+        for (const auto& row : check[key])
+            require(row.isUInt() && ids.count(row.asUInt()) && seen.insert(row.asUInt()).second,
+                    "invalid device classification sample");
+    }
+    require(check["new_errors"].size() <= study.get("max_new_errors", 0).asUInt() &&
+            outputs.isObject() && outputs.getMemberNames() == confirmed["holdout"].getMemberNames(),
+            "device error count or output mismatch");
+    for (const auto& key : outputs.getMemberNames()) {
+        const auto& error = outputs[key]["rmse"];
+        require(outputs[key]["name"] == key && error.isNumeric() && std::isfinite(error.asDouble()) &&
+                error.asDouble() >= 0 && (!limits.isMember(key) || error.asDouble() <= limits[key].asDouble()),
+                "device RMSE outside acceptance limits");
+    }
+}
+
 JsonValue verify(const fs::path& dir) {
-    require(!fs::is_symlink(dir) && !fs::exists(dir / "field-block.json"), "invalid or blocked package");
+    require(!fs::is_symlink(dir) && !fs::exists(local(dir, "field-block.json")), "invalid or blocked package");
+    require(!fs::exists(local(dir, "board-block.json")), "device validation failed");
     auto stamp = read_json(local(dir, "stamp.json"));
     auto& files = stamp["files"];
     require(stamp["schema_version"] == 1 && stamp["kind"] == "ship" &&
@@ -39,6 +81,9 @@ JsonValue verify(const fs::path& dir) {
                       "recommended.json", "recommended.rknn"})
         require(receipt["files"][name] == files[name], "acceptance hash mismatch");
     auto study = read_json(dir / "study.json");
+    if (study.isMember("patch_sha256"))
+        require(files.isMember("patch.json") && files["patch.json"] == study["patch_sha256"] &&
+                receipt["files"]["patch.json"] == files["patch.json"], "unverified graph patch");
     require(study["decision"]["status"] == "confirmed" && study["artifact_sha256"] == files["recommended.rknn"]
             && study["decision"]["recommended"] == receipt["selected"] && receipt["selected"] == stamp["selected"]
             && stamp["target"] == study["target"], "study did not confirm artifact");
@@ -62,6 +107,7 @@ JsonValue verify(const fs::path& dir) {
                     "unsealed sample input");
         }
     }
+    verify_device(dir, study, contract, seen);
     if (contract.isMember("tail")) {
         require(files.isMember("tail.onnx") && files.isMember("split.json"), "missing CPU tail");
         auto split = read_json(dir / "split.json");

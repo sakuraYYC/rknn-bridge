@@ -1,7 +1,7 @@
 {
   "model": "qwen3:8b",
-  "questions": 20,
-  "replayed": 20,
+  "questions": 23,
+  "replayed": 23,
   "rows": [
     {
       "id": "mnist",
@@ -9,7 +9,7 @@
       "question": "这个样本误差主要来自哪一层？",
       "mode": "llm",
       "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
-      "elapsed_ms": 168,
+      "elapsed_ms": 2835,
       "replayed": true
     },
     {
@@ -18,7 +18,7 @@
       "question": "类别 5 有哪些新增错误？",
       "mode": "llm",
       "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
-      "elapsed_ms": 193,
+      "elapsed_ms": 236,
       "replayed": true
     },
     {
@@ -27,7 +27,7 @@
       "question": "模拟器错例在板上重现了吗？",
       "mode": "llm",
       "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
-      "elapsed_ms": 227,
+      "elapsed_ms": 247,
       "replayed": true
     },
     {
@@ -36,7 +36,7 @@
       "question": "这次实验可交付吗？",
       "mode": "llm",
       "record_sha256": "264abd50a901d8aa421b995e174e07904963e365c0bbe6b11e25c6e00738adab",
-      "elapsed_ms": 220,
+      "elapsed_ms": 226,
       "replayed": true
     },
     {
@@ -45,7 +45,7 @@
       "question": "均衡本身贡献了多少误差？",
       "mode": "llm",
       "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
-      "elapsed_ms": 214,
+      "elapsed_ms": 223,
       "replayed": true
     },
     {
@@ -54,7 +54,7 @@
       "question": "类别 5 有哪些新增错误？",
       "mode": "llm",
       "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
-      "elapsed_ms": 234,
+      "elapsed_ms": 242,
       "replayed": true
     },
     {
@@ -63,7 +63,7 @@
       "question": "模拟器错例在板上重现了吗？",
       "mode": "llm",
       "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
-      "elapsed_ms": 228,
+      "elapsed_ms": 227,
       "replayed": true
     },
     {
@@ -72,7 +72,7 @@
       "question": "板端完整留出集的最终误差是多少？",
       "mode": "llm",
       "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
-      "elapsed_ms": 239,
+      "elapsed_ms": 253,
       "replayed": true
     },
     {
@@ -81,7 +81,16 @@
       "question": "输入布局和量化参数对得上吗？",
       "mode": "llm",
       "record_sha256": "32662c3086908349f8698e829c9b909bf723466d3ca7bb36adffe685fb7ac760",
-      "elapsed_ms": 231,
+      "elapsed_ms": 239,
+      "replayed": true
+    },
+    {
+      "id": "adapt",
+      "operation": "softsign",
+      "question": "为什么 Softsign 在模拟器正常，上板却超限？",
+      "mode": "llm",
+      "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
+      "elapsed_ms": 254,
       "replayed": true
     },
     {
@@ -89,8 +98,26 @@
       "operation": "patch",
       "question": "这次改了哪些节点？",
       "mode": "llm",
-      "record_sha256": "0b233db429aab084477de2ca4f7ba8e604c30c3e220ef9a69b6793f3d769c417",
-      "elapsed_ms": 200,
+      "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
+      "elapsed_ms": 224,
+      "replayed": true
+    },
+    {
+      "id": "adapt",
+      "operation": "readback",
+      "question": "输入布局和量化参数对得上吗？",
+      "mode": "llm",
+      "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
+      "elapsed_ms": 225,
+      "replayed": true
+    },
+    {
+      "id": "adapt",
+      "operation": "board_check",
+      "question": "板端完整留出集的最终误差是多少？",
+      "mode": "llm",
+      "record_sha256": "8b3afa3d2d66dc4988f76d01c849af05c1a8ba830fee3774d912700f6cbc6964",
+      "elapsed_ms": 244,
       "replayed": true
     },
     {
@@ -99,7 +126,7 @@
       "question": "这批现场数据还过不过，哪些样本是新的？",
       "mode": "llm",
       "record_sha256": "4444b0db67d0b9886813f1aa2118afabb5aa87be290e1f817512455260d9f5ec",
-      "elapsed_ms": 184,
+      "elapsed_ms": 209,
       "replayed": true
     },
     {
@@ -108,7 +135,7 @@
       "question": "这批现场数据还过不过，哪些样本是新的？",
       "mode": "llm",
       "record_sha256": "9f442d10a7a8b3e50cb9aaa3d7d8597eba29855c0176a384149f030fc3eb23cd",
-      "elapsed_ms": 156,
+      "elapsed_ms": 157,
       "replayed": true
     },
     {
@@ -126,7 +153,7 @@
       "question": "这一段为什么留在 CPU？",
       "mode": "llm",
       "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
-      "elapsed_ms": 196,
+      "elapsed_ms": 207,
       "replayed": true
     },
     {
@@ -135,7 +162,7 @@
       "question": "板端完整留出集的最终误差是多少？",
       "mode": "llm",
       "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
-      "elapsed_ms": 229,
+      "elapsed_ms": 224,
       "replayed": true
     },
     {
@@ -144,7 +171,7 @@
       "question": "输入布局和量化参数对得上吗？",
       "mode": "llm",
       "record_sha256": "a62313cccbb874da680b6c1ce1f4c9980dcb7dfaf253dc1d33e9c2f51a3e459d",
-      "elapsed_ms": 240,
+      "elapsed_ms": 233,
       "replayed": true
     },
     {
@@ -153,7 +180,7 @@
       "question": "两个模型绑在不同核心上还超不超时？",
       "mode": "llm",
       "record_sha256": "92ca4fef92c9d2d8d743616e745d15d74ab0962594dcb7e7308c74251c3e1fc9",
-      "elapsed_ms": 180,
+      "elapsed_ms": 206,
       "replayed": true
     },
     {
@@ -162,7 +189,7 @@
       "question": "多次复测后，同核和分核分别超时多少次？",
       "mode": "llm",
       "record_sha256": "92ca4fef92c9d2d8d743616e745d15d74ab0962594dcb7e7308c74251c3e1fc9",
-      "elapsed_ms": 223,
+      "elapsed_ms": 233,
       "replayed": true
     },
     {
@@ -171,7 +198,7 @@
       "question": "两个模型绑在不同核心上还超不超时？",
       "mode": "llm",
       "record_sha256": "f083358bc1220a1e1dc847492650cf37e1c9f1c1e11b1c66dfa02fe4a0f168a7",
-      "elapsed_ms": 185,
+      "elapsed_ms": 206,
       "replayed": true
     },
     {
@@ -180,7 +207,7 @@
       "question": "为什么没有推荐这个 RKLLM？",
       "mode": "llm",
       "record_sha256": "ce130a3f59227166ba8dc7ef73ccdea0d833204ede34677ca0c28904adee40f2",
-      "elapsed_ms": 150,
+      "elapsed_ms": 170,
       "replayed": true
     }
   ]

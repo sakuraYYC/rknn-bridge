@@ -84,6 +84,7 @@ def register(sub):
     p.add_argument("package", type=Path)
     p.add_argument("result", type=Path)
     p.add_argument("--reference", type=Path, required=True)
+    p.add_argument("--experiment", type=Path, help="源实验目录，板端失败时同时禁止该实验再次装配")
     p = command("schedule", "按给定顺序安排 RK3588 多模型任务，计划和模型目录同级")
     p.add_argument("--entry", nargs=3, metavar=("PACKAGE", "MASK", "BUDGET_MS"), action="append", required=True)
     p.add_argument("--rounds", type=int, default=20)
@@ -147,6 +148,8 @@ def run(args):
         passed = value["passed"]
     elif command == "check-package":
         value = deployment.verify_package(**kwargs)
+    elif command == "board-check":
+        value, passed = board.check_device(output=output, **kwargs)
     elif command in ("adapt", "board-probe", "ship", "prepare-media", "prepare-input"):
         if command == "ship" and not kwargs["samples"]:
             kwargs["samples"] = [1]
@@ -155,7 +158,7 @@ def run(args):
         value = func(output=output, **kwargs)
     else:
         from .replay import audit_rknn, replay_package
-        func = {"board-compare": board.compare_board, "board-check": board.verify_replay,
+        func = {"board-compare": board.compare_board,
                 "audit-rknn": audit_rknn, "replay-package": replay_package,
                 "check-schedule": scheduling.summarize_schedule, "compare-schedules": scheduling.compare_schedules,
                 "rkllm-preview": llm_study.replay_limits,

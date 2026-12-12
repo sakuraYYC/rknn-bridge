@@ -107,6 +107,18 @@ def test_unknown_record_and_missing_evidence_never_load_a_client_path(tmp_path):
     assert answer["status"] == "insufficient_evidence" and not answer["sources"]
 
 
+def test_softsign_peak_explains_the_bin_in_the_chart():
+    record = Library().get("adapt")
+    q = "旧写法在哪个区间误差最大？"
+    answer = ask_record(record, q, "")
+    assert "[-0.5, -0.4)" in answer["answer"] and "0.232475" in answer["answer"]
+    assert check_record(record, answer, q, expect_operation="softsign")["passed"]
+    fact = next(p for p in describe(record)["panels"] if p["operation"] == "softsign")
+    assert sum(r["count"] for r in fact["score_bins"]) == 512
+    assert "0.232475" in fact["summary"] and "0.003382" in fact["summary"]
+    assert "0.149325" in ask_record(record, TOOLS["softsign"][1], "")["answer"]
+
+
 def test_timing_view_does_not_lose_queue_or_timeout_rounds():
     for key, expected in (("schedule", 20), ("same", 50)):
         record = Library().get(key)

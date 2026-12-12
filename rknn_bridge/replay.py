@@ -25,6 +25,7 @@ def _inputs(recipe, root, study):
         raise ValueError("模拟器配方与验收时冻结的设置不同。")
     plan, calibration = read_recipe(recipe)
     if (plan["target"] != study["target"] or plan["version"] != study["sdk_version"]
+            or ("patch_sha256" in study and plan.get("patch_sha256") != study["patch_sha256"])
             or file_digest(plan["model"]) != study["model_sha256"]
             or dataset_signature(DatasetFingerprints().rows(calibration)) != study["splits"]["calibration"]["sha256"]):
         raise ValueError("模拟器模型、版本或校准数据与验收记录不符。")

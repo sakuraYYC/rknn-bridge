@@ -131,11 +131,16 @@ def verify_replay(package, result, reference):
     from .sdk_evaluate import OutputErrors, reference_input
 
     root = Path(package)
-    verify_package(root)
+    verify_package(root, diagnostic=True)
     study, compiler = accepted(root)
     record = read_json(result)
     contract = read_json(root / "contract.json")
     original = compiler.get("partition", {}).get("original_sha256", study["model_sha256"])
+    if "patch_sha256" in study:
+        from .graph_patch import study_patch
+        before = study_patch(root, study)["original_sha256"]
+        if file_digest(reference) == before:
+            original = before
     if (record.get("kind") != "board_replay" or record["stamp_sha256"] != file_digest(root / "stamp.json")
             or record["artifact_sha256"] != study["artifact_sha256"] or file_digest(reference) != original
             or not contract["samples"] or len(record["samples"]) != len(contract["samples"])):
@@ -146,7 +151,8 @@ def verify_replay(package, result, reference):
     mismatch, new, rows = [], [], []
     for sample, actual in zip(contract["samples"], record["samples"], strict=True):
         i = sample["sample"]
-        if i != actual["sample"] or not 1 <= i <= study["splits"]["holdout"]["rows"] or i in rows:
+        if (type(actual["sample"]) is not int or i != actual["sample"]
+                or not 1 <= i <= study["splits"]["holdout"]["rows"] or i in rows):
             raise ValueError("板端样本顺序与部署合同不一致。")
         rows.append(i)
         feed = {}
@@ -156,9 +162,15 @@ def verify_replay(package, result, reference):
             attrs = dict(port, layout_ori=port["layout"].lower())
             feed[name] = reference_input(raw, port, attrs, port["mean"], port["std"])
         for name, y, observed in zip(errors, session.run(None, feed), actual["outputs"], strict=True):
-            if "values" not in observed or observed["elements"] != y.size:
+            values = observed.get("values")
+            if (type(observed.get("elements")) is not int or observed["elements"] != y.size
+                    or not isinstance(values, list) or len(values) != y.size or y.size > 1024
+                    or any(type(v) not in (int, float) for v in values)):
                 raise ValueError("缺少可对照的完整板端输出，当前仅支持每输出不超过 1024 个值。")
-            scores = np.asarray(observed["values"], dtype=np.float32).reshape(y.shape)
+            scores = np.asarray(values, dtype=np.float32).reshape(y.shape)
+            if not np.isfinite(scores).all() or ("argmax" in observed and (
+                    type(observed["argmax"]) is not int or observed["argmax"] != int(np.argmax(scores)))):
+                raise ValueError("板端结果非有限值或 argmax 与分数不一致。")
             errors[name].add(y, scores, i)
             if cls and cls["output"] == name:
                 pred = int(np.argmax(scores))
@@ -173,4 +185,80 @@ def verify_replay(package, result, reference):
             "stamp_sha256": record["stamp_sha256"], "runtime_sha256": file_digest(result),
             "reference_sha256": original, "outputs": metrics, "samples": rows,
             "full_holdout": len(rows) == study["splits"]["holdout"]["rows"],
-            "class_disagreements": mismatch, "new_errors": new, "passed": ok}
+            "classification": bool(cls), "class_disagreements": mismatch, "new_errors": new, "passed": ok}
+
+
+def check_device(package, result, reference, *, output, experiment=None):
+    """Record a failed device check even when the user puts the report outside the package."""
+    from .deployment import accepted
+
+    root = Path(package)
+    if experiment is not None:
+        experiment = Path(experiment)
+        accepted(experiment)
+        if file_digest(experiment / "acceptance.json") != file_digest(root / "acceptance.json"):
+            raise ValueError("源实验与部署包的验收戳不同。")
+    output = Path(output)
+    if output.name == "board-block.json":
+        raise ValueError("board-block.json 为板端拒绝记录保留，请指定其他输出文件名。")
+    report = verify_replay(root, result, reference)
+    if not report["passed"]:
+        for target in (root, experiment):
+            if target is None or board_blocked(target):
+                continue
+            write_json_new(target / "board-block.json", report)
+    return write_json_new(output, report), report["passed"]
+
+
+def board_blocked(root):
+    marker = Path(root) / "board-block.json"
+    return marker.exists() or marker.is_symlink()
+
+
+def local_check(root, study):
+    """Bind any local board result to this exact package and recompute the admission policy."""
+    root = Path(root)
+    path = root / "board-block.json"
+    blocked = board_blocked(root)
+    if not blocked:
+        path = root / "board-check.json"
+    if path.is_symlink() or path.exists() and (not path.is_file() or path.stat().st_size > 16 * 1024 * 1024):
+        raise ValueError("板端复核记录路径无效。")
+    if not path.exists():
+        return None
+    report = read_json(path)
+    sealed = (root / "stamp.json").is_file()
+    contract = read_json(root / ("contract.json" if sealed else "compiler.json"))
+    ids = [v["sample"] for v in contract["samples"]] if sealed else report["samples"]
+    from .study import _sha256, _uint
+    classified = bool(study["confirmation"].get("classification"))
+    size = study["splits"]["holdout"]["rows"]
+    outputs = report["outputs"]
+    reference = contract.get("partition", {}).get("original_sha256", study["model_sha256"])
+    allowed = {reference}
+    if "patch_sha256" in study:
+        from .graph_patch import study_patch
+        allowed.add(study_patch(root, study)["original_sha256"])
+    def unique_rows(rows):
+        return (isinstance(rows, list) and all(_uint(v, 1, size) for v in rows)
+                and len(set(rows)) == len(rows))
+
+    if (not (sealed or blocked) or report["kind"] != "board_check" or report["schema_version"] != 1
+            or not _sha256(report["stamp_sha256"]) or not _sha256(report["runtime_sha256"])
+            or sealed and report["stamp_sha256"] != file_digest(root / "stamp.json")
+            or report["artifact_sha256"] != study["artifact_sha256"]
+            or report["reference_sha256"] not in allowed or report["samples"] != ids
+            or not ids or not unique_rows(report["samples"])
+            or report["full_holdout"] is not (len(ids) == size)
+            or report.get("classification", classified) is not classified
+            or any(not unique_rows(rows) or not set(rows) <= set(ids) or (rows and not classified)
+                   for rows in (report["new_errors"], report["class_disagreements"]))
+            or set(outputs) != set(study["confirmation"]["holdout"])
+            or any(r["name"] != k or type(r["rmse"]) not in (int, float)
+                   or not 0 <= r["rmse"] < float("inf") for k, r in outputs.items())):
+        raise ValueError("板端复核与部署包、输出或样本编号不一致。")
+    passed = (all(outputs[k]["rmse"] <= cap for k, cap in study["limits"]["rmse"].items())
+              and len(report["new_errors"]) <= study.get("max_new_errors", 0))
+    if report["passed"] is not passed or (blocked and passed):
+        raise ValueError("板端复核状态与实测误差或新增错例不符。")
+    return dict(report, classification=classified)

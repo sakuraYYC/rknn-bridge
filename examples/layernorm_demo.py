@@ -9,7 +9,7 @@ from onnx import TensorProto, helper, numpy_helper
 from rknn_bridge.recipe import write_json_new
 
 
-def make_demo(path, *, softsign=False):
+def make_demo(path, *, softsign=False, fresh_holdout=False):
     path.mkdir(parents=True)
     rng = np.random.default_rng(2026)
     shape = [1, 1, 8, 8]
@@ -25,7 +25,10 @@ def make_demo(path, *, softsign=False):
                                numpy_helper.from_array(np.zeros(8, np.float32), "bias")])
     net = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=8)
     (path / "model.onnx").write_bytes(net.SerializeToString())
-    for part, count in (("cal", 16), ("validation", 8), ("holdout", 8)):
+    for part, count in (("cal", 16), ("validation", 8), ("holdout", 32 if fresh_holdout else 8)):
+        if part == "holdout" and fresh_holdout:
+            # Only open this independent set after the rewrite was selected.
+            rng = np.random.default_rng(20261212)
         names = []
         for i in range(count):
             names.append(f"{part}-{i}.npy")
@@ -39,5 +42,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--softsign", action="store_true", help="Add a Toolkit2 CPU fallback node to trigger adapt")
+    parser.add_argument("--fresh-holdout", action="store_true", help="Use 32 independent post-fix samples")
     args = parser.parse_args()
-    print(make_demo(args.directory, softsign=args.softsign))
+    print(make_demo(args.directory, softsign=args.softsign, fresh_holdout=args.fresh_holdout))

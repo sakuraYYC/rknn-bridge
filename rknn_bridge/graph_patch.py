@@ -65,8 +65,9 @@ def rewrite(model, types):
             return result
 
         if node.op_type == "Softsign":
-            neg = add("Sub", [constant("zero", 0), x], "neg")
-            absolute = add("Max", [x, neg], "abs")
+            # The algebraically equivalent Max(x, Sub(0, x)) passed ORT and the
+            # simulator, but distorted negative scores in the RK3588 device audit.
+            absolute = add("Abs", [x], "abs")
             denom = add("Add", [constant("one", 1), absolute], "denom")
             add("Div", [x, denom], "softsign", last=True)
         elif node.op_type == "LayerNormalization":
@@ -137,6 +138,35 @@ def adapt(source, validation, output, *, target="rk3588", resize=False, trigger=
     return report
 
 
+def verify_patch_record(record, target, version, model_hash):
+    """Validate the numerical certificate as well as the identity of its patched model."""
+    from .study import _sha256, _uint
+    proof = record["proof"]
+    metrics = proof["metrics"]
+    if (record.get("kind") != "patch" or record.get("schema_version") != 1
+            or record.get("target") != target or record.get("version") != version or version != "2.5.0"
+            or record.get("model_sha256") != model_hash or not _sha256(record.get("original_sha256"))
+            or not record["nodes"] or any(n["type"] not in RULES or not n["replacements"] for n in record["nodes"])
+            or proof["limit"] != MAX_FLOAT_DRIFT or proof["backend"] != "ONNX Runtime CPU"
+            or not _uint(proof["rows"], 1) or not _sha256(proof["tensors_sha256"])
+            or not metrics or proof["outputs"] != [row["name"] for row in metrics]
+            or any(type(v["max_abs"]) not in (int, float) or not 0 <= v["max_abs"] <= MAX_FLOAT_DRIFT
+                   for v in metrics)
+            or type(proof["max_abs_error"]) not in (int, float)
+            or proof["max_abs_error"] != max(row["max_abs"] for row in metrics)):
+        raise ValueError("补丁与当前模型、浮点对照或 SDK 不一致，拒绝使用。")
+
+
+def study_patch(root, study):
+    path = Path(root) / "patch.json"
+    if (path.is_symlink() or not path.is_file() or path.stat().st_size > 16 * 1024 * 1024
+            or not study.get("patch_sha256") or file_digest(path) != study["patch_sha256"]):
+        raise ValueError("实验缺少对应补丁或补丁指纹不匹配。")
+    record = read_json(path)
+    verify_patch_record(record, study["target"], study["sdk_version"], study["model_sha256"])
+    return record
+
+
 def check_patch(plan, *, tensors=None):
     """A model carrying the marker is unusable without its verified siblings."""
     path = Path(plan["model"])
@@ -145,19 +175,19 @@ def check_patch(plan, *, tensors=None):
     if mark is None and not (path.name == "adapted.onnx" and (path.parent / "patch.json").exists()):
         return None
     record = read_json(path.parent / "patch.json")
-    proof = record["proof"]
     source = path.parent / "original.onnx"
-    if (record.get("kind") != "patch" or record["version"] != plan["version"]
-            or record["target"] != plan["target"] or record["model_sha256"] != file_digest(path)
-            or not mark or mark != record["original_sha256"] or mark != file_digest(source)
-            or proof["limit"] != MAX_FLOAT_DRIFT or not 0 <= proof["max_abs_error"] <= MAX_FLOAT_DRIFT
-            or proof["rows"] < 1):
-        raise ValueError("补丁与当前模型、浮点对照或 SDK 不一致，拒绝编译。")
+    try:
+        verify_patch_record(record, plan["target"], plan["version"], file_digest(path))
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError("补丁或浮点证明不完整。") from exc
+    if (not mark or mark != record["original_sha256"] or source.is_symlink()
+            or mark != file_digest(source)):
+        raise ValueError("补丁与原始模型不一致，拒绝编译。")
     original = onnx.load_model(source, load_external_data=False)
     expected, nodes = rewrite(original, RULES)
     expected.metadata_props.add(key=MARKER, value=mark)
     if nodes != record["nodes"] or expected != model:
-        raise ValueError("补丁节点不符合受支持的改写规则。")
+        raise ValueError("补丁节点不符合当前改写规则，请从原图重新执行 adapt。")
     if tensors is not None:
         verify_outputs(original, model, plan["inputs"], tensors, plan=plan)
     return record

@@ -2,7 +2,7 @@
 
 let recordRevision=0, activeFact=null;
 
-function timingPlot(table,{title,options,initial,selectLabel,id,sliderLabel,plotLabel,labels,paired=false}) {
+function metricPlot(table,{title,options,initial,selectLabel,id,sliderLabel,plotLabel,labels,paired=false}) {
   const section=el('section',null,'timing');
   const header=el('div',null,'row between');
   const select=el('select'), plot=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -32,7 +32,7 @@ function timingPlot(table,{title,options,initial,selectLabel,id,sliderLabel,plot
 }
 
 function drawTimings(table,jobs) {
-  const {select,plot,slider,caption,append}=timingPlot(table,{
+  const {select,plot,slider,caption,append}=metricPlot(table,{
     title:'逐轮时延 · ms',options:jobs.map(j=>j.package+' · 掩码 '+j.mask),
     initial:jobs.findIndex(j=>j.timings.some(t=>t.total_ms>j.budget_ms)),
     selectLabel:'查看任务时延',id:'roundSlider',sliderLabel:'选择调度轮次',
@@ -77,7 +77,7 @@ function drawTimings(table,jobs) {
 }
 
 function drawComparison(table,{jobs,rounds}) {
-  const {select,plot,slider,caption,append}=timingPlot(table,{
+  const {select,plot,slider,caption,append}=metricPlot(table,{
     title:'每组超时次数',options:jobs.map(j=>j.package+' · '+j.budget_ms+' ms'),
     initial:jobs.findIndex(j=>j.same.timeouts!==j.disjoint.timeouts),paired:true,
     selectLabel:'查看复测任务',id:'pairSlider',sliderLabel:'选择复测组',
@@ -119,6 +119,53 @@ function drawComparison(table,{jobs,rounds}) {
   paint();
 }
 
+function drawScoreBins(table,rows) {
+  const methods={abs:'Abs(x)',negmax:'Max(x, Neg(x))',mulmax:'Max(x, −1×x)'};
+  const {select,plot,slider,caption,append}=metricPlot(table,{
+    title:'按浮点输出分组 · 板端 RMSE',options:Object.values(methods),initial:0,
+    selectLabel:'对照表达式',id:'softsignSlider',sliderLabel:'选择浮点输出区间',
+    plotLabel:'每组比较原表达式与对照表达式的误差，竖虚线为零点',labels:['Max(x, 0−x)','对照表达式']
+  });
+  plot.parentElement.classList.add('score-bins');
+  const step=540/rows.length, peak=Math.max(...rows.map(r=>r.rmse.submax));
+  const bound=Math.max(.05,Math.ceil(peak*20)/20), height=v=>117*v/bound;
+  slider.max=String(rows.length);
+  slider.value=String(1+rows.findIndex(r=>r.rmse.submax===peak));
+  function paint() {
+    plot.replaceChildren();
+    const method=Object.keys(methods)[select.selectedIndex];
+    for (const t of [0,bound/2,bound]) {
+      const y=132-height(t);
+      append('line',{x1:45,x2:585,y1:y,y2:y,stroke:'#dce6df'});
+      append('text',{x:39,y:y+5,'text-anchor':'end',fill:'#52685f','font-size':13},Number(t.toPrecision(3)));
+    }
+    rows.forEach((r,i)=>{
+      const x=45+i*step;
+      [r.rmse.submax,r.rmse[method]].forEach((v,arm)=>append('rect',{x:x+step*(.11+.4*arm),
+        width:.37*step,y:132-height(v),height:height(v),fill:arm?'#23815c':'#5964a7'}));
+      if (r.lo===0) append('line',{x1:x,x2:x,y1:6,y2:137,stroke:'#182e25','stroke-dasharray':'4 4'});
+      if (i===0 || r.lo===0 || i%2===1) append('text',{x,y:155,'text-anchor':'middle',
+        fill:'#52685f','font-size':13},r.lo);
+    });
+    append('text',{x:585,y:155,'text-anchor':'middle',fill:'#52685f','font-size':13},rows.at(-1).hi);
+    const cursor=append('rect',{y:8,width:step,height:128,fill:'none',stroke:'#152b22','stroke-width':1.5});
+    slider.oninput=()=>{
+      const i=Number(slider.value)-1,r=rows[i];
+      cursor.setAttribute('x',45+i*step);
+      caption.textContent='区间 ['+r.lo+', '+r.hi+') · '+r.count+' 个输出值 · 原写法 '+r.rmse.submax.toFixed(6)
+        +' · '+methods[method]+' '+r.rmse[method].toFixed(6);
+    };
+    plot.onclick=event=>{
+      const box=plot.getBoundingClientRect();
+      slider.value=String(1+Math.floor(((event.clientX-box.left)*600/box.width-45)/step));
+      slider.oninput();
+    };
+    slider.oninput();
+  }
+  select.onchange=paint;
+  paint();
+}
+
 function showFact(panel) {
   activeFact=panel;
   for (const button of byId('recordTools').children)
@@ -131,6 +178,7 @@ function showFact(panel) {
   table.replaceChildren();
   if (panel.jobs) drawTimings(table,panel.jobs);
   if (panel.comparison) drawComparison(table,panel.comparison);
+  if (panel.score_bins) drawScoreBins(table,panel.score_bins);
   const attribution=panel.operation==='attribution';
   if (attribution) table.append(el('p','逐组切换精度 · 条长按误差变化的绝对值缩放，绿色为下降，橙色为上升','hint'));
   const magnitudes=panel.items.map(([,v])=>Number(v.match(/([\d.]+)%/)?.[1])||0);

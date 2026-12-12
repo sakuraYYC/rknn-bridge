@@ -9,6 +9,7 @@
 | 32× 整图 | 独立留出 128 张 | logits RMSE 在 PC 为 0.00191140，在板上为 0.00191595，分类分歧为 0 |
 | 32× 前半段 NPU、后半段 CPU | 同一批 128 张 | 最终输出相对完整浮点图的 RMSE 为 0.00019728，分类分歧为 0 |
 | 帧能量模型 | 5 条独立 1 秒波形 | PC 与板端 RMSE 均约 0.000614 |
+| LayerNorm → Softsign | 32 组新留出输入 | 相对原始 ONNX，改用 Abs 时板端 RMSE 为 0.004950，CPU 尾图为 0.004612 |
 | 多模型调度 | 每种掩码 50 轮，两个任务各有 2 ms | 同核时音频超时 50 轮，分核时超时 20 轮，分类任务均为 0 轮 |
 
 前两行按编号抽查。表中的 10,000 张和 245 张完整测试集准确率来自 PC。板端未重跑这两个完整测试集。独立留出集和带标签测试集用途不同，同一个行号只在对应清单中有意义。
@@ -38,7 +39,7 @@ rknn-bridge tune build/digits/ptq.json --validation build/digits/validation.txt 
 ### 固定规则改图
 
 ```console
-python -m examples.layernorm_demo build/ln --softsign
+python -m examples.layernorm_demo build/ln --softsign --fresh-holdout
 rknn-bridge inspect build/ln/model.onnx
 rknn-bridge tune build/ln/ptq.json --validation build/ln/validation.txt --holdout build/ln/holdout.txt --max-rmse scores=0.04 --budget 4 -o build/patched
 rknn-bridge voice-lab --library build
@@ -53,7 +54,44 @@ rknn-bridge tune build/patch/adapted.json --validation build/ln/validation.txt -
 
 支持的子图限定在 [graph_patch.py](../rknn_bridge/graph_patch.py) 中，按 [ONNX 的 LayerNormalization 定义](https://onnx.ai/onnx/operators/onnx__LayerNormalization.html)处理归一化轴、epsilon、缩放和偏置。遇到不支持的数据类型、被消费的辅助输出等情况会中止。原图导入或首次校准失败且存在可处理节点时，只在搜索开始前尝试一次改写。搜索过程中出现的失败按原预算记录。
 
-`adapt` 保留 `original.onnx`，生成 `adapted.onnx`、`adapted.json` 和 `patch.json`。对齐输入后在 CPU 上逐个输出比较，最大绝对误差超过 1e-5 时取消导出。搜索前再检查指纹、规则和当前验证输入。工作台在同一条记录中显示改写节点与搜索结果。此例最大绝对误差约 1.19×10⁻⁷，留出 RMSE 为 0.00448621。编译日志仍可能将 `Div` 放在 CPU，改图通过不能证明整图都跑在 NPU。
+`adapt` 保留 `original.onnx`，生成 `adapted.onnx`、`adapted.json` 和 `patch.json`。对齐输入后在 CPU 上逐个输出比较，最大绝对误差超过 1e-5 时取消导出。搜索前再检查指纹、规则和当前验证输入。搜索、验收戳和装配清单都绑定补丁文件哈希。工作台在同一条记录中显示改写节点与搜索结果。此例最大绝对误差约 1.19×10⁻⁷。编译日志仍可能将 `Div` 放在 CPU，改图通过不能证明整图都跑在 NPU。
+
+### Softsign 板端复核
+
+第一次实验的 8 组留出输入在 PC 上得到 RMSE 0.004486，二进制端口也与编译信息一致。RK3588 重放同一批输入后，最终输出相对完整原图的 RMSE 达到 **0.115109**，超过预先设定的 0.04。保留这次失败，回到 8 组验证输入做诊断。固定 16 组校准输入，只改变 `x / (1 + |x|)` 中计算绝对值的表达式。按原图的浮点输出正负分组，两组各 256 个值。
+
+| 绝对值表达式 | 模拟器 RMSE | 实机 RMSE | 实机负值部分 | 实机非负部分 |
+| --- | ---: | ---: | ---: | ---: |
+| `Max(x, Sub(0, x))` | 0.004894 | 0.105643 | 0.149325 | 0.004793 |
+| `Abs(x)` | 0.004894 | 0.004828 | 0.004863 | 0.004793 |
+| `Max(x, Neg(x))` | 0.004894 | 0.004828 | 0.004863 | 0.004793 |
+| `Max(x, Mul(-1, x))` | 0.004894 | 0.004828 | 0.004863 | 0.004793 |
+
+表内各列均以完整原图为参考。独立重新编译四份模型后，二进制指纹有变化，逐值回放结果相同。在这套设备和工具链上，偏差随表达式改变。尚无证据将问题单独归结为某个算子的实现。工作台中的滑块可在不同分数区间查看变化，选择「原图与补丁」可追踪节点和搜索结果。
+
+![按原始 ONNX 的浮点输出分组观察四种写法的实测误差](lab-softsign.png)
+
+[对照脚本](../examples/softsign_audit.py)默认只生成合成输入、模型和配方。加上 `--run` 时另编译四次，只用校准和验证输入，不生成验收戳。将生成的 `controls` 目录复制到开发板，用第 3 节的 `bridge-audit` 运行下面的循环。将四份 `runtime.json` 按子目录原样取回开发机。
+
+```console
+python -m examples.softsign_audit build/controls --run
+```
+
+```sh
+for m in submax abs negmax mulmax; do
+  d="controls/$m"
+  bin/bridge-audit "$d/bin/candidate.rknn" "$d/runtime.json" "$d/probe/probe.json" || exit 1
+done
+```
+
+```console
+python -m examples.softsign_audit build/controls --compare
+rknn-bridge split build/ln/ptq.json --prefix encoder/norm --reason "保留原生 Softsign 在 CPU 计算" --validation build/ln/validation.txt --holdout build/ln/holdout.txt --max-rmse scores=0.04 --budget 4 -o build/sign-split
+```
+
+确定改用 `Abs` 后，使用 `--fresh-holdout` 生成的 32 组独立输入，同时复核改图和切图两种预设方案。两者的校准和验证输入均与初次实验一致。改图后相对补丁图的 PC RMSE 为 0.004973，切图后相对原图为 0.004627。实机统一用 `--reference build/ln/model.onnx` 对照完整原图，分别得到 **0.004950** 和 **0.004612**。没有再拿初次失败的 8 组输入做验收。
+
+无需 SDK 即可执行 `python tests/evidence_smoke.py` 复算公开结果。见[逐值 CSV](benchmarks/softsign-rk3588.csv) 和[模型、探针结果及数据指纹](benchmarks/softsign-rk3588.json)。CSV 的 `sample` 在各集合内从 1 计数，`element` 是展平后的零起始索引，空单元格代表该写法没有在该批输入上运行。
 
 ### 图像与音频
 
@@ -121,10 +159,14 @@ ship(Path("build/digits/search"), "build/full/stress",
 将 `fleet` 复制到板上，执行 `bin/bridge-runner run fleet/stress run.json`。把结果取回开发机后验证。
 
 ```console
-rknn-bridge board-check build/fleet/stress build/run.json --reference build/digits/digits.onnx -o build/fleet/stress/board-check.json
+rknn-bridge board-check build/fleet/stress build/run.json --reference build/digits/digits.onnx --experiment build/digits/search -o build/fleet/stress/board-check.json
 ```
 
 `full_holdout` 标明是否覆盖全部留出样本。样本顺序、模型指纹或参考图不符时拒绝比较。目前板端数值对照要求每个输出至多 1,024 个元素。运行器按合同显式转置 NCHW 到设备要求的 NHWC，SDK 执行已编入模型的归一化。在测试的 2.3.2 环境中，直接按原始 NCHW 送入曾出现归一化报错，即使调用返回成功也必须复核输出。
+
+实测误差或新增错例超限时，命令返回 3，在包内写入 `board-block.json`。提供 `--experiment` 后，同时封锁验收戳一致的源实验，禁止重新装配与回灌。此标记独立于 `-o` 指定的报告，之后的成功复测也不会自动清除。工作台还会排除同一实验库中持有相同验收戳的副本。请修正方案并换用独立数据重新验收。
+
+已复制到其他设备的包不会远程撤销。要让板上运行器执行相同门禁，须同步 `board-check.json` 和失败时的 `board-block.json`，并使用当前版运行器。运行器会检查验收戳、模型指纹、样本编号、误差门槛与新增错误数。哈希用于检查文件一致性，无法阻止持有写权限的人重做整套记录。
 
 **使用新音频**。开发机执行 `rknn-bridge prepare-input build/fleet/energy build/audio/held.wav build/audio/clipped.wav -o build/incoming`。复制 `incoming` 到板上执行 `bin/bridge-runner infer fleet/energy incoming/inputs.json live.json`。媒体解码和填边由开发机按部署合同完成。C++ 只读取包内输入约定和指纹匹配的新张量。`live_inference` 不能充当 `board_replay` 留出报告。
 

@@ -269,7 +269,10 @@ def resume(study, plan, calibration, dataset, validation, budget, output, *, pri
 
 
 def ingest(root, sources, *, labels=None, threshold=3.0, budget=2):
+    from .board import board_blocked
     root = Path(root).resolve()
+    if board_blocked(root):
+        raise ValueError("板端复核未通过，请先更正并独立验收。")
     study, compiler = accepted(root)
     if type(budget) is not int or not 0 <= budget <= MAX_BUDGET:
         raise ValueError("额外编译预算超出范围。")

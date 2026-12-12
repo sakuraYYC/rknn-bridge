@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from .board import input_contract, probe
+from .board import board_blocked, input_contract, probe
 from .dataset import _publish
 from .fingerprints import file_digest
 from .json_input import read_json
@@ -46,10 +46,19 @@ def _hashes(root, names):
     return hashes
 
 
+def _sealed_files(study):
+    return (*SEALED_FILES, "patch.json") if "patch_sha256" in study else SEALED_FILES
+
+
 def freeze(root, plan, study, ports):
     """Called only on the recompiled, independently confirmed winner."""
     if decide(validate_study(study))["status"] != "confirmed":
         raise ValueError("只有通过独立留出复核的方案可以生成验收戳。")
+    if plan.get("patch_sha256") != study.get("patch_sha256"):
+        raise ValueError("补丁指纹与验收实验不匹配。")
+    if "patch_sha256" in study:
+        from .graph_patch import study_patch
+        study_patch(root, study)
     layouts = dict(plan.get("source_layouts", {}))
     if "layout" in plan.get("media", {}):
         layouts[plan["inputs"][0]["name"]] = plan["media"]["layout"]
@@ -63,18 +72,25 @@ def freeze(root, plan, study, ports):
         info["partition"] = plan["partition"]
     write_json_new(root / "compiler.json", info)
     receipt = {"schema_version": 1, "kind": "acceptance", "status": "confirmed",
-               "selected": study["decision"]["recommended"], "files": _hashes(root, SEALED_FILES)}
+               "selected": study["decision"]["recommended"], "files": _hashes(root, _sealed_files(study))}
     write_json_new(root / "acceptance.json", receipt)
 
 
 def accepted(root):
     root = Path(root)
     stamp = read_json(root / "acceptance.json")
+    files = stamp.get("files", {})
+    names = (*SEALED_FILES, "patch.json") if "patch.json" in files else SEALED_FILES
     if ((root / "acceptance.json").is_symlink() or stamp.get("schema_version") != 1
             or stamp.get("kind") != "acceptance" or stamp.get("status") != "confirmed"
-            or stamp.get("files") != _hashes(root, SEALED_FILES)):
+            or files != _hashes(root, names)):
         raise ValueError("验收戳无效或报告、配方、模型的 SHA-256 不匹配。")
     study = validate_study(read_json(root / "study.json"))
+    if files.get("patch.json") != study.get("patch_sha256"):
+        raise ValueError("验收戳与补丁指纹不一致。")
+    if "patch_sha256" in study:
+        from .graph_patch import study_patch
+        study_patch(root, study)
     decision = decide(study)
     if (decision["status"] != "confirmed" or decision["recommended"] != stamp.get("selected")
             or not verify_model(study, decision, root / "recommended.rknn")["passed"]):
@@ -156,7 +172,7 @@ def verified_readback(root, study, compiler):
     return record
 
 
-def verify_package(root):
+def verify_package(root, *, diagnostic=False):
     root = Path(root)
     manifest = read_json(root / "stamp.json")
     files = manifest.get("files", {})
@@ -170,6 +186,7 @@ def verify_package(root):
     verified_readback(root, study, compiler)
     contract = read_json(root / "contract.json")
     if (manifest.get("selected") != decide(study)["recommended"] or manifest.get("target") != study["target"]
+            or ("patch_sha256" in study and files.get("patch.json") != study["patch_sha256"])
             or contract.get("model") != "recommended.rknn" or not contract.get("samples")
             or ("tail" in contract) != ("partition" in compiler)
             or any(contract.get(k) != v for k, v in compiler.items())
@@ -193,6 +210,11 @@ def verify_package(root):
                     or files[p["file"]] != p["sha256"]
                     or (root / p["file"]).stat().st_size != math.prod(compiler["inputs"][j]["shape"]) * 4):
                 raise ValueError("样本与合同指纹不一致。")
+    if not diagnostic:
+        from .board import local_check
+        report = local_check(root, study)
+        if report and not report["passed"]:
+            raise ValueError("板端复核未通过，禁止交付或调度。")
     return manifest
 
 
@@ -200,6 +222,8 @@ def ship(root, output, *, holdout, labels=None, samples=(1,), include_simulator=
     root = Path(root)
     study, compiler = accepted(root)
     verified_readback(root, study, compiler)
+    if board_blocked(root):
+        raise ValueError("板端复核未通过，请重新实验并独立验收后再装配。")
     if (root / "field-block.json").exists():
         raise ValueError("现场批次未通过复核，须用独立数据重新验收。")
     from .field import past_batches
@@ -212,7 +236,7 @@ def ship(root, output, *, holdout, labels=None, samples=(1,), include_simulator=
             or any(not isinstance(s, str) or not s.strip() for s in names)):
         raise ValueError("标签文件须为与分类类别数一致的非空名称数组。")
     with directory(output) as stage:
-        for name in (*SEALED_FILES, "acceptance.json", "readback.json"):
+        for name in (*_sealed_files(study), "acceptance.json", "readback.json"):
             shutil.copyfile(root / name, stage / name)
         for name in SOURCES:
             shutil.copyfile(NATIVE / name, stage / name)

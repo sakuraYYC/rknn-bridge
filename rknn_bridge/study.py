@@ -133,6 +133,9 @@ def validate_study(data):
     if "artifact_sha256" in data:
         _require(_sha256(data["artifact_sha256"]), "RKNN 文件指纹格式无效。")
         fields += ("artifact_sha256",)
+    if "patch_sha256" in data:
+        _require(_sha256(data["patch_sha256"]), "补丁指纹格式无效。")
+        fields += ("patch_sha256",)
     return {**{k: data[k] for k in fields}, "trials": trials, "groups": groups,
             "splits": clean_splits, "limits": limits, "confirmation": check, "strategy": strategy}
 

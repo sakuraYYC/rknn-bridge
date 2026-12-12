@@ -101,6 +101,7 @@ python -m rknn_bridge check-answer rknn-answer-96.json --record mnist --question
 | `mnist` | 类别 5 有哪些新增错误？这个样本误差主要来自哪一层？ | 逐例预测、单样本干预、板端对照 |
 | `stress` | 均衡本身贡献了多少误差？模拟器错例在板上重现了吗？ | 三项漂移、板端分类与端口 |
 | `adapt`、`split` | 这次改了哪些节点？这一段为什么留在 CPU？ | 改写证明、切点与最终复核 |
+| `adapt` | 为什么 Softsign 在模拟器正常，上板却超限？旧写法在哪个区间误差最大？ | [表达式对照与新留出结果](edge-workflow.md#softsign-板端复核) |
 | `B-ac1e374d267a4707` | 这批现场数据还过不过，哪些样本是新的？ | 批次、偏移和额外编译预算 |
 | `B-a1ece453d0dae18d` | 这批续搜沿用了哪个前沿？ | 两次回灌的 Pareto 前沿与独立复核状态 |
 | `schedule`、`same` | 哪些轮次超时？ | [实机日志与调度计划](edge-workflow.md) |
@@ -227,7 +228,7 @@ python examples/knowledge_eval.py --classes --model qwen3:8b
 | 口语工具开发题 | 20/21 | 20/21 | 操作码相同 |
 | 0.7 追加工具题 | [9/21](benchmarks/rules-transfer.json) | [18/21](benchmarks/qwen-transfer.json) | 操作码相同 |
 | 0.8 加入单样本归因 | [10/22](benchmarks/rules-tools-22.json) | [19/22](benchmarks/qwen-tools-22.json) | 原 21 题仍为 18/21，归因题 1/1，连续三轮相同 |
-| 工作台内置提示 | 同一工具另有单测 | [20/20](benchmarks/qwen-records.json) | 选中指定操作并成功复算。示例提示是集成测试，单独计分 |
+| 工作台内置提示 | 同一工具另有单测 | [23/23](benchmarks/qwen-records.json) | 选中指定操作并成功复算。示例提示是集成测试，单独计分 |
 
 另外用 8 个倍率和 4 种量化方式生成 32 个固定格式的问题，以本机 Qwen 查询答对数量和文件字节数。[32 个结果](benchmarks/qwen-controls.json)都与实测表相符，并可在关闭模型时复核。另用 MNIST 的 10 个类别测试“从报告导出、检索、回答、复核”。[纯检索](benchmarks/rules-classes.json)和 [Qwen](benchmarks/qwen-classes.json)各命中 10/10，均拒绝 3 条无效请求。这些测试检验按条件定位资料和 JSON 解析，不能代表自由提问的准确率。
 
