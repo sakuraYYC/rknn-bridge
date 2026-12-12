@@ -1,0 +1,225 @@
+{
+  "plan": {
+    "kind": "rkllm",
+    "schema_version": 1,
+    "version": "1.3.1",
+    "model": "Qwen2.5-0.5B-Instruct",
+    "model_sha256": "74bf6dd08049d862b3bd56ac2a84a8e1980ae93acfad71612a9ea00548e887b7",
+    "reference_sha256": "74bf6dd08049d862b3bd56ac2a84a8e1980ae93acfad71612a9ea00548e887b7",
+    "datasets": {
+      "calibration": {
+        "samples": 12,
+        "removed": 0,
+        "sha256": "7385c6f44908124c0ec4ea6594e94435f68997d5ca5ab80261726e9b4a5d31d6"
+      },
+      "holdout": {
+        "samples": 24,
+        "removed": 0,
+        "sha256": "e3d5834e6b0a2b9ea422e9de27bbd699a029aee783608d877e8533863d6eb1aa"
+      }
+    },
+    "budget": 2,
+    "requested_rates": [
+      0.0,
+      0.5
+    ],
+    "limits": {
+      "max_perplexity": 60.0,
+      "min_token_agreement": 0.9
+    },
+    "reference": "Hugging Face float32 CPU",
+    "backend": "RKLLM get_logits PC",
+    "trials": [],
+    "recipe": {
+      "target": "rk3588",
+      "quantized_dtype": "w8a8",
+      "num_npu_core": 3,
+      "max_context": 512,
+      "format": "huggingface",
+      "quantized_algorithm": "normal",
+      "optimization_level": 1
+    }
+  },
+  "calibration": [
+    {
+      "input": "<|im_start|>user\n什么是模型量化？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "将模型中的浮点数映射到低精度表示，可减少存储开销。"
+    },
+    {
+      "input": "<|im_start|>user\n训练集和测试集有什么区别？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "训练集用于学习，测试集用于评估泛化能力。"
+    },
+    {
+      "input": "<|im_start|>user\nRGB 代表哪三个颜色通道？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "红、绿、蓝。"
+    },
+    {
+      "input": "<|im_start|>user\n什么是采样率？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "每秒采集的样本数量，单位为赫兹。"
+    },
+    {
+      "input": "<|im_start|>user\n如何计算矩形面积？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "用矩形的长乘以宽。"
+    },
+    {
+      "input": "<|im_start|>user\n给出 Linux 中查看目录内容的命令。<|im_end|>\n<|im_start|>assistant\n",
+      "target": "可以使用 ls 命令。"
+    },
+    {
+      "input": "<|im_start|>user\n二进制 101 等于十进制的几？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "等于 5。"
+    },
+    {
+      "input": "<|im_start|>user\n为什么要保留日志？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "便于复现问题和定位运行故障。"
+    },
+    {
+      "input": "<|im_start|>user\nCPU 是什么？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "CPU 是中央处理器。"
+    },
+    {
+      "input": "<|im_start|>user\nNCHW 中的 N 表示什么？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "表示批次大小。"
+    },
+    {
+      "input": "<|im_start|>user\n如何比较两个文件是否相同？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "可以逐字节比较文件内容。"
+    },
+    {
+      "input": "<|im_start|>user\nHTTP 404 表示什么？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "表示没有找到请求的资源。"
+    }
+  ],
+  "previous": [
+    {
+      "input": "<|im_start|>user\n量化校准图片应该怎么选？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "选择能代表真实场景的图片，覆盖不同光照、角度和背景。"
+    },
+    {
+      "input": "<|im_start|>user\n为什么不能用测试集来调参？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "反复使用测试集调参会造成数据泄漏，让评估结果偏乐观。"
+    },
+    {
+      "input": "<|im_start|>user\n如何解释分类模型的召回率？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "在真实属于某一类的样本中，被模型正确识别出来的比例。"
+    },
+    {
+      "input": "<|im_start|>user\n简要介绍混合精度量化的作用。<|im_end|>\n<|im_start|>assistant\n",
+      "target": "对精度敏感的层保留较高精度，同时让其他层使用低精度计算。"
+    },
+    {
+      "input": "<|im_start|>user\n如何确定一次推理有没有超时？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "比较每次请求的实际耗时和设定的时延预算。"
+    },
+    {
+      "input": "<|im_start|>user\n为什么部署前要核对输入布局？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "输入张量的维度顺序如果不一致，可能导致推理结果错误。"
+    },
+    {
+      "input": "<|im_start|>user\n什么是留出集？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "留出集是一批没有用于训练或调参的独立数据，用于最终验收。"
+    },
+    {
+      "input": "<|im_start|>user\n用一句话解释困惑度。<|im_end|>\n<|im_start|>assistant\n",
+      "target": "困惑度衡量模型预测下一个词元时的不确定性，通常越低越好。"
+    }
+  ],
+  "holdout": [
+    {
+      "input": "<|im_start|>user\n什么是机器学习？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "机器学习是人工智能的一个分支，它让计算机从数据中学习规律。"
+    },
+    {
+      "input": "<|im_start|>user\n神经网络的输入层有什么作用？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "输入层负责接收原始数据，并将数据传递给下一层。"
+    },
+    {
+      "input": "<|im_start|>user\n什么情况下会出现过拟合？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "当模型在训练集上表现很好，但在新数据上表现较差时，就可能出现了过拟合。"
+    },
+    {
+      "input": "<|im_start|>user\n请用一句话说明卷积神经网络的作用。<|im_end|>\n<|im_start|>assistant\n",
+      "target": "卷积神经网络可以自动提取图像中的特征，用于图像分类和目标检测等任务。"
+    },
+    {
+      "input": "<|im_start|>user\n图像分类和目标检测有什么区别？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "图像分类判断图像属于哪个类别，目标检测还需要找出目标的位置。"
+    },
+    {
+      "input": "<|im_start|>user\n图像的宽度和高度通常用什么单位表示？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "图像的宽度和高度通常用像素表示。"
+    },
+    {
+      "input": "<|im_start|>user\n灰度图像和常见的彩色图像各有几个通道？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "灰度图像通常有一个通道，彩色图像通常有三个通道。"
+    },
+    {
+      "input": "<|im_start|>user\n如何判断分类模型的准确率？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "用预测正确的样本数除以总样本数，就可以得到准确率。"
+    },
+    {
+      "input": "<|im_start|>user\n什么是混淆矩阵？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "混淆矩阵是一个用来比较真实类别和预测类别的表格。"
+    },
+    {
+      "input": "<|im_start|>user\n语音识别的主要任务是什么？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "语音识别的主要任务是将语音信号转换为文字。"
+    },
+    {
+      "input": "<|im_start|>user\n为什么要对数据进行归一化？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "归一化可以将不同尺度的数据转换到相近的范围，有助于模型训练。"
+    },
+    {
+      "input": "<|im_start|>user\n如何减小图片文件的大小？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "可以降低图像的分辨率，或者使用合适的压缩格式。"
+    },
+    {
+      "input": "<|im_start|>user\n什么是操作系统？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "操作系统是管理计算机硬件和软件资源的系统软件。"
+    },
+    {
+      "input": "<|im_start|>user\n什么是多线程？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "多线程是指在同一个进程中同时运行多个线程。"
+    },
+    {
+      "input": "<|im_start|>user\n为什么需要使用缓存？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "缓存可以减少重复计算和数据访问的次数，提高程序的运行效率。"
+    },
+    {
+      "input": "<|im_start|>user\n队列的基本特点是什么？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "队列是一种先进先出的数据结构。"
+    },
+    {
+      "input": "<|im_start|>user\n栈和队列的主要区别是什么？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "栈遵循后进先出的原则，队列遵循先进先出的原则。"
+    },
+    {
+      "input": "<|im_start|>user\n在程序中如何避免除以零的错误？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "在执行除法之前，先检查除数是否为零。"
+    },
+    {
+      "input": "<|im_start|>user\n在 Python 中如何获取列表的长度？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "可以使用内置函数 len() 来获取列表的长度。"
+    },
+    {
+      "input": "<|im_start|>user\n如何把毫秒转换成秒？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "将毫秒数除以一千就可以得到秒数。"
+    },
+    {
+      "input": "<|im_start|>user\n什么是单元测试？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "单元测试是对程序中最小的可测试单元进行的测试。"
+    },
+    {
+      "input": "<|im_start|>user\n为什么软件开发要使用版本控制？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "版本控制可以记录代码的修改历史，方便多人协作和回退到以前的版本。"
+    },
+    {
+      "input": "<|im_start|>user\n什么是 JSON？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "JSON 是一种轻量级的数据交换格式，易于阅读和编写。"
+    },
+    {
+      "input": "<|im_start|>user\n什么是客户端和服务器？<|im_end|>\n<|im_start|>assistant\n",
+      "target": "客户端负责发送请求，服务器负责处理请求并返回结果。"
+    }
+  ]
+}

@@ -18,13 +18,13 @@ QUESTIONS = [(key, op) for key, r in Library().bundled.items() for op in r["fact
 @pytest.mark.parametrize(("key", "op"), QUESTIONS)
 def test_examples_have_structured_local_evidence_and_replay_without_model(key, op):
     record = Library().get(key)
-    question = TOOLS[op][1]
+    panel = next(p for p in describe(record)["panels"] if p["operation"] == op)
+    question = panel["prompt"]
     response = ask_record(record, question, "")
     SCHEMA.validate(response)
     assert response["status"] == "answered" and response["mode"] == "rules"
     assert check_record(record, response, question, expect_operation=op)["passed"]
     assert not check_record(record, response, question, require_llm=True)["passed"]
-    panel = next(p for p in describe(record)["panels"] if p["operation"] == op)
     assert response["sources"][0]["sha256"] == panel["digest"]
     assert response["sources"][0]["record_tool"] == op
     assert response["sources"][0]["lines"] is None

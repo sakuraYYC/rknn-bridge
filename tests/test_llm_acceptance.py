@@ -116,3 +116,52 @@ def test_board_metrics_require_clean_log_matching_artifact(inputs):
     file.write_text(json.dumps(dict(stats, artifact_sha256="0" * 64)))
     with pytest.raises(ValueError, match="不匹配"):
         llm_study.board_stats(path, "L01", file, log)
+
+
+def test_check_rkllm_binds_inputs_plan_and_actual_artifacts(inputs, tmp_path):
+    from rknn_bridge.llm_audit import audit
+
+    hf, cal, held, out = inputs
+    path = llm_study.experiment(*inputs, worker=worker)
+    args = dict(calibration=cal, holdout=held)
+    plain = audit(path, **args)
+    assert plain["passed"] and not plain["model_verified"] and not plain["artifacts_verified"]
+    assert plain["trials"][0]["examined"] == 0
+    live = audit(path, **args, model=hf, artifacts=out)
+    assert live["model_verified"] and live["artifacts_verified"]
+    previous = write_json_new(tmp_path / "previous.json", [{"input": " Ｂ ", "target": "different"}])
+    with pytest.raises(ValueError, match="独立|重复"):
+        audit(path, **args, previous_holdout=previous)
+    with pytest.raises(ValueError, match="问答与编译计划"):
+        audit(path, calibration=cal, holdout=previous)
+    altered = dict(read_json(out / "plan.json"), budget=100)
+    with pytest.raises(ValueError, match="计划"):
+        audit(path, **args, plan=write_json_new(tmp_path / "changed.json", altered))
+    (hf / "model.safetensors").write_bytes(b"different weights")
+    with pytest.raises(ValueError, match="指纹"):
+        audit(path, **args, model=hf)
+    for name, data in (("model.rkllm", b"different model"), ("recipe.json", b"{}"), ("scores.json", b"[]")):
+        entry = out / "L01" / name
+        original = entry.read_bytes()
+        entry.write_bytes(data)
+        with pytest.raises(ValueError, match="不一致"):
+            audit(path, **args, artifacts=out)
+        entry.write_bytes(original)
+    forged = read_json(path)
+    forged["trials"][0]["passed"] = 0
+    with pytest.raises(ValueError):
+        llm_study.validate_record(forged)
+
+
+def test_cli_audit_uses_original_gate_and_rejects_changed_output(inputs, capsys):
+    from rknn_bridge.cli import main
+
+    hf, cal, held, out = inputs
+    path = llm_study.experiment(*inputs, worker=worker, budget=1)
+    cmd = ["check-rkllm", str(path), "--calibration", str(cal), "--holdout", str(held),
+           "--artifacts", str(out), "--model", str(hf)]
+    assert main(cmd) == 3
+    assert json.loads(capsys.readouterr().out)["accepted"] == []
+    (out / "L00/model.rkllm").write_bytes(b"wrong")
+    assert main(cmd) == 1
+    assert "产物指纹" in capsys.readouterr().err

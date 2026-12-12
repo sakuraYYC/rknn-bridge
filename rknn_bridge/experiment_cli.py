@@ -126,6 +126,20 @@ def register(sub):
     p.add_argument("--trial", required=True)
     p.add_argument("--result", type=Path, required=True)
     p.add_argument("--log", type=Path, required=True)
+    p = command("check-rkllm", "核对编译计划、留出问答和可选产物，逐题检查验收敏感性", output=False)
+    p.add_argument("path", type=Path, help="本轮 rkllm.json")
+    p.add_argument("--plan", type=Path, help="默认为同目录的 plan.json")
+    p.add_argument("--calibration", type=Path, required=True)
+    p.add_argument("--holdout", type=Path, required=True)
+    p.add_argument("--previous-holdout", type=Path, help="核对本轮问答与上一批不重合")
+    p.add_argument("--previous-report", type=Path, help="另给上一批 rkllm.json，对相同二进制做合并试算")
+    p.add_argument("--artifacts", type=Path, help="含 L00 等候选目录的本轮实验根目录")
+    p.add_argument("--model", type=Path, help="同时核对 HF 模型目录或 GGUF 文件")
+    p.add_argument("--reference", type=Path, help="GGUF 对应的原始浮点 HF 目录")
+    save = p.add_mutually_exclusive_group()
+    save.add_argument("-o", "--output", type=Path, help="将复核摘要保存为新的 JSON")
+    save.add_argument("--save-comparison", action="store_true",
+                      help="另存含校准、两批问答原文与上轮分数的本地私有文件，供实验库复算")
 
 
 def run(args):
@@ -147,6 +161,12 @@ def run(args):
         kwargs["rates"] = kwargs["rates"] or [0.0, 0.5]
         value = llm_study.experiment(output=output, **kwargs)
         passed = bool(read_json(value)["accepted"])
+    elif command == "check-rkllm":
+        from .llm_audit import audit
+        value = audit(**kwargs)
+        passed = value["passed"]
+        if output:
+            value = write_json_new(output, value)
     elif command == "split":
         value = partition.split(output=output, **kwargs)["decision"]
         passed = value["status"] == "confirmed"

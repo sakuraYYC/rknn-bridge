@@ -268,7 +268,7 @@ python examples/knowledge_eval.py --classes --model qwen3:8b
 | 口语工具开发题 | 20/21 | 20/21 | 操作码相同 |
 | 0.7 追加工具题 | [9/21](benchmarks/rules-transfer.json) | [18/21](benchmarks/qwen-transfer.json) | 操作码相同 |
 | 0.8 加入单样本归因 | [10/22](benchmarks/rules-tools-22.json) | [19/22](benchmarks/qwen-tools-22.json) | 原 21 题仍为 18/21，归因题 1/1，连续三轮相同 |
-| 工作台内置提示 | 同一工具另有单测 | [23/23](benchmarks/qwen-records.json) | 选中指定操作并成功复算。示例提示是集成测试，单独计分 |
+| 工作台内置提示 | 同一工具另有单测 | [24/24](benchmarks/qwen-records.json) | 选中指定操作并成功复算，含 RKLLM 拒绝与通过两种记录。示例提示是集成测试，单独计分 |
 | 实验记录改写题 | 5/23 | [20/23](benchmarks/record-queries.json) | 另有 3 题由规则接管。缺证据时两种方式均拒答 5/5 |
 | 实验记录追加题 | 4/23 | [22/23](benchmarks/record-transfer.json) | 另有 1 题由规则接管。缺证据时两种方式均拒答 5/5 |
 

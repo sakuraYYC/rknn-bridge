@@ -26,6 +26,7 @@ python -m rknn_bridge studio --open
 | 比较混合精度方案 | 「图像双分支」→「搜索与复核」→ 对照四种候选 | Toolkit2 镜像，三个互斥的数据集 |
 | 验证交付与时延 | [实机回放](http://127.0.0.1:8766/#showcase) · [大张量复测](http://127.0.0.1:8766/#showcase/spatial) · [同芯调度](http://127.0.0.1:8766/#schedules/case) | 历史记录可离线查看，测自己的模型需设备 |
 | 问「分核后还超不超时」 | 在调度页提问，点击「复算回答」核对证据 | 默认本机规则，可选本机 Ollama 与 Qwen |
+| 核对小语言模型量化 | [语言模型验收](http://127.0.0.1:8766/lab#records/qwen-confirmation) → 逐题移除 → 两批合并试算 | 内置 PC 记录可离线复算，重编需独立 RKLLM 镜像与权重 |
 
 **一次可复查的性能优化**　在 Orange Pi 5 Plus 的 RK3588 上，用同一份 512 × 512 双输出合成模型，对 C++ 运行器改动前后做 4 组交替测试。把逐元素构造错误提示改为每个张量检查一次，保留逐值有限性校验。两版各测 1,024 次，P95 从 **53.23 ms 降到 39.34 ms**。8 张图的 4,177,952 个输出值逐位一致。测量涵盖输入布局转换、推理和取回输出，不含采集、解码和日志编码。[复测方法](docs/studio.md#大张量实测) · [逐次计时](rknn_bridge/studio/case/spatial-replay.csv) · [独立重编验收](rknn_bridge/studio/case/spatial-verified.json)
 
@@ -62,7 +63,7 @@ python -m pip install .
 python -m rknn_bridge voice-lab
 ```
 
-打开[实验库](http://127.0.0.1:8765/#records/mnist)可直接看 10 份脱敏记录。选「新增错例与混淆对」或「板端错例复现」，在同一侧栏继续提问。用 `--library 目录` 可加入自己的实验和已验收部署包。内置记录只供复查，只有本机可核验的部署目录才能进入调度计划。
+打开[实验库](http://127.0.0.1:8765/#records/mnist)可直接看 11 份脱敏记录。选「新增错例与混淆对」或「板端错例复现」，在同一侧栏继续提问。用 `--library 目录` 可加入自己的实验和已验收部署包。内置记录只供复查，只有本机可核验的部署目录才能进入调度计划。
 
 ```console
 python -m rknn_bridge library
@@ -79,7 +80,7 @@ python -m rknn_bridge ask "为什么没有推荐这个 RKLLM？" --record qwen
 | 图片、音频与回灌 | `prepare-media`、`ingest` | 冻结前处理合同，现场样本不参与校准和续搜 |
 | 二进制回读与部署 | `audit-rknn`、`readback`、`ship`、`board-check` | 核对端口和报告哈希，C++ 按合同重放 |
 | 同芯调度与切图 | `schedule`、`check-schedule`、`compare-schedules`、`split` | 排队和超时轮次，交替复测，NPU 与 CPU 的最终输出误差 |
-| 语言模型验收 | `rkllm`、`rkllm-preview`、`rkllm-board` | 逐 token 比较浮点参考，板端日志无效则隐去性能数字 |
+| 语言模型验收 | `rkllm`、`check-rkllm`、`rkllm-preview`、`rkllm-board` | 核对问答、编译计划、产物和逐 token 一致率，逐题排除并复查结论 |
 
 在“精度实验”中展开“压力曲线”，切换 1 到 128 倍的八档实测记录，对比四种量化方案。点图例可以隐藏重叠的曲线。把 FP16 组数上限从 2 改为 1，查看超限原因。切到双输出示例可以分别修改每个输出的上限。变更条件只预览已测数据，原始独立复核结论保持不变。分析对象切换到“本地知识库”后，回答可展开原文和位置，还能下载 JSON。
 

@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
+MAX_LIBRARY_RECORD = 16 * 1024 * 1024
+
 
 def _unique(pairs):
     result = {}

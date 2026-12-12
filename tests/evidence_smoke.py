@@ -8,7 +8,7 @@ import statistics
 from rknn_bridge.json_input import canonical_digest, read_json
 from rknn_bridge.fingerprints import file_digest
 from rknn_bridge.library import Library
-from rknn_bridge.record_tools import TOOLS, ask_record, render
+from rknn_bridge.record_tools import ask_record, prompt_for, render
 from rknn_bridge.report_checks import check_report
 
 ROOT = Path(__file__).resolve().parents[1] / "docs" / "benchmarks"
@@ -107,8 +107,9 @@ def verify_prompts(lib):
     data = read_json(ROOT / "qwen-records.json")
     tested = set()
     for row in data["rows"]:
-        assert row["record_sha256"] == canonical_digest(lib.get(row["id"])), row["id"]
-        assert row["question"] == TOOLS[row["operation"]][1]
+        record = lib.get(row["id"])
+        assert row["record_sha256"] == canonical_digest(record), row["id"]
+        assert row["question"] == prompt_for(row["operation"], record["facts"][row["operation"]])
         assert row["mode"] == "llm" and row["replayed"] is True
         tested.add((row["id"], row["operation"]))
     expected = {(item["id"], key) for item in lib.index() for key in item["tools"]

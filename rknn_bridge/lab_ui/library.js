@@ -240,6 +240,77 @@ function drawBoardLookup(table,{total,full,examples,baseline}) {
   if (total>32) table.append(el('p','下表优先列出类别变化或最高分并列的样本。类别按模拟器 / 板端排列。','hint'));
 }
 
+function drawLanguage(table, {samples, trials, pooled, trial_count, comparison_invalid}) {
+  const section=el('section',null,'language-review');
+  const tabs=el('div',null,'row rank-choices');
+  const heading=el('h3'),hint=el('p',null,'hint'),cards=el('div',null,'rank-cards');
+  const slider=el('input'),actions=el('div',null,'row');
+  const ask=el('button','询问当前试算','line'),all=el('button','哪些题会改变结论？','line');
+  const pct=value=>(value*100).toFixed(2)+'%';
+  const first=trials[0];
+  const canOmit=first.examples.length>0;
+  let view='original';
+  slider.type='range';slider.min='1';slider.max=String(first.examples.length||1);slider.value='1';
+  slider.setAttribute('aria-label','暂时移除的题号');
+  ask.type=all.type='button';
+  all.onclick=()=>askUsingRecord('逐题移除会改变 RKLLM 验收结论吗？');
+  ask.onclick=()=>askUsingRecord(view==='pool'?'两批问答合并试算后，RKLLM 哪档达标？':
+    'RKLLM 去掉第 '+slider.value+' 题后会怎样？');
+  const modes=[['original','正式验收'],['omit','逐题移除'],['pool','两批合并试算']];
+  for (const [name,title] of modes) {
+    if ((name==='pool'&&!pooled)||(name==='omit'&&!canOmit)) continue;
+    const button=el('button',title,'line');
+    button.type='button';button.value=name;
+    button.onclick=()=>{view=name;paint();};
+    tabs.append(button);
+  }
+  function paint() {
+    const omit=view==='omit',merge=view==='pool',n=slider.valueAsNumber;
+    for (const b of tabs.children) b.setAttribute('aria-pressed',String(b.value===view));
+    slider.hidden=!omit;actions.hidden=view==='original';all.hidden=!omit;
+    cards.replaceChildren();
+    heading.textContent=merge
+      ?pooled.holdouts.map(h=>h.samples).join(' + ')+' 题 · 合并试算'
+      :omit?'移除第 '+n+' 题 · 剩余 '+(samples-1)+' 题':'独立留出 · '+samples+' 题';
+    hint.textContent=merge
+      ?'同档模型指纹一致。按答案 token 加权，沿用本轮门槛。事后试算不改变两次正式结论。'
+      :omit?'每次只排除一道题，其余题目与原门槛保持不变。'+
+        (samples>first.examples.length?'滑块展示前 '+first.examples.length+' 题。':'')+
+        '题号从去重后的第 1 条起算。'
+      :'PC 逐 token 对照 · 浮点困惑度 '+first.float_perplexity.toFixed(4)+'。'+
+        (canOmit?'':'只有一道题，无法进行逐题移除。');
+    if (trials.length<trial_count) hint.textContent+=' 仅展示前 '+trials.length+' 档。';
+    trials.forEach((trial,i)=>{
+      const t=merge?pooled.trials[i]:omit?trial.examples[n-1]:trial;
+      const card=el('div',null,'rank-card'+(t.passed?'':' tied'));
+      const line=(a,b)=>{
+        const row=el('div',null,'row between');
+        row.append(el('span',a),el('span',b,'mono'));card.append(row);
+      };
+      line(trial.id+' · hybrid_rate='+trial.hybrid_rate,t.passed?'通过':'未通过');
+      line('一致率',pct(t.token_agreement));
+      line('相同 / 总 token',t.matches+' / '+t.tokens);
+      line('困惑度',t.perplexity==null?'超出范围':t.perplexity.toFixed(4));
+      if (omit) {
+        line('本题匹配',(trial.matches-t.matches)+' / '+(trial.tokens-t.tokens));
+        line('本次结论',t.changed?'发生变化':'不变');
+        line('改变结论的题数',trial.flips+' / '+trial.examined);
+      } else if (merge) {
+        line('与本轮正式结论相比',trial.passed===t.passed?'一致':'不同');
+      }
+      cards.append(card);
+    });
+  }
+  slider.oninput=paint;
+  actions.append(ask,all);
+  section.append(tabs,heading,hint,slider,cards,actions);
+  if (comparison_invalid) {
+    section.append(el('p','两批试算资料未通过复核。已保留本轮正式验收，请用 check-rkllm 核对问答和报告。','hint'));
+  }
+  table.append(section);
+  paint();
+}
+
 function showFact(panel) {
   activeFact=panel;
   for (const button of byId('recordTools').children)
@@ -254,6 +325,13 @@ function showFact(panel) {
   if (panel.comparison) drawComparison(table,panel.comparison);
   if (panel.score_bins) drawScoreBins(table,panel.score_bins);
   if (panel.sample_range) drawBoardLookup(table,panel.sample_range);
+  let rows=table;
+  if (panel.language) {
+    drawLanguage(table,panel.language);
+    rows=el('details',null,'language-details');
+    rows.append(el('summary','查看原始验收明细'));
+    table.append(rows);
+  }
   const attribution=panel.operation==='attribution';
   if (attribution) table.append(el('p','逐组切换精度 · 条长按误差变化的绝对值缩放，绿色为下降，橙色为上升','hint'));
   const magnitudes=panel.items.map(([,v])=>Number(v.match(/([\d.]+)%/)?.[1])||0);
@@ -269,7 +347,7 @@ function showFact(panel) {
       bar.setAttribute('aria-label',label+' '+value);
       row.append(bar);
     }
-    table.append(row);
+    rows.append(row);
   }
   byId('askRecord').textContent=panel.prompt;
   byId('recordDetail').hidden=false;

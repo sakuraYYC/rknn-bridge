@@ -18,6 +18,37 @@ python -m rknn_bridge voice-lab --model qwen3:8b
 
 **两档均拒绝推荐**。只在事后把一致率下限调到 90% 时，L01 通过、L00 仍失败。预览不改原始报告，不追加编译，也不签发验收戳。正式改变阈值后需要新的独立留出集。8 条问答只用于检查这条流程，不能据此推断通用对话质量。[查看每条问答的 token 数与负对数似然](../rknn_bridge/lab_records.json)
 
+## 换一批问题重新验收
+
+从 Studio 侧栏打开[语言模型验收](http://127.0.0.1:8766/lab#records/qwen-confirmation)。默认展示正式验收。「逐题移除」用于检查样本影响。「两批合并试算」用于检查数据构成的影响。两种试算都不能生成交付凭证。
+
+第二次实验保留上次的模型、12 条校准问答、两档配方和两次编译预算。在[编译前的计划](../examples/rkllm/confirmation/plan.json)中把一致率下限固定为 90%，困惑度上限仍为 60。改用[24 道新题](../examples/rkllm/confirmation/holdout.json)，内容涉及图像、语音和软件基础。程序核对了归一化后的问题，与校准和首轮验收均无文本重复。相似语义并未完全排除。
+
+| 第二轮正式验收 | 困惑度 | 与浮点 top-1 一致 | 逐题移除后的一致率范围 | 改变判定的次数 |
+| --- | ---: | ---: | ---: | ---: |
+| L00，比例 0 | 4.7031 | 324/353，91.78% | 91.29% 至 92.79% | 0/24 |
+| L01，比例 0.5 | 4.7529 | 330/353，93.48% | 93.01% 至 94.12% | 0/24 |
+
+本轮浮点困惑度为 4.5672。**两档都通过了本轮门槛**。L01 的首选 token 多匹配 6 次，困惑度却略高。前一项只比较两个模型的首选，后一项取决于各个目标 token 的概率。两批问题的浮点困惑度相差很大，不应把跨批差异解释成量化带来的提升。[本轮完整分数](../rknn_bridge/lab_rkllm.json) · [离线复算输入](../rknn_bridge/lab_rkllm_inputs.json)
+
+**合并后只有 L01 满足试算条件。** 两次编译同一档得到的产物 SHA-256 相同。用两批共 482 个答案 token 重新汇总，沿用第二轮门槛。L00 为 432/482（89.63%），困惑度 9.1462。L01 为 447/482（92.74%），困惑度 8.9874。第一批参与过门槛选择，合并值只用于分析，不替代任何一次独立验收。两轮都只报告 PC 结果。
+
+![本地 Qwen 回答跨批试算，左侧保留正式验收与试算的区别](studio-llm.png)
+
+### 无需权重即可核对
+
+在安装本版本的环境里，从仓库根目录运行。以下命令不会调用编译器。最后两条也可以在有本机 Ollama 的环境加 `--model qwen3:8b`。
+
+```console
+rknn-bridge check-rkllm rknn_bridge/lab_rkllm.json --plan examples/rkllm/confirmation/plan.json --calibration examples/rkllm/calibration.json --holdout examples/rkllm/confirmation/holdout.json --previous-holdout examples/rkllm/holdout.json
+rknn-bridge ask "RKLLM 去掉第 2 题后会怎样？" --record qwen-confirmation
+rknn-bridge ask "两批问答合并试算后，RKLLM 哪档达标？" --record qwen-confirmation
+```
+
+`check-rkllm` 对照计划、数据指纹、逐题分数与原结论。每次仅移除一条问答，再按剩余 token 数和负对数似然复算，不改写原数据。题号从去重后的第 1 题开始。只有一道题时不做移除。界面最多展示前 16 档、每档前 128 道题，汇总仍覆盖每档的所有题目。这是单题影响检查，不能当成统计置信区间。
+
+不传 `--model` 和 `--artifacts` 时，`model_verified`、`artifacts_verified` 均为 `false`。这表示只查了记录的内部一致性。只有拿到实际文件才能核对二进制内容。结果中的计划和报告指纹使用[规范化 JSON](../rknn_bridge/json_input.py)。本地指纹不能证明文件发布者身份，也不能证明计划的创建时间。
+
 ## 准备独立环境
 
 从本机 HF 目录读取 safetensors、配置和分词器。测试模型权重文件的 SHA-256 为 `fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe`。项目 wheel 仅附工具代码、实验摘要与 [Dockerfile](../rknn_bridge/environments/rkllm/Dockerfile)，没有模型、厂商安装包或运行时库。构建镜像需要联网，也可以在另一台机器构建后用 `docker save` 和 `docker load` 转移。后续计算容器禁用网络。
@@ -30,6 +61,28 @@ python -m rknn_bridge rkllm ./models/Qwen2.5-0.5B-Instruct --calibration example
 本例第二条命令预期返回 3。`plan.json` 在调用编译器前保存。每档产生 `recipe.json`、`scores.json` 和 `model.rkllm`。`rkllm.json` 保留 SDK 版本、请求比例、实际尝试次数、跳过次数、两份数据指纹、阈值与每条问答的统计。每个比例最多执行一次，预算不足时按输入顺序截断。构建失败会中止并保留已落盘的计划与中间结果。
 
 输入 GGUF 时，把模型参数替换为本地 `.gguf`，并指定 `--reference ./models/同源浮点目录` 以提供一致的原始分词器和浮点权重。已有 GGUF 入口和参数测试，本轮实测使用 HF。未经核实的词表映射或权重来源不能用于比较。
+
+### 重跑第二轮并核对实际产物
+
+下面使用相同的本地权重及 SDK。第一轮结果目录为 `build/language`。第二轮会单独使用两次编译预算。输出目录必须是新的。
+
+```console
+rknn-bridge rkllm ./models/Qwen2.5-0.5B-Instruct --calibration examples/rkllm/calibration.json --holdout examples/rkllm/confirmation/holdout.json --target rk3588 --quantized-dtype w8a8 --num-npu-core 3 --hybrid-rate 0 --hybrid-rate 0.5 --budget 2 --max-context 512 --max-ppl 60 --min-agreement 0.90 -o build/confirmation
+rknn-bridge check-rkllm build/confirmation/rkllm.json --calibration examples/rkllm/calibration.json --holdout examples/rkllm/confirmation/holdout.json --previous-holdout examples/rkllm/holdout.json --previous-report build/language/rkllm.json --model ./models/Qwen2.5-0.5B-Instruct --artifacts build/confirmation -o build/confirmation/audit.json
+```
+
+`--plan` 默认读取本轮报告同级的 `plan.json`。`--artifacts` 逐档检查 `recipe.json`、`scores.json` 和 `model.rkllm`。如果两轮模型、浮点参考、校准集、同档配方和产物指纹不一致，或两组留出问题重叠，程序会拒绝合并。去掉 `--previous-report` 可以仅检查本轮与历史问题是否重复。`--previous-holdout` 也可省略，此时只检查本轮。退出码 0 表示本轮至少一档通过，3 表示全部被拒绝，1 表示输入或证据校验失败。合并试算不影响退出码。
+
+### 在工作台对比自己的两批记录
+
+默认输出的复核摘要不含问答原文。希望在实验库里随时重算时，在可信的本地实验目录执行以下命令。`--save-comparison` 会在当前 `rkllm.json` 旁生成 `rkllm-comparison.private.json`，**包含校准问答、两批留出问答的原文、上轮分数和本轮计划**。请勿分享此文件或整个目录。仓库已忽略此文件名。它与 `-o` 互斥，单文件上限为 16 MiB，已有同名文件时不会覆盖。
+
+```console
+rknn-bridge check-rkllm build/confirmation/rkllm.json --calibration examples/rkllm/calibration.json --holdout examples/rkllm/confirmation/holdout.json --previous-holdout examples/rkllm/holdout.json --previous-report build/language/rkllm.json --save-comparison
+rknn-bridge voice-lab --library build
+```
+
+进入「实验库」，选择 `confirmation` 的「语言模型验收」，切到「两批合并试算」。每次打开都重新核对两批指纹和输入，按逐题分数复算。页面与本地模型只收到指标和摘要。私有文件内容不匹配时，工作台保留当前正式验收，停用合并并解释原因。若不保留原文，可以随时用上节只生成摘要的命令复核。
 
 ## SDK 版本与口径
 

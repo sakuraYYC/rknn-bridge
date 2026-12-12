@@ -95,6 +95,15 @@
 #recordSummary {margin-top:12px;font-weight:500;font-size:16px;line-height:1.75;overflow-wrap:anywhere}
 #recordDetail {min-width:0}
 #recordTable {margin:14px 0}
+#recordFile {overflow-wrap:anywhere}
+.language-review {display:grid;gap:12px;min-width:0;margin:12px 0 18px}
+.language-review h3 {font-size:16px;margin:4px 0 0}
+.language-review .hint {margin:0}
+.language-review input[type=range] {width:100%;padding:0;accent-color:var(--green)}
+.language-review [hidden] {display:none}
+.language-review .rank-card .row:nth-child(2) {font-size:15px}
+.language-review .rank-card .row:nth-child(2) .mono {font-size:16px}
+.language-details summary {font-size:13px;color:var(--green);cursor:pointer}
 .board-lookup {margin:14px 0;padding:12px;background:#f1f6ef;border-radius:10px}
 .board-lookup input {width:120px;padding:8px;font-variant-numeric:tabular-nums}
 .board-lookup label {font-size:13px;font-weight:600}

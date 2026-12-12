@@ -48,6 +48,7 @@ const labels = {
 };
 const tools = [
   ['records/mnist', '实验库', 'book'],
+  ['records/qwen-confirmation', '语言模型验收', 'spark'],
   ['sweep', '精度实验', 'precision'],
   ['report', '量化报告', 'report'],
   ['audio', '音频对比', 'audio'],

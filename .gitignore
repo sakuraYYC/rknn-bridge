@@ -8,6 +8,7 @@ build/
 *.onnx
 *.rknn
 *.rkllm
+rkllm-comparison.private.json
 *.gguf
 *.safetensors
 *.whl

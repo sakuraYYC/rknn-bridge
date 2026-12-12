@@ -7,15 +7,15 @@ from .attribution import validate_attribution
 from .board import board_blocked, classification_panel, local_check, validate_comparison
 from .deployment import accepted, verify_package
 from .fingerprints import file_digest
-from .json_input import canonical_digest, read_json
+from .json_input import MAX_LIBRARY_RECORD, canonical_digest, read_json
 from .lab_report import summarize_report
+from .llm_audit import COMPARISON, check_plan, confirmation, replay_comparison, sensitivity
 from .llm_study import board_stats, replay_limits, validate_record
-from .record_tools import TOOLS, render
+from .record_tools import TOOLS, prompt_for, render
 from .scheduling import compare_schedules, summarize_schedule
 from .study import decide, validate_study
 
 CATALOG = Path(__file__).with_name("lab_records.json")
-MAX_RECORD = 16 * 1024 * 1024
 
 
 def classification(summary):
@@ -59,7 +59,7 @@ def describe(record):
     panels = []
     for key, fact in record["facts"].items():
         text, items = render(key, fact)
-        panels.append({"operation": key, "name": TOOLS[key][0], "prompt": TOOLS[key][1],
+        panels.append({"operation": key, "name": TOOLS[key][0], "prompt": prompt_for(key, fact),
                        "source": record["sources"][key], "digest": canonical_digest(fact),
                        "summary": text, "items": items[:64]})
         if key == "schedule":
@@ -71,12 +71,20 @@ def describe(record):
             panels[-1]["score_bins"] = [r for r in fact["bins"] if r["count"]]
         if key == "board_cases" and "metrics" in fact:
             panels[-1]["sample_range"] = classification_panel(fact)
+        if key == "rkllm":
+            panels[-1]["language"] = {
+                "samples": fact["datasets"]["holdout"]["samples"],
+                "trial_count": len(fact["trials"]),
+                "trials": sensitivity(fact, show=128, limit=16),
+                "pooled": fact.get("pooled_preview"),
+                "comparison_invalid": fact.get("comparison_invalid", False),
+            }
     return {"id": record["id"], "title": record["title"], "panels": panels}
 
 
 def _safe(root, filename):
     path = root / filename
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_RECORD:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_LIBRARY_RECORD:
         raise ValueError("记录缺失、过大或为符号链接。")
     return read_json(path)
 
@@ -158,7 +166,19 @@ def _experiment(root, *, scope=None):
             batch["continuation"] = history
         data["ingest"] = ("batch.json", batch)
     elif "rkllm.json" in files:
-        record = validate_record(_safe(root, "rkllm.json"))
+        raw = _safe(root, "rkllm.json")
+        record = validate_record(raw)
+        if "plan.json" in files:
+            check_plan(record, _safe(root, "plan.json"))
+        record.pop("pooled_preview", None)
+        record.pop("comparison_invalid", None)
+        source = "rkllm.json"
+        if os.path.lexists(root / COMPARISON):
+            try:
+                record["pooled_preview"] = replay_comparison(record, _safe(root, COMPARISON), canonical_digest(raw))
+                source += " + " + COMPARISON
+            except (ValueError, OSError, KeyError, TypeError, AttributeError, IndexError, OverflowError):
+                record["comparison_invalid"] = True
         record.pop("board", None)
         record.pop("preview", None)
         if "preview.json" in files:
@@ -169,7 +189,7 @@ def _experiment(root, *, scope=None):
             runtime = _safe(root, "runtime.json")
             ident = next(t["id"] for t in record["trials"] if t["artifact_sha256"] == runtime["artifact_sha256"])
             record["board"] = board_stats(root / "rkllm.json", ident, root / "runtime.json", root / "runtime.log")
-        data["rkllm"] = ("rkllm.json", record)
+        data["rkllm"] = (source, record)
     elif "schedule.json" in files:
         if "schedule-run.json" in files:
             data["schedule"] = ("schedule-run.json", summarize_schedule(root / "schedule.json", root / "schedule-run.json"))
@@ -192,6 +212,12 @@ class Library:
         if self.root and not self.root.is_dir():
             raise ValueError("实验库需要本机目录。")
         self.bundled = {r["id"]: r for r in read_json(CATALOG)["records"]} if CATALOG.exists() else {}
+        if "qwen" in self.bundled:
+            new = confirmation(self.bundled["qwen"]["facts"]["rkllm"])
+            self.bundled["qwen-confirmation"] = make_record(
+                "qwen-confirmation", "Qwen2.5 0.5B · 24 题独立复测",
+                {"rkllm": ("lab_rkllm.json + lab_rkllm_inputs.json + lab_records.json", new)},
+            )
         self.paths = {}
         self._blocks = {}
 

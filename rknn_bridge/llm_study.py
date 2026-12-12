@@ -61,7 +61,10 @@ def datasets(calibration, holdout):
 
 
 def _number(x):
-    return type(x) in (float, int) and math.isfinite(x)
+    try:
+        return type(x) in (float, int) and math.isfinite(x)
+    except OverflowError:
+        return False
 
 
 def validate_job(target, dtype, cores, rate, context):
@@ -186,14 +189,16 @@ def experiment(model, calibration, holdout, output, *, target="rk3588", dtype="w
 
 def validate_record(record):
     """Recompute PPL and agreement from token-weighted scores, never trust the displayed verdict."""
-    if (not isinstance(record, dict) or record.get("schema_version") != 1
+    if (not isinstance(record, dict) or type(record.get("schema_version")) is not int or record.get("schema_version") != 1
             or record.get("kind") != "rkllm" or record.get("version") != VERSION
+            or not isinstance(record.get("model"), str) or not record["model"].strip()
             or not isinstance(record.get("trials"), list) or not record["trials"]
             or not isinstance(record.get("requested_rates"), list)
             or not all(_number(x) and 0 <= x < 1 for x in record["requested_rates"])
             or len(record["requested_rates"]) != len(set(record["requested_rates"]))
             or type(record.get("budget")) is not int or record["budget"] < 1
             or len(record["trials"]) != min(len(record["requested_rates"]), record["budget"])
+            or type(record.get("skipped")) is not int
             or record["skipped"] != len(record["requested_rates"]) - len(record["trials"])):
         raise ValueError("RKLLM 版本或预算记录不一致。")
     for part in ("calibration", "holdout"):
@@ -213,7 +218,8 @@ def validate_record(record):
         spec = trial["recipe"]
         validate_job(spec["target"], spec["quantized_dtype"], spec["num_npu_core"],
                      spec["hybrid_rate"], spec["max_context"])
-        if (spec.get("quantized_algorithm") != "normal" or spec.get("optimization_level") != 1
+        if (spec.get("quantized_algorithm") != "normal" or type(spec.get("optimization_level")) is not int
+                or spec.get("optimization_level") != 1
                 or spec["format"] not in {"huggingface", "gguf"}
                 or spec["format"] == "huggingface" and record["model_sha256"] != record["reference_sha256"]
                 or spec != dict(record["trials"][0]["recipe"], hybrid_rate=spec["hybrid_rate"])):
@@ -224,7 +230,7 @@ def validate_record(record):
         if (trial["id"] != f"L{i:02d}" or spec["hybrid_rate"] != record["requested_rates"][i]
                 or len(scores) != record["datasets"]["holdout"]["samples"]
                 or (gold is not None and fingerprint != gold)
-                or any(trial.get(k) != v for k, v in calculated.items())
+                or any(type(trial.get(k)) is not type(v) or trial[k] != v for k, v in calculated.items())
                 or not re.fullmatch("[0-9a-f]{64}", trial["artifact_sha256"])):
             raise ValueError("RKLLM 配方、留出得分或验收结论不一致。")
         gold = fingerprint

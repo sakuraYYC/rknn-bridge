@@ -359,14 +359,15 @@ def record_queries(model, questions=RECORD_QUERIES):
 
 def record_checks(model):
     """Exercise the published workbench prompts. These are smoke tests, not unseen questions."""
-    from rknn_bridge.library import Library
-    from rknn_bridge.record_tools import ask_record, check_record, TOOLS as RECORD_TOOLS
+    from rknn_bridge.library import Library, describe
+    from rknn_bridge.record_tools import ask_record, check_record
     results = []
     for record in Library().bundled.values():
-        for key in record["facts"]:
+        for panel in describe(record)["panels"]:
+            key = panel["operation"]
             if key == "delivery" and record["id"] != "mnist":
                 continue
-            question = RECORD_TOOLS[key][1]
+            question = panel["prompt"]
             answer = ask_record(record, question, model)
             checked = check_record(record, answer, question, expect_operation=key, require_llm=bool(model))
             results.append({"id": record["id"], "operation": key, "question": question, "mode": answer["mode"],
