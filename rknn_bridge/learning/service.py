@@ -82,6 +82,15 @@ class Learning:
             )
             return summary
 
+    def progress(self):
+        """Poll in-memory progress only, without verifying studies or reopening the store."""
+        with self.lock:
+            return {
+                "activity": dict(self.activity),
+                "busy": self.busy,
+                "last_import": self.last_import,
+            }
+
     def view(self):
         summary = self._snapshot()
         try:
@@ -89,18 +98,14 @@ class Learning:
             reason = ""
         except (OSError, ValueError) as exc:
             reason = _note(exc)
-        recent = self._recent()
-        with self.lock:
-            return {
-                **summary,
-                "runtime_error": reason,
-                "benchmark": benchmark.history(),
-                "live": benchmark.prospective(),
-                "activity": dict(self.activity),
-                "busy": self.busy,
-                "last_import": self.last_import,
-                "recent": recent,
-            }
+        return {
+            **summary,
+            "runtime_error": reason,
+            "benchmark": benchmark.history(),
+            "live": benchmark.prospective(),
+            "recent": self._recent(),
+            **self.progress(),
+        }
 
     def _recent(self):
         """Read results without trusting the catalog verdict or guessing unmeasured alternatives."""

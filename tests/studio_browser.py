@@ -17,7 +17,7 @@ from rknn_bridge.studio.bundle import verify_bundle
 from rknn_bridge.studio.http import create_server
 
 
-def exercise(browser, url):
+def exercise(browser, url, learner):
     page = browser.new_page(viewport={"width": 1440, "height": 980})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -75,10 +75,30 @@ def exercise(browser, url):
         page.get_by_text("导出分批数据", exact=True).click()
     assert [r["delta"] for r in json.loads(item.value.path().read_bytes())["batches"]] == [2, -2]
     mobile()
-    page.goto(url + "#learning/case-2/history")
-    page.reload()
-    expect(loc(".learn-retention")).to_contain_text("15 → 13 / 28")
-    expect(page.get_by_role("button", name="分批对照")).to_be_in_viewport()
+    # Long native retests must not discard the selected batch or fetch its entire report per tick.
+    progress = {
+        "busy": True,
+        "activity": {"status": "running", "phase": "candidate", "completed": 1, "total": 8},
+        "last_import": None,
+    }
+    requests = []
+    page.on("request", lambda r: requests.append(r.url) if "/learning/review/" in r.url else None)
+    with patch.object(learner, "progress", return_value=progress):
+        page.goto(url + "#learning/case-2/history")
+        page.reload()
+        expect(loc(".learn-retention")).to_contain_text("15 → 13 / 28")
+        expect(page.get_by_role("button", name="分批对照")).to_be_in_viewport()
+        click("复盘第 2 批")
+        page.get_by_label("筛选结果").select_option("all")
+        click("下一页")
+        requests.clear()
+        progress["activity"]["completed"] = 5
+        expect(loc(".gain-workspace progress")).to_have_attribute("value", "5")
+        expect(loc(".learn-decisions")).to_contain_text("2 / 4")
+        assert not requests
+    expect(loc(".gain-workspace progress")).to_have_count(0)
+    expect(loc(".learn-decisions")).to_contain_text("2 / 4")
+    assert not requests
     click("本轮新增")
     page.get_by_text("下一轮还需要哪些数据？", exact=True).click()
     expect(loc(".gain-workspace")).to_contain_text("还差 24")
@@ -89,6 +109,13 @@ def exercise(browser, url):
     page.get_by_label("数据充足后自动训练候选").check()
     click("保存设置")
     expect(loc(".gain-workspace")).to_contain_text("自动门槛 8 个")
+    # An automatic import in another task should notify, without replacing an edit in progress.
+    minimum = page.get_by_label("最少新增训练组合")
+    minimum.fill("23")
+    with patch.object(learner, "last_import", {"added": {"train": 1, "check": 0}, "at": 0}):
+        expect(page.get_by_role("button", name="查看最新状态")).to_be_visible(timeout=12000)
+        expect(minimum).to_have_value("23")
+    minimum.fill("8")
     page.get_by_label("收集之后完成的量化搜索").uncheck()
     click("保存设置")
     expect(loc(".gain-workspace")).to_contain_text("手动学习")
@@ -310,7 +337,7 @@ def main():
         try:
             browser = pw.chromium.launch(headless=True, executable_path=args.browser)
             try:
-                exercise(browser, f"http://127.0.0.1:{server.server_port}/")
+                exercise(browser, f"http://127.0.0.1:{server.server_port}/", server.learning)
             finally:
                 browser.close()
         finally:

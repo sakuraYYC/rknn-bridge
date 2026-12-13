@@ -141,6 +141,9 @@ def test_learning_is_private_opt_in_and_path_free(client, monkeypatch):
     assert client.call("learning/doctor", {})["queued"]
     assert started.wait(2)
     assert client.call("learning")["busy"]
+    progress = client.call("learning/activity")
+    assert set(progress) == {"busy", "activity", "last_import"}
+    assert progress["busy"] and progress["activity"]["phase"] == "doctor"
     client.call("learning/train", {}, expected=422)
     assert client.call("learning/cancel", {})["cancelling"]
     for _ in range(30):
@@ -149,6 +152,7 @@ def test_learning_is_private_opt_in_and_path_free(client, monkeypatch):
             break
         time.sleep(0.02)
     assert state["activity"]["status"] == "cancelled" and not state["versions"]
+    assert client.call("learning/activity")["activity"] == state["activity"]
 
 
 def test_learning_demo_is_local_and_supports_a_baseline_control(client):

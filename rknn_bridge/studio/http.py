@@ -151,6 +151,8 @@ class Handler(lab_server._Handler):
         match parts:
             case ["learning"]:
                 return self.server.learning.view()
+            case ["learning", "activity"]:
+                return self.server.learning.progress()
             case ["learning", "round", version]:
                 return self.server.learning.store.checked(version)
             case ["learning", "review", version, scope]:

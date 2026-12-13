@@ -51,6 +51,7 @@ const phases = {
 };
 const short = (id) => id.slice(0, 8);
 let polling = 0;
+let requestId = 0;
 
 function bars(test) {
   const { models, hits } = test.first_pair;
@@ -348,7 +349,7 @@ async function activate(selected, data, title, act) {
   );
 }
 
-function history(data, example, id, act) {
+function history(data, example, id, act, reviews) {
   const rows = example
     ? data.benchmark.map((evaluation, i) => ({ id: 'case-' + (i + 1), evaluation })).reverse()
     : data.versions;
@@ -367,13 +368,15 @@ function history(data, example, id, act) {
       (v.id === data.active ? ' · 使用中' : v.evaluation.passed ? ' · 通过' : ' · 已拒绝'),
   ]);
   const choose = select(options, selectedId, (id) => go('learning/' + id), { 'aria-label': target });
-  const part = div('learn-evidence');
+  // A round is immutable. Preserve its drill-down and pagination across background updates.
+  const existing = reviews.get(selectedId);
+  const part = existing?.part || div('learn-evidence');
   const groups = [
     ['overall', '累计复测'],
     ['fresh', '本轮新增'],
   ];
   if (number > 1) groups.push(['history', '分批对照']);
-  const switches = div('row learn-split');
+  const switches = existing?.switches || div('row learn-split');
   switches.dataset.learningVersion = selectedId;
   function show(name) {
     [...switches.children].forEach((el, i) =>
@@ -404,10 +407,13 @@ function history(data, example, id, act) {
     );
     part.append(open);
   }
-  for (const [k, label] of groups) switches.append(btn(label, () => show(k), 'outline'));
-  const section = id === selectedId ? app.route[2] : '';
-  const initial = number > 1 && ev.overall.passed && !ev.passed ? 'fresh' : 'overall';
-  show(groups.some(([key]) => key === section) ? section : initial);
+  if (!existing) {
+    reviews.set(selectedId, { part, switches });
+    for (const [k, label] of groups) switches.append(btn(label, () => show(k), 'outline'));
+    const section = id === selectedId ? app.route[2] : '';
+    const initial = number > 1 && ev.overall.passed && !ev.passed ? 'fresh' : 'overall';
+    show(groups.some(([key]) => key === section) ? section : initial);
+  }
   const actions = div('row');
   if (!example) {
     if (ev.passed && data.active !== selectedId && !data.busy) {
@@ -712,7 +718,30 @@ function readiness(d) {
   );
 }
 
-function config(d, act) {
+function inProgress(initial, act) {
+  const title = h('strong', {});
+  const count = span('', 'mono');
+  const bar = h('progress', { 'aria-label': '当前学习阶段' });
+  const cancel = btn('取消任务', () => act('cancel', {}), 'outline', 'end');
+  function update(details) {
+    const stopping = details.status === 'cancelling';
+    title.textContent = stopping ? '正在取消' : phases[details.phase] || '正在排队';
+    count.textContent = details.total > 1 ? details.completed + ' / ' + details.total : '';
+    bar.max = Math.max(details.total, 1);
+    if (details.total > 1) bar.value = details.completed;
+    else bar.removeAttribute('value');
+    cancel.hidden = stopping || details.phase === 'publish';
+    cancel.disabled = cancel.hidden;
+  }
+  update(initial);
+  return {
+    update,
+    cancel,
+    status: div('stack', h('div', { class: 'row between', role: 'status' }, title, count), bar),
+  };
+}
+
+function config(d, act, progress) {
   const start = btn('训练候选', () => act('train', {}), 'primary', 'play');
   start.disabled = !!(d.blocked || d.runtime_error);
   const details = d.activity;
@@ -739,24 +768,7 @@ function config(d, act) {
         metric('新复测组合', d.fresh.pairs, d.fresh.positive + ' 个正例 · ' + d.complete + ' 张完整图'),
       ),
       run
-        ? div(
-            'stack',
-            h(
-              'div',
-              { class: 'row between', role: 'status' },
-              h(
-                'strong',
-                {},
-                details.status === 'cancelling' ? '正在取消' : phases[details.phase] || '正在排队',
-              ),
-              details.total > 1 && span(details.completed + ' / ' + details.total, 'mono'),
-            ),
-            h('progress', {
-              'aria-label': '当前学习阶段',
-              max: Math.max(details.total, 1),
-              value: details.total > 1 ? details.completed : null,
-            }),
-          )
+        ? progress.status
         : [
             details.message && note(details.status === 'success' ? 'ok' : 'warn', details.message),
             details.scores &&
@@ -786,9 +798,7 @@ function config(d, act) {
       div(
         'row',
         run
-          ? details.phase !== 'publish' &&
-              details.status !== 'cancelling' &&
-              btn('取消任务', () => act('cancel', {}), 'outline', 'end')
+          ? progress.cancel
           : [
               start,
               btn('检测本机模型', () => act('doctor', {}), 'outline', 'chip'),
@@ -911,10 +921,12 @@ function liveEvidence(live) {
   );
 }
 
-export async function learning(rev, id, focus = false) {
+export async function learning(rev, id, focus = false, reviews = new Map()) {
   clearTimeout(polling);
+  const ticket = ++requestId;
+  const current = () => rev === app.revision && ticket === requestId;
   const d = await api('learning');
-  if (rev !== app.revision) return;
+  if (!current()) return;
   const active = d.versions.find((v) => v.id === d.active);
   const act = async (action, data, message) => {
     const value = await api('learning/' + action, data);
@@ -922,11 +934,13 @@ export async function learning(rev, id, focus = false) {
     if (value.added)
       toast('新增 ' + value.added.train + ' 个训练组合、' + value.added.check + ' 个复测组合');
     else if (message) toast(message);
-    await learning(rev, id);
+    await learning(rev, id, false, reviews);
   };
+  const progress = d.busy && inProgress(d.activity, act);
+  const notice = h('div', { role: 'status', hidden: true });
   const exampleOnly = !d.versions.length;
   const missing = id && !d.versions.some((v) => v.id === id) && !['case-1', 'case-2'].includes(id);
-  const examples = history(d, true, id, act);
+  const examples = history(d, true, id, act, reviews);
   render(
     head(
       '量化学习',
@@ -953,9 +967,10 @@ export async function learning(rev, id, focus = false) {
         ),
       summary(active || { evaluation: d.benchmark[0] }, !active),
       liveEvidence(d.live),
-      config(d, act),
+      notice,
+      config(d, act, progress),
       recent(d.recent),
-      !exampleOnly && history(d, false, id, act),
+      !exampleOnly && history(d, false, id, act, reviews),
       !d.busy && div('gain-columns', importPanel(d, act), automation(d, act)),
       exampleOnly ? examples : fold('查看内置两轮对照', examples, id?.startsWith('case-')),
     ),
@@ -966,8 +981,39 @@ export async function learning(rev, id, focus = false) {
     );
     select?.scrollIntoView({ block: 'center' });
   }
-  if (d.busy)
-    polling = setTimeout(() => {
-      if (rev === app.revision) learning(rev, id).catch(fail);
-    }, 1500);
+  if (!d.busy && !d.settings.collect) return;
+  const delay = d.busy ? 1500 : 5000;
+  async function poll() {
+    if (!current()) return;
+    try {
+      const state = await api('learning/activity');
+      if (!current()) return;
+      notice.hidden = true;
+      if (d.busy) {
+        if (!state.busy) return learning(rev, id, false, reviews).catch(fail);
+        progress.update(state.activity);
+      } else if (
+        state.busy ||
+        state.last_import?.at !== d.last_import?.at ||
+        state.activity.at !== d.activity.at
+      ) {
+        // Leave unfinished settings alone when a background search adds training data.
+        notice.hidden = false;
+        notice.replaceChildren(
+          div(
+            'row between',
+            txt(state.busy ? '后台学习已启动。' : '学习库有新进展。'),
+            btn('查看最新状态', () => learning(rev, id, false, reviews)),
+          ),
+        );
+        return;
+      }
+    } catch {
+      if (!current()) return;
+      notice.hidden = false;
+      notice.replaceChildren(note('warn', '暂时无法读取进度，正在重试。'));
+    }
+    polling = setTimeout(poll, delay);
+  }
+  polling = setTimeout(poll, delay);
 }
