@@ -136,8 +136,19 @@ def validate_study(data):
     if "patch_sha256" in data:
         _require(_sha256(data["patch_sha256"]), "补丁指纹格式无效。")
         fields += ("patch_sha256",)
-    return {**{k: data[k] for k in fields}, "trials": trials, "groups": groups,
-            "splits": clean_splits, "limits": limits, "confirmation": check, "strategy": strategy}
+    if "learning_inputs" in data:
+        inputs = data["learning_inputs"]
+        rows = clean_splits["validation"]["rows"]
+        _require(isinstance(inputs, list) and rows < len(inputs) <= min(8192, rows + clean_splits["calibration"]["rows"])
+                 and all(_sha256(key) for key in inputs) and inputs == sorted(set(inputs)),
+                 "校准及验证输入的逐行指纹无效。")
+        fields += ("learning_inputs",)
+    result = {**{k: data[k] for k in fields}, "trials": trials, "groups": groups,
+              "splits": clean_splits, "limits": limits, "confirmation": check, "strategy": strategy}
+    if "guidance" in data:
+        from .learning.guide import checked
+        result["guidance"] = checked(result, data["guidance"])
+    return result
 
 
 def decide(study, limits=None):

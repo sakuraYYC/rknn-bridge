@@ -31,6 +31,8 @@ def main(argv=None):
     commands.register(sub)
     from . import experiment_cli
     experiment_cli.register(sub)
+    from .learning import commands as learning_cli
+    learning_cli.register(sub)
     sub.add_parser("targets", help="显示芯片、SDK 和版本")
     lab = sub.add_parser("voice-lab", help="启动精度实验、录音对比、量化报告、知识库问答及本地 HTTP API")
     lab.add_argument("--port", type=int, default=8765, help="本机监听端口，0 表示自动分配")
@@ -113,6 +115,7 @@ def main(argv=None):
     tune.add_argument("--group", action="append", default=[], help="分支名或前缀*，可重复，省略时按 SDK 层名分组")
     tune.add_argument("--adapt", action="store_true", help="在搜索前强制运行受支持的图适配和浮点对照")
     tune.add_argument("--preprocess", type=Path, help="冻结 prepare-media 使用的前处理合同")
+    tune.add_argument("--learning-store", type=Path, help="使用该学习库已启用的 Qwen 适配器排序首个双组")
     tune.add_argument("--resize", action="store_true", help="允许拉伸验证与复核图片，校准须与 SDK 预处理一致")
     tune.add_argument("-o", "--output", type=Path, required=True, help="新的实验目录")
     review = sub.add_parser("review-study", help="离线复算混合精度实验，变更条件仅用于预览")
@@ -193,6 +196,8 @@ def main(argv=None):
             p.add_argument("--save-recipe", type=Path, metavar="FILE.json", help="保存可编辑、可复用的转换设置")
     args = parser.parse_args(argv)
     try:
+        if args.command == "learn":
+            return learning_cli.run(args)
         if getattr(args, "studio_command", False):
             return commands.run(args)
         if getattr(args, "experiment_command", False):
@@ -341,7 +346,7 @@ def main(argv=None):
                          budget=args.budget, max_bytes=args.max_bytes, max_fp16_groups=args.max_fp16_groups,
                          holdout=args.holdout, resize=args.resize, strategy=args.strategy,
                            holdout_labels=args.holdout_labels, max_new_errors=args.max_new_errors,
-                           adapt_graph=args.adapt, preprocess=args.preprocess)
+                           adapt_graph=args.adapt, preprocess=args.preprocess, learning_store=args.learning_store)
             print(f"实验记录 {args.output / 'study.json'}", file=sys.stderr)
             print(json.dumps(study["decision"], indent=2, ensure_ascii=False, allow_nan=False))
             return 0 if study["decision"]["recommended"] else 3

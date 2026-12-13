@@ -90,6 +90,83 @@ def client(tmp_path):
             thread.join(4)
 
 
+def test_learning_is_private_opt_in_and_path_free(client, monkeypatch):
+    from rknn_bridge.learning import runtime
+
+    monkeypatch.setenv("RKNN_QWEN_GGUF", "missing-local-weights")
+    start = client.call("learning")
+    assert not start["settings"]["collect"] and not start["active"] and start["runtime_error"]
+    assert not start["busy"] and start["train"]["graphs"] == 0
+    assert start["live"]["models"] == 28
+    assert start["requirements"]["fresh"]["pairs"]["missing"] == 24
+    detail = client.call("learning/review/case-2/fresh")
+    assert detail["comparison"]["previous"]["lost"] == 2 and detail["models"] == 28
+    client.call("learning/review/case-2/train", expected=422)
+    client.call("learning/review/case-3/overall", expected=422)
+    client.call(
+        "learning/bootstrap", {"stage": 1}, headers={"Content-Type": "application/json"}, expected=403
+    )
+    client.call("learning/import", {"jobs": ["../invalid"], "partition": "auto"}, expected=422)
+    client.call("learning/import", {"studies": ['{"x":1,"x":2}'], "partition": "auto"}, expected=422)
+    client.call("learning/switch", {"version": "a" * 24}, expected=422)
+    client.call("learning/doctor", {"path": "malicious"}, expected=422)
+    client.call("learning/retest", {"version": "../../x"}, expected=422)
+    client.call("learning/retest", {"version": "a" * 24, "engine": "custom"}, expected=422)
+    client.call("learning/train", {}, expected=422)
+    client.call("learning/cancel", {}, expected=422)
+    client.call("learning/settings", {"collect": False, "auto_train": True, "minimum": 9}, expected=422)
+    client.call("learning/settings", {"collect": True, "auto_train": False, "minimum": 8})
+    assert client.call("learning/bootstrap", {"stage": 1})["added"] == {"train": 175, "check": 175}
+    status = client.call("learning")
+    assert not status["blocked"] and not status["automatic"] and status["complete"] == 28
+    assert status["settings"]["collect"]
+    assert "missing-local-weights" not in json.dumps(status)
+    assert client.call("learning/bootstrap", {"stage": 1})["added"] == {"train": 0, "check": 0}
+    client.call("learning/train", {}, expected=422)
+    assert client.call("learning/switch", {"version": ""}) == {"active": ""}
+    started = threading.Event()
+    monkeypatch.setattr(runtime.Runtime, "locate", lambda: None)
+
+    def waiting(cancel):
+        started.set()
+        cancel.wait(3)
+        runtime.interrupted(cancel)
+
+    monkeypatch.setattr(runtime, "diagnose", waiting)
+    assert client.call("learning/doctor", {})["queued"]
+    assert started.wait(2)
+    assert client.call("learning")["busy"]
+    client.call("learning/train", {}, expected=422)
+    assert client.call("learning/cancel", {})["cancelling"]
+    for _ in range(30):
+        state = client.call("learning")
+        if not state["busy"]:
+            break
+        time.sleep(0.02)
+    assert state["activity"]["status"] == "cancelled" and not state["versions"]
+
+
+def test_learning_demo_is_local_and_supports_a_baseline_control(client):
+    from rknn_bridge.studio.settings import checked
+
+    item = client.call("demo", {"kind": "learning"})
+    assert item["demo"] == "learning" and item["samples"] == 48
+    project = client.call("projects/" + item["id"])
+    assert project["info"]["outputs"][0]["name"] == "scores"
+    assert {v["kind"] for v in project["samples"]} == {"tensor"}
+    config = {
+        "mode": "ptq",
+        "validation": 16,
+        "holdout": 8,
+        "max_fp16": 2,
+        "budget": 6,
+        "strategy": "sensitivity_only",
+        "rmse": {"scores": 0.02},
+    }
+    assert checked(project, "tune", config)[0]["strategy"] == "sensitivity_only"
+    assert client.call("learning")["recent"] == []
+
+
 def test_spatial_demo_and_benchmark_are_reproducible(client, tmp_path, monkeypatch):
     from rknn_bridge.studio import spatial
 

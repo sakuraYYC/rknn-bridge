@@ -18,6 +18,9 @@ rkllm-comparison.private.json
 field-batches/
 .rknn-library/
 .rknn-*/
+learning-data/
+**/learning/catalog.json
+**/learning/runs/
 local-knowledge/
 *.case.md
 rknn-answer-*.json

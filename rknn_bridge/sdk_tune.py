@@ -13,16 +13,47 @@ else:
     import worker
 
 
+def _priority(groups, trials, limits, default, folder=Path("/priority"), timeout=120):
+    """Exchange one immutable prefix and one reply with the host. No network or model mounts."""
+    try:
+        request = {"groups": groups, "limits": limits,
+                   "trials": [{k: v for k, v in t.items() if k != "metrics"} for t in trials]}
+        temporary = folder / "in" / "draft"
+        temporary.write_text(json.dumps(request, allow_nan=False), encoding="utf-8")
+        temporary.rename(temporary.with_name("prefix.json"))
+        response = folder / "out" / "reply.json"
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if response.is_file():
+                data = json.loads(response.read_text(encoding="utf-8"))
+                if data.get("status") == "fallback":
+                    return default, "answered"
+                pair = data.get("chosen")
+                if (data.get("default") == default and isinstance(pair, list) and len(pair) == 2
+                        and all(type(i) is int for i in pair) and 0 <= pair[0] < pair[1] < len(groups)
+                        and all("error" not in trials[i + 1] for i in pair)):
+                    return pair, "answered"
+                return default, "invalid"
+            time.sleep(0.08)
+    except (OSError, AttributeError, TypeError, ValueError):
+        return default, "invalid"
+    return default, "timeout"
+
+
 def run_search(job, config, sdk_class, scratch, staged):
     prepared = worker.hybrid_files(job["family"], scratch)
     spec = job["search"]
     groups = search.group_layers(prepared[-1], spec["groups"], worker.resolve_layers)
     trials = []
     best = None
+    priority = None
     for number in range(spec["attempts"]):
         indices = search.next_groups(len(groups), trials, spec["limits"], spec.get("strategy", "sensitivity"))
         if indices is None:
             break
+        if (job.get("allow_priority") and 3 <= len(groups) <= 8 and number == len(groups) + 1
+                and len(indices) == 2 and spec.get("strategy", "sensitivity") == "sensitivity"):
+            indices, priority = _priority(groups, trials, spec["limits"], indices)
         trial = {"id": f"T{number:02d}", "groups": indices}
         print(f"[rknn-bridge] {trial['id']} / {spec['attempts']} groups={indices}", flush=True)
         started = time.perf_counter()
@@ -57,4 +88,6 @@ def run_search(job, config, sdk_class, scratch, staged):
                     # Only the leader survives the per-trial temporary directory.
                     shutil.copyfile(artifact, Path(job["output"]).with_suffix(".rknn"))
     result = {"groups": groups, "trials": trials, "selected": best and best["id"]}
+    if priority:
+        result["priority"] = priority
     staged.write_text(json.dumps(result, allow_nan=False), encoding="utf-8")

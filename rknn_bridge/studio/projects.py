@@ -153,7 +153,12 @@ def add_sample(folder, project, filename, stream, size):
 
 
 def create_project(projects, filename=None, stream=None, size=None, *, demo=False):
-    if demo == "audio":
+    if demo == "learning":
+        from ..learning.demo import demo as build_demo
+
+        raw, signals = build_demo()
+        filename, stream, size = "三分支排序 · 量化学习.onnx", BytesIO(raw), len(raw)
+    elif demo == "audio":
         from ..voice_demo import create_voice_demo
 
         with tempfile.TemporaryDirectory() as scratch:
@@ -204,7 +209,7 @@ def create_project(projects, filename=None, stream=None, size=None, *, demo=Fals
             "samples": [],
             "demo": demo,
         }
-        if demo == "audio":
+        if demo in ("audio", "learning"):
             for source, payload in signals:
                 add_sample(folder, project, source, BytesIO(payload), len(payload))
         elif demo:

@@ -1,12 +1,12 @@
-# RKNN Bridge · Studio 0.9.0
+# RKNN Bridge · Studio 0.10.0
 
 把 ONNX 拖进本地工作台，选目标芯片，核对输入与样本，生成 RKNN。需要量化时，可以按分支保留高精度，或给出每个输出的误差上限和编译次数，让程序搜索。工作台把候选、留出集复核、板端回读和实测时延放在同一条任务记录里。
 
-[工作台指南](docs/studio.md) · [Windows 免安装包](docs/windows-demo.md) · [三分钟演示](docs/showcase.md) · [RK3588 部署与回灌](docs/edge-workflow.md) · [本地 Qwen](docs/offline-qa.md) · [RKLLM 验收](docs/rkllm.md) · [搜索算法](docs/precision-search.md)
+[工作台指南](docs/studio.md) · [量化学习](docs/learning.md) · [Windows 免安装包](docs/windows-demo.md) · [三分钟演示](docs/showcase.md) · [RK3588 部署与回灌](docs/edge-workflow.md) · [本地 Qwen](docs/offline-qa.md) · [RKLLM 验收](docs/rkllm.md) · [搜索算法](docs/precision-search.md)
 
 ## 先试用，再接开发板
 
-**Windows x64**　打开 [GitHub Actions 的 Host tests](https://github.com/sakuraYYC/rknn-bridge/actions/workflows/tests.yml)，选择 main 上成功的 0.9.0 构建，在 Artifacts 下载 `rknn-bridge-windows-x64`。解开外层压缩包，核对内层 ZIP 的 SHA-256，完整解压，再双击 `rknn-bridge.exe`。使用构建产物需要登录 GitHub。旧版 Releases 与 main 功能有差异。
+**Windows x64**　打开 [GitHub Actions 的 Host tests](https://github.com/sakuraYYC/rknn-bridge/actions/workflows/tests.yml)，选择 main 上成功的 0.10.0 构建，在 Artifacts 下载 `rknn-bridge-windows-x64`。解开外层压缩包，核对内层 ZIP 的 SHA-256，完整解压，再双击 `rknn-bridge.exe`。使用构建产物需要登录 GitHub。旧版 Releases 与 main 功能有差异。
 
 **Windows / Linux 源码安装**　使用 Python 3.10 或以上，在仓库根目录运行。
 
@@ -22,6 +22,7 @@ python -m rknn_bridge studio --open
 | 想做什么 | 从哪里开始 | 需要准备 |
 | --- | --- | --- |
 | 复盘一次失败的量化 | [手写数字实验](http://127.0.0.1:8766/lab#records/mnist)，定位新增错例 | 只需工作台 |
+| 让 Qwen 从量化实验中学习 | [量化学习](http://127.0.0.1:8766/#learning) → 对照两轮 → 创建三分支示例 | 回放无需 GPU，训练另备本地权重和 llama-server |
 | 编译自己的模型 | 「运行环境」检查镜像，选择目标芯片，例如 `rknn-bridge doctor --prepare rk3588` | 本机 Linux Docker 引擎，首次构建需要联网 |
 | 比较混合精度方案 | 「图像双分支」→「搜索与复核」→ 对照四种候选 | Toolkit2 镜像，三个互斥的数据集 |
 | 验证交付与时延 | [实机回放](http://127.0.0.1:8766/#showcase) · [大张量复测](http://127.0.0.1:8766/#showcase/spatial) · [同芯调度](http://127.0.0.1:8766/#schedules/case) | 历史记录可离线查看，测自己的模型需设备 |
@@ -29,6 +30,14 @@ python -m rknn_bridge studio --open
 | 核对小语言模型量化 | [语言模型验收](http://127.0.0.1:8766/lab#records/qwen-confirmation) → 逐题移除 → 两批合并试算 | 内置 PC 记录可离线复算，重编需独立 RKLLM 镜像与权重 |
 
 **一次可复查的性能优化**　在 Orange Pi 5 Plus 的 RK3588 上，用同一份 512 × 512 双输出合成模型，对 C++ 运行器改动前后做 4 组交替测试。把逐元素构造错误提示改为每个张量检查一次，保留逐值有限性校验。两版各测 1,024 次，P95 从 **53.23 ms 降到 39.34 ms**。8 张图的 4,177,952 个输出值逐位一致。测量涵盖输入布局转换、推理和取回输出，不含采集、解码和日志编码。[复测方法](docs/studio.md#大张量实测) · [逐次计时](rknn_bridge/studio/case/spatial-replay.csv) · [独立重编验收](rknn_bridge/studio/case/spatial-verified.json)
+
+## 用量化数据训练本地 Qwen
+
+如果所有单组都测完后只够再编译一次，先试哪两个分支？工作台用 PTQ、单组误差和算子摘要做输入，用双组实测结果打标签。冻结 Qwen3 8B 底座，训练输出层 LoRA，再用独立数据和真实加载的候选重新比较。可以自动收集和训练，新版本通过验收后由用户启用，随时可以回退。
+
+在 28 个新的合成 ONNX 图上，两种策略各编译 168 次。首轮适配器首次命中高收益组合 **14/28**，原策略 **5/28**。预算内最低 RMSE 有 18 个改善、7 个持平、3 个变差。短时复用推理进程后，这批任务仍比原策略多用约 29 秒。这里测的是 Toolkit2 2.5.0 模拟器里的分支选择，不代表分类精度或板端提速。
+
+运行 `rknn-bridge learn demo` 即可重算[两轮升级与拒绝记录](rknn_bridge/learning/case/benchmark.json)和[实编对照](rknn_bridge/learning/case/prospective.json)，无需下载模型。用 `rknn-bridge learn review case-2 --fresh` 追到第二轮失去命中的两张图。[如何持续训练并检查退化](docs/learning.md)
 
 ## 准确率相同，能否交付
 

@@ -103,7 +103,7 @@ def summarize(task, result):
         "version": plan["version"],
         "initial_mode": plan["quant_mode"],
         "inputs": [_port(port) for port in plan["inputs"]],
-        "example_model": demo if demo in ("image", "audio", "spatial") else None,
+        "example_model": demo if demo in ("image", "audio", "spatial", "learning") else None,
         "model_sha256": result["model_sha256"],
         "config_sha256": result["config_sha256"],
         "limits": {"rmse": cfg["rmse"]},
@@ -199,6 +199,13 @@ def summarize(task, result):
                 for trial in study["trials"]
             ],
         }
+        if "guidance" in study:
+            from ..learning.guide import outcome
+
+            advice = outcome(study)
+            data["search"]["guidance"] = {
+                k: v for k, v in advice.items() if k not in ("scores", "input_sha256")
+            }
     return data
 
 
@@ -272,6 +279,18 @@ def _search(data):
         scope += f"高精度组数上限 {_e(caps['fp16_groups'])}。"
     if caps["bytes"] is not None:
         scope += f"模型不超过 {_e(caps['bytes'])} 字节。"
+    if advice := s.get("guidance"):
+        if advice["status"] == "fallback":
+            scope += f"{_e(advice['message'])}，沿用原搜索顺序。"
+        else:
+            before, after = (" + ".join(str(i) for i in advice[key]) for key in ("default", "chosen"))
+            scope += (f"Qwen 版本 {_e(advice['version'][:8])} 在 {_e(advice['trial'])} 排序。"
+                      f"敏感度首选组号 {before}，实测组号 {after}。")
+            if advice["gain"] is None:
+                scope += "本次未得到双组误差。"
+            else:
+                scope += (f"相对 PTQ 和两个单组最优值的误差降幅 {advice['gain']:.2%}，"
+                          f"{'命中' if advice['benefit'] else '未命中'} 20% 目标。")
     return f"<h2>混合精度搜索</h2><p>{scope}初筛使用验证集。</p>" + _table(
         ("方案", "高精度组", "字节", "验证 RMSE", "结果"), items
     )

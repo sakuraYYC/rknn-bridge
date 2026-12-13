@@ -80,6 +80,10 @@ def worker_result(plan, samples, parent, filename, *, validation_dir=None):
         shares = [(plan["model"], "/input/model.onnx", "ro"),
                   (PACKAGE / "worker.py", "/bridge/worker.py", "ro"),
                   (job_dir, "/job", "ro"), (result_dir, "/out", "rw")]
+        priority = job.pop("_priority", None)
+        if priority is not None and plan.get("operation") == "tune":
+            shares.extend([(priority / "in", "/priority/in", "rw"), (priority / "out", "/priority/out", "ro")])
+            job["allow_priority"] = True
         if validation_dir is not None:
             if "partition" in plan:
                 for component in ("full.onnx", "tail.onnx"):

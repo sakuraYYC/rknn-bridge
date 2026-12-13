@@ -201,7 +201,7 @@ def checked(project, action, raw, *, draft_kind=None):
         numeric(value, name)
     if (
         type(c["adapt"]) is not bool
-        or c["strategy"] not in STRATEGIES
+        or c["strategy"] not in (*STRATEGIES, "sensitivity_only")
         or not 3 <= c["budget"] <= MAX_BUDGET
     ):
         raise ValueError(f"请检查图适配、搜索策略和预算，编译预算可选 3 到 {MAX_BUDGET}。")

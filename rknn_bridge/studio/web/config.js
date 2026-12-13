@@ -46,6 +46,7 @@ export const store = (p, d) => {
 export function defaults(p) {
   const image = p.demo === true || p.demo === 'spatial',
     audio = p.demo === 'audio',
+    learning = p.demo === 'learning',
     port = p.info.inputs[0];
   const channel = port.shape?.[port.layout === 'NHWC' ? 3 : 1];
   const limits =
@@ -53,8 +54,8 @@ export function defaults(p) {
       ? { 'luma/result': 0.1, edges: 7 }
       : image
         ? { 'luma/result': 0.05, edges: 5 }
-        : audio
-          ? { [p.info.outputs[0].name]: 0.01 }
+        : audio || learning
+          ? { [p.info.outputs[0].name]: learning ? 0.02 : 0.01 }
           : {};
   return {
     target: 'rk3588',
@@ -62,10 +63,10 @@ export function defaults(p) {
     dtype: '',
     algorithm: '',
     granularity: '',
-    action: image ? 'tune' : audio ? 'evaluate' : 'plan',
+    action: image || learning ? 'tune' : audio ? 'evaluate' : 'plan',
     limit: 0,
-    validation: image ? 8 : audio ? 2 : 0,
-    holdout: image ? 8 : audio ? 2 : 0,
+    validation: learning ? 16 : image ? 8 : audio ? 2 : 0,
+    holdout: image || learning ? 8 : audio ? 2 : 0,
     seed: 2026,
     mean: '',
     std: '',
@@ -85,7 +86,7 @@ export function defaults(p) {
     budget: 6,
     strategy: 'sensitivity',
     groups: '',
-    max_fp16: '',
+    max_fp16: learning ? '2' : '',
     max_bytes: '',
     adapt: false,
     fixed: null,
@@ -608,7 +609,69 @@ function goal(p, d, update) {
     ),
   );
 }
-function limits(p, d) {
+function fullBudget(p, d, update) {
+  const groups = lines(d.groups).length;
+  if (groups && (groups < 3 || groups > 8)) {
+    throw Error('学习排序需要 3–8 个候选分组。请先调整搜索范围。');
+  }
+  let n = groups || (p.demo === 'learning' ? 3 : 0);
+  const summary = div('stack');
+  const choices = [['', '请选择预计分组数'], ...Array.from({ length: 6 }, (_, i) => String(i + 3))];
+  const input = select(choices, n ? String(n) : '', (v) => {
+    n = Number(v);
+    paint();
+  });
+  input.disabled = !!groups;
+  const count = () => (n * (n - 1)) / 2;
+  const needed = () => 1 + n + count() + 1;
+  function paint() {
+    if (!n) {
+      summary.replaceChildren(txt('自动分组要在首次编译时才能确定。请按真实分组数估算，或先指定候选前缀。'));
+      return;
+    }
+    summary.replaceChildren(
+      h('h3', {}, '完整对照最多需要 ' + needed() + ' 次编译'),
+      txt(
+        '1 次 PTQ、' +
+          n +
+          ' 次单组、' +
+          count() +
+          ' 次双组，另留 1 次独立复核。首个双组需要至少 ' +
+          (n + 3) +
+          ' 次预算。',
+      ),
+      txt(
+        '草稿将设置为 ' +
+          needed() +
+          ' 次预算，最多 2 个 FP16 组，按敏感度收集对照。若实际分组数不同或有编译失败，可能无法收齐所有组合。',
+      ),
+    );
+  }
+  paint();
+  modal(
+    '估算完整对照预算',
+    div(
+      'stack',
+      field('候选分组数', input),
+      summary,
+      txt(
+        '只更新当前项目的设置草稿，不启动任务。完成的搜索可在「量化学习」中导入，已启用采集时自动加入。',
+        'hint',
+      ),
+    ),
+    '应用到草稿',
+    () => {
+      if (!n) throw Error('请先选择预计分组数。');
+      d.budget = needed();
+      d.max_fp16 = '2';
+      d.strategy = 'sensitivity_only';
+      update();
+      toast('已预留 ' + needed() + ' 次编译预算');
+    },
+  );
+}
+
+function limits(p, d, update) {
   const tuning = d.action === 'tune';
   const fields = p.info.outputs.map((port) =>
     field(
@@ -664,7 +727,8 @@ function limits(p, d) {
             '搜索策略',
             select(
               [
-                ['sensitivity', '按敏感度搜索'],
+                ['sensitivity', '敏感度搜索 · 可用时启用 Qwen'],
+                ['sensitivity_only', '仅按敏感度搜索（对照）'],
                 ['greedy', '贪心搜索'],
               ],
               d.strategy,
@@ -673,7 +737,14 @@ function limits(p, d) {
                 store(p, d);
               },
             ),
+            '量化学习仅在已启用版本、3–8 组且预算足够时参与首个双组排序。',
           ),
+        ),
+      tuning &&
+        d.target === 'rk3588' &&
+        div(
+          'row',
+          btn('估算完整对照预算', () => fullBudget(p, d, update), 'outline small', 'layers'),
         ),
       tuning &&
         fold(
@@ -750,7 +821,7 @@ export function configure(p, d, update) {
     modeBlock(p, d, update),
     d.mode === 'hybrid' && layerBlock(p, d),
     goal(p, d, update),
-    ['evaluate', 'tune'].includes(d.action) && limits(p, d),
+    ['evaluate', 'tune'].includes(d.action) && limits(p, d, update),
     div(
       'row between',
       btn(

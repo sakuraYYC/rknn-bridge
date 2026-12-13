@@ -38,6 +38,8 @@ class _Split:
 
 def _check_splits(plan, calibration, splits, resize):
     seen = set(tensor_keys(calibration, plan["inputs"], resize))
+    calibration_keys = seen.copy()
+    fingerprints = None
     for name, split in splits.items():
         keys = set(tensor_keys(split.tensors, plan["inputs"], resize, prepared=True))
         if seen.intersection(keys):
@@ -45,6 +47,11 @@ def _check_splits(plan, calibration, splits, resize):
         if len(keys) != len(split.rows):
             raise ValueError(f"{name} 存在重复的输入张量，请去重后再运行。")
         seen.update(keys)
+        if name == "validation" and len(calibration_keys) + len(keys) <= 8192:
+            # Capture calibration and validation only. Never include deployment
+            # holdout samples, even as hashes, in the learning corpus.
+            fingerprints = sorted(key.hex() for key in calibration_keys | keys)
+    return fingerprints
 
 
 def _artifact(report_path, destination, expected=None):
@@ -92,15 +99,24 @@ def _portable_report(report, directory):
     return report
 
 
-def _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys, staging, output, labels=None):
+def _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys, staging, output,
+                labels=None, priority=None):
     validation = splits["validation"]
     folder = root / "selection"
     write_manifest(folder, validation.tensors)
     model = staging / "recommended.rknn"
     # Only the selection split is mounted here. The search cannot read holdout tensors.
-    with worker_result(dict(plan, operation="tune", search=spec), calibration, None, "study.json",
-                       validation_dir=folder) as path:
+    request = dict(plan, operation="tune", search=spec)
+    if priority is not None:
+        from .learning import guide
+        if guide.activated(plan, spec, priority):
+            request["_priority"] = priority
+    with worker_result(request, calibration, None, "study.json", validation_dir=folder) as path:
         raw = json.loads(path.read_text(encoding="utf-8"))
+        if priority is not None:
+            study["guidance"] = guide.finish(priority, raw) if "_priority" in request else {
+                "status": "fallback", "reason": "unsupported" if spec["strategy"] != "sensitivity" or
+                plan["target"] != "rk3588" or plan["version"] != "2.5.0" else "no_choice"}
         study["groups"] = raw["groups"]
         chosen, candidate, baseline, selected = _save_trials(
             raw, study, validation, plan, dataset, cal_keys, staging, output)
@@ -162,7 +178,8 @@ def _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys,
 
 def tune(recipe, validation, output, *, max_rmse, groups=(), budget=8, max_bytes=None,
          max_fp16_groups=None, holdout=None, resize=False, strategy="sensitivity",
-         holdout_labels=None, max_new_errors=None, adapt_graph=False, preprocess=None):
+         holdout_labels=None, max_new_errors=None, adapt_graph=False, preprocess=None,
+         learning_store=None, learning_pool=None):
     output = Path(output).absolute()
     if os.path.lexists(output):
         raise FileExistsError(f"输出目录已存在，请指定新目录：{output}")
@@ -226,7 +243,9 @@ def tune(recipe, validation, output, *, max_rmse, groups=(), budget=8, max_bytes
         splits = {"validation": _Split.prepare(plan, validation, root / "selection", resize)}
         if holdout is not None:
             splits["holdout"] = _Split.prepare(plan, holdout, root / "unseen", resize)
-        _check_splits(plan, calibration, splits, resize)
+        fingerprints = _check_splits(plan, calibration, splits, resize)
+        if fingerprints:
+            study["learning_inputs"] = fingerprints
         if "patch_sha256" in plan:
             from .graph_patch import check_patch
             check_patch(plan, tensors=splits["validation"].tensors)
@@ -240,8 +259,12 @@ def tune(recipe, validation, output, *, max_rmse, groups=(), budget=8, max_bytes
                 if file_digest(staging / "patch.json") != study["patch_sha256"]:
                     raise ValueError("补丁在准备搜索期间发生变化。")
             try:
-                study = _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys,
-                                    staging, output, labels)
+                from .learning.guide import listen
+                # In Studio the parent process owns the local engine, even if this worker is stopped.
+                supervised = os.environ.get("RKNN_STUDIO_PRIORITY") if os.environ.get("RKNN_STUDIO_SUPERVISED") else None
+                with listen(None if supervised else learning_store, root, learning_pool) as priority:
+                    study = _experiment(plan, calibration, dataset, splits, root, spec, study, cal_keys,
+                                        staging, output, labels, Path(supervised) if supervised else priority)
             except GraphImportError:
                 if not plan.get("preflight") or "patch_sha256" in plan or "partition" in plan:
                     raise
@@ -251,7 +274,8 @@ def tune(recipe, validation, output, *, max_rmse, groups=(), budget=8, max_bytes
                 return tune(patched / "adapted.json", validation, output, max_rmse=max_rmse,
                             groups=groups, budget=budget, max_bytes=max_bytes, max_fp16_groups=max_fp16_groups,
                             holdout=holdout, resize=resize, strategy=strategy, holdout_labels=holdout_labels,
-                            max_new_errors=max_new_errors, preprocess=preprocess)
+                            max_new_errors=max_new_errors, preprocess=preprocess, learning_store=learning_store,
+                            learning_pool=learning_pool)
             if "patch_sha256" in plan and file_digest(Path(plan["model"]).with_name("patch.json")) != plan["patch_sha256"]:
                 raise ValueError("补丁在实验期间发生变化，已取消发布结果。")
             if (file_digest(plan["model"]) != model_hash or

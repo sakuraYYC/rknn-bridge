@@ -489,6 +489,39 @@ function patchResult(p, id) {
     tag('已核对', 'ok'),
   );
 }
+function priority(r) {
+  const g = r.guidance;
+  if (!g) return null;
+  if (g.status === 'fallback') return note('info', g.message + '，使用原搜索顺序。');
+  const names = (ids) => ids.map((i) => r.group_names[i]).join(' + ');
+  const result =
+    g.gain == null
+      ? '该次编译未得到有效结果'
+      : '最差相对 RMSE ' +
+        (g.gain >= 0 ? '降低 ' : '升高 ') +
+        pct(Math.abs(g.gain)) +
+        (g.benefit ? '，命中 ≥ 20% 的目标' : '，未达 20% 目标');
+  return div(
+    'priority-note stack',
+    div(
+      'row between',
+      h('strong', {}, 'Qwen 选择的首个双组 · ' + g.trial),
+      link('#learning/' + g.version, '查看版本 ' + g.version.slice(0, 8), 'text-link', 'arrow'),
+    ),
+    txt('敏感度首选 ' + names(g.default) + '，实际编译 ' + names(g.chosen) + '。'),
+    txt('相对 PTQ 和两个单组中的最佳值，' + result + '。'),
+    fold(
+      '查看每对分支的排序分数',
+      grid(
+        ['分支组合', 'A 与 B 的 logit 差'],
+        g.scores
+          .slice()
+          .sort((a, b) => b.logit - a.logit)
+          .map((item) => [names(item.pair), fmt(item.logit)]),
+      ),
+    ),
+  );
+}
 function searchResult(r, j) {
   const s = r.decision;
   const candidates = r.candidates?.map((t) => [
@@ -516,6 +549,7 @@ function searchResult(r, j) {
         metric('Pareto 方案', s.frontier.length),
         metric('最终推荐', s.recommended || '无'),
       ),
+      priority(r),
       candidates && grid(['方案', '高精度分支', '大小', '验证 RMSE', '状态'], candidates),
       txt('筛选依据为验证集。最终推荐还要通过独立重新编译与留出复核。', 'hint'),
     ),

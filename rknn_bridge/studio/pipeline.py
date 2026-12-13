@@ -105,7 +105,7 @@ def _tune(recipe, path, dest, config, progress):
         max_rmse=_rmse(config),
         holdout=path / "holdout.txt",
         groups=config["groups"],
-        strategy=config["strategy"],
+        strategy="sensitivity" if config["strategy"] == "sensitivity_only" else config["strategy"],
         max_bytes=config["max_bytes"],
         max_fp16_groups=config["max_fp16"],
         budget=config["budget"],
@@ -124,6 +124,9 @@ def _tune(recipe, path, dest, config, progress):
         "attempts": len(study["trials"]) + int(bool(study["confirmation"])),
     }
     shutil.copyfile(experiment / "study.json", dest / "study.json")
+    if "guidance" in study:
+        from ..learning.guide import outcome
+        result["guidance"] = outcome(study)
     patched = "patch_sha256" in study
     if patched:
         patch = experiment.with_name("experiment.adapt")

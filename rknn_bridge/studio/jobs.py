@@ -129,6 +129,8 @@ class Jobs:
         self.pending = queue.Queue()
         self.live = (None, "")
         self.closing = False
+        self.learning_events = None
+        self.priority_pool = None
         self.unreadable = 0
         for project in projects.iterdir():
             if not ID.fullmatch(project.name):
@@ -329,6 +331,9 @@ class Jobs:
                             done=now(),
                             **_snapshot(task, result),
                         )
+                        events = self.learning_events
+                        if events is not None and item["action"] == "tune":
+                            events.put_nowait(("collect", jid))
             except Exception as exc:
                 # One unreadable run must not starve the remaining queue.
                 with self.lock:
@@ -345,8 +350,14 @@ class Jobs:
                             pass
 
     def _run(self, task, item):
+        from ..learning import guide, store
+
         jid = item["id"]
-        with tempfile.TemporaryDirectory(dir=task, prefix=".worker-") as temp:
+        learning = None
+        if item["action"] == "tune" and state(task, "job")["config"]["strategy"] == "sensitivity":
+            learning = store.home(self.projects.parent)
+        with (tempfile.TemporaryDirectory(dir=task, prefix=".worker-") as temp,
+              guide.listen(learning, temp, self.priority_pool) as channel):
             env = dict(
                 os.environ,
                 RKNN_STUDIO_SUPERVISED=jid,
@@ -356,6 +367,9 @@ class Jobs:
                 PYTHONUTF8="1",
                 PYTHONUNBUFFERED="1",
             )
+            env.pop("RKNN_STUDIO_PRIORITY", None)
+            if channel:
+                env["RKNN_STUDIO_PRIORITY"] = str(channel)
             with subprocess.Popen(
                 _command(self.projects, item["project"], jid),
                 env=env,

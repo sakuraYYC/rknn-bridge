@@ -67,6 +67,18 @@ def is_local(entry):
 
 
 def chat(model, system, prompt, schema=None):
+    from .learning import handoff
+    if not handoff.shared():
+        return _chat(model, system, prompt, schema)
+    if not handoff.SLOT.acquire(blocking=False):
+        raise ModelUnavailable("本机显存正在用于量化学习，暂时由本地规则回答。")
+    try:
+        return _chat(model, system, prompt, schema)
+    finally:
+        handoff.SLOT.release()
+
+
+def _chat(model, system, prompt, schema=None):
     if re.search(r"(^|[:./_-])cloud(?:$|[:./_-])", model, re.IGNORECASE):
         raise ModelUnavailable("离线工作台不使用 cloud 模型，请指定已下载的本地模型。")
     # An alias can point at a remote model or change after the picker test.

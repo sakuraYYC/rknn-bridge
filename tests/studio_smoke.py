@@ -102,6 +102,8 @@ def exercise(url, executable, temp, sdk, require_probe):
         "trace.js",
         "showcase.js",
         "studio.css",
+        "learning.js",
+        "learning.css",
         "silicon.svg",
         "mark.svg",
     ):
@@ -118,6 +120,9 @@ def exercise(url, executable, temp, sdk, require_probe):
     replay = api("schedules/case/ask", {"question": "同核与分核交替复测有什么差异？"})
     assert "28/3200" in replay["proof"]["answer"]
     assert json.loads(run("doctor", "--json"))["version"] == home["version"]
+    contrast = api("learning")
+    assert contrast["benchmark"][0]["passed"] and not contrast["benchmark"][1]["passed"]
+    assert json.loads(run("learn", "demo"))["live"] == contrast["live"]
     project = api("demo", {"kind": "image"})
     assert project["samples"] == 32
     route = "projects/" + project["id"]

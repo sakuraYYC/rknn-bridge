@@ -11,6 +11,7 @@ from .edge import details
 from .trial_review import TRIAL_ID, compare_trials
 
 TOOLS = {
+    "priority": "仅用于问 Qwen 学习版或 LoRA 首次选择的双分支、是否命中及其实际收益",
     "decision": "是否达标、推荐或超限原因、编译次数与预算、该如何继续",
     "recipe": "输入预处理、图像缩放、颜色顺序、归一化、输入布局、目标芯片、工具包",
     "patch": "图适配或补丁，改写了哪些节点，改写前后 ONNX 的浮点漂移",
@@ -28,6 +29,7 @@ TOOLS = {
     "unknown": "与本次实验无关或缺少相应工具",
 }
 METHODS = {
+    "priority": "本机量化学习与首次双分支排序",
     "baseline": "验证集上的 CPU 浮点试跑",
     "splits": "分开校准、选优和验收",
     "holdout": "分开校准、选优和验收",
@@ -121,6 +123,7 @@ FIELD = r"回灌|现场|新样本|新数据|这批|批次|分布偏移|续搜|B-
 def _rules(q):
     ops = []
     for pattern, op in (
+        (r"量化学习|学习版|首(?:个|次)双(?:分支|组)|适配器|LoRA|(?:Qwen|大模型).{0,16}(?:选|排序|分支|命中|优先|建议)", "priority"),
         (r"速度|时延|延迟|吞吐|帧率|耗时|fps|p(?:95|50|99)|多快|每秒|多少毫秒|latency", "speed"),
         (FIELD, "field"),
         (r"板端|板上|设备|上板|实机|端口|驱动|部署|交付|回读|装配|runtime", "device"),
@@ -142,7 +145,9 @@ def _rules(q):
         (r"前处理|预处理|归一化|通道|布局|颜色|缩放|芯片|工具包|NCHW|NHWC|输入", "recipe"),
         (r"通过|达标|拒绝|失败|超限|推荐|误差|限值|门限|结果|下一步|RMSE|量化|编译|预算", "decision"),
     ):
-        if op == "interaction" and "one_group" in ops:
+        if op == "interaction" and ("one_group" in ops or "priority" in ops):
+            continue
+        if op == "patch" and "priority" in ops and not re.search("改写|补丁|图适配",q):
             continue
         if op == "trials" and "ptq_size" in ops and not re.search(TRIAL_ID, q, re.I):
             continue
@@ -174,7 +179,7 @@ def choose(question, model, *, baseline=False):
             choice["tools"] = ["decision"] + [op for op in choice["tools"] if op != "unknown"][:2]
             choice["guard"] = "baseline"
     # Never substitute an aggregate verdict for explicitly scoped measurements.
-    required = [k for k in ("speed", "field", "trials") if k in rules]
+    required = [k for k in ("priority", "speed", "field", "trials") if k in rules]
     # The two counterfactuals answer different questions. Never swap limits.
     limits = {"ptq_size", "one_group"}
     if len(limits.intersection(rules)) == 1:
@@ -397,6 +402,25 @@ def _recipe(result, cfg):
 
 
 def _answer(op, question, kb, result, cfg, edge, study):
+    if op == "priority":
+        if not study or "guidance" not in study:
+            return "本次实验没有量化学习的排序记录，无法推断模型选择或收益。"
+        from ..learning.guide import outcome
+
+        measured = outcome(study)
+        if measured["status"] == "fallback":
+            return measured["message"] + "，本次沿用原搜索顺序。"
+        names = [group["name"] for group in study["groups"]]
+        default = " + ".join(names[i] for i in measured["default"])
+        chosen = " + ".join(names[i] for i in measured["chosen"])
+        detail = (f"Qwen 适配器 {measured['version'][:8]} 只调整首个双组。"
+                  f"敏感度策略首选 {default}，实际在 {measured['trial']} 尝试 {chosen}。")
+        if measured["gain"] is None:
+            return detail + "编译失败，没有可用于判断收益的测量。"
+        change = "下降" if measured["gain"] >= 0 else "上升"
+        verdict = "达到" if measured["benefit"] else "未达到"
+        return (detail + f"相对 PTQ 和两个单组的最优值，最差相对 RMSE {change} "
+                f"{abs(measured['gain']):.2%}，{verdict} 20% 目标。这项指标不决定最终验收。")
     if "baseline" in result and op == "errors":
         return _baseline(result) + "没有量化预测，无法判断新增错误。"
     if op == "field":
@@ -497,6 +521,10 @@ def checked_records(task, result):
             raise ValueError("浮点试跑报告与任务不一致。")
     if result["action"] == "tune":
         study = validate_study(read_json(artifact_path(task, result, "study.json")))
+        if "guidance" in study or "guidance" in result:
+            from ..learning.guide import outcome
+            if "guidance" not in study or canonical_digest(result.get("guidance")) != canonical_digest(outcome(study)):
+                raise ValueError("学习排序及首次收益与原始实验不一致。")
         if "patch_sha256" in study or "patch" in result:
             from ..graph_patch import study_patch
 

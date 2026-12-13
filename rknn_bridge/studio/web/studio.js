@@ -36,6 +36,7 @@ import { projectPage } from './project.js';
 import { jobsPage, tick, detailPage, comparePage } from './results.js';
 import { showcase, spatial } from './showcase.js';
 import { schedules } from './fleet.js';
+import { learning } from './learning.js';
 
 const labels = {
   home: '模型项目',
@@ -45,6 +46,7 @@ const labels = {
   help: '使用指南',
   showcase: '实机回放',
   schedules: '同芯调度',
+  learning: '量化学习',
 };
 const tools = [
   ['records/mnist', '实验库', 'book'],
@@ -97,6 +99,7 @@ function sidebar() {
       span('工作空间', 'nav-title'),
       nav('home', 'home'),
       nav('jobs', 'tasks', jobs),
+      nav('learning', 'spark'),
       nav('schedules', 'layers'),
       nav('environment', 'chip'),
       nav('archive', 'archive', app.home.archive.length),
@@ -751,6 +754,7 @@ async function route() {
     else if (name === 'showcase' && id === 'spatial') await spatial(rev, () => create(null, 'spatial'));
     else if (name === 'showcase') await showcase(rev);
     else if (name === 'schedules') await schedules(id, rev);
+    else if (name === 'learning') await learning(rev, id);
     else if (name === 'help') help();
     else if (name === 'project' && id) {
       const p = await api('projects/' + id);

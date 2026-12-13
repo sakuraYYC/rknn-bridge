@@ -37,6 +37,8 @@ STATIC = {
     "/review.js": ("review.js", "text/javascript"),
     "/trace.js": ("trace.js", "text/javascript"),
     "/showcase.js": ("showcase.js", "text/javascript"),
+    "/learning.js": ("learning.js", "text/javascript"),
+    "/learning.css": ("learning.css", "text/css"),
     "/mark.svg": ("mark.svg", "image/svg+xml"),
     "/silicon.svg": ("silicon.svg", "image/svg+xml"),
     "/work.css": ("work.css", "text/css"),
@@ -49,9 +51,13 @@ READ_WAIT = 3.0
 
 class StudioServer(ThreadingHTTPServer):
     workspace = None
+    learning = None
 
     def server_close(self):
         super().server_close()
+        if self.learning:
+            self.learning.close()
+            self.learning = None
         if self.workspace:
             self.workspace.close()
             self.workspace = None
@@ -86,6 +92,10 @@ class Handler(lab_server._Handler):
         if not route.startswith(BASE):
             return super().do_POST()
         self.handle_studio(route, True)
+
+    def _ask(self, *, structured=False):
+        self.server.learning.pool.release()
+        return super()._ask(structured=structured)
 
     def handle_studio(self, route, post):
         try:
@@ -139,6 +149,12 @@ class Handler(lab_server._Handler):
     def _get(self, parts):
         space = self.server.workspace
         match parts:
+            case ["learning"]:
+                return self.server.learning.view()
+            case ["learning", "round", version]:
+                return self.server.learning.store.checked(version)
+            case ["learning", "review", version, scope]:
+                return self.server.learning.store.review(version, scope)
             case ["home"]:
                 return {
                     **space.catalog(),
@@ -220,14 +236,21 @@ class Handler(lab_server._Handler):
     def _post(self, parts):
         space = self.server.workspace
         match parts:
+            case ["learning", action]:
+                if not self.server.ingress.acquire(blocking=False):
+                    raise _Problem(429, "正在导入数据，请稍后重试。")
+                try:
+                    return self.server.learning.post(action, self._read_json(8 * MIB if action == "import" else 4096))
+                finally:
+                    self.server.ingress.release()
             case ["models"] | ["projects", _, "samples"] | ["demo"] | ["projects", _, "preview"]:
                 if not self.server.ingress.acquire(blocking=False):
                     raise _Problem(429, "有文件正在导入，请稍后重试。")
                 try:
                     if parts == ["demo"]:
                         kind = self._read_json().get("kind", "image")
-                        if kind not in ("image", "audio", "spatial"):
-                            raise ValueError("请指定图像、大张量或音频示例。")
+                        if kind not in ("image", "audio", "spatial", "learning"):
+                            raise ValueError("请指定图像、大张量、三分支或音频示例。")
                         return space.create(demo=True if kind == "image" else kind)
                     if parts[-1] == "preview":
                         return space.preview(parts[1], self._read_json())
@@ -366,6 +389,7 @@ class Handler(lab_server._Handler):
                         raise ValueError("需要此前回答的证明记录。")
                     ops = supplied.get("operations")
                 else:
+                    self.server.learning.pool.release()
                     selection = (
                         review.choose(question, self.server.model)
                         if schedule
@@ -533,9 +557,11 @@ class Handler(lab_server._Handler):
 
 
 def create_server(workspace=None, port=0, **options):
+    from ..learning.service import Learning
     server = lab_server.create_server(port, handler_class=Handler, server_class=StudioServer, **options)
     try:
         server.workspace = Workspace(workspace)
+        server.learning = Learning(server.workspace)
         server.token = secrets.token_urlsafe(32)
         server.ingress = threading.BoundedSemaphore(3)
         server.doctor = threading.BoundedSemaphore(1)
