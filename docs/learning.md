@@ -40,6 +40,8 @@
 
 这些是合成图上的小样本实验，四类结构都和训练集同族。不要把命中率解释为任务 Top-1、mAP、板端性能或未知网络的通用提升。历史实编记录中的两次搜索共享完全一致的单组前缀，已合并保存，[每图的双组选择、验证值及计时可核查](../rknn_bridge/learning/case/prospective.json)。
 
+换成真实手写数字图片后会怎样？[72 个小分类器的迁移实验](learning-mnist.md)把第三轮升级和另 18 个模型的盲测分开，公开新增命中和新增错例。使用 `python -m examples.learning_mnist verify` 可离线复算。
+
 ## 本机准备
 
 1. 安装当前 wheel，或解压 Windows 完整包。Windows 免安装版把文中的 `rknn-bridge` 换成 `.\rknn-bridge.exe`。命令行里的学习库目录应固定，工作台与 CLI 可以共用。

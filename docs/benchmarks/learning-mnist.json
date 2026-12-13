@@ -1,0 +1,1503 @@
+{
+  "protocol": {
+    "archive": "731c5ac602752760c8e48fbffcf8c3b850d9dc2a2aedcf2cc48468fc17b673d1",
+    "rows": {
+      "fit": 640,
+      "calibration": 32,
+      "validation": 32,
+      "blind": 96
+    },
+    "partitions": {
+      "train": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "check": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53
+      ],
+      "audit": [
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71
+      ]
+    },
+    "families": [
+      "dense",
+      "deep",
+      "fork"
+    ],
+    "scales": [
+      1,
+      8,
+      1,
+      16,
+      1,
+      32
+    ],
+    "permutation": 2026,
+    "width": 128,
+    "indices_sha256": "5ce4122920c95f26fd96930c7aa01c5c8ce788341cc640f33fc77adaada21cf3",
+    "selection": [
+      "first",
+      "minimum"
+    ],
+    "budget": "all singles and exactly one pair per arm on audit"
+  },
+  "adapter_sha256": "bf69c66a8528c710d72246a72d0d81d3991bdda1c294091625e9b2f5618a205c",
+  "rows": [
+    {
+      "seed": 54,
+      "family": "dense",
+      "scale": 1,
+      "partition": "audit",
+      "budget": 5,
+      "model_sha256": "871afbc1a45c33310783a67d2e438f2286bb5da5d97e74ba144083948418e6c3",
+      "input_sha256": "0ff85dbf1c782753dd0ea4668bcb575637584cf6f3f56bde42d417b21424df8c",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": 0.13053462996936582,
+          "pair": [
+            0,
+            1
+          ],
+          "rmse": 0.003537886941382181,
+          "best_rmse": 0.003537886941382181
+        },
+        "guided": {
+          "hit": 0,
+          "gain": 0.13053462996936582,
+          "pair": [
+            0,
+            1
+          ],
+          "rmse": 0.003537886941382181,
+          "best_rmse": 0.003537886941382181
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.0039441475249751175,
+            "guided": 0.0039441475249751175
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 80,
+            "sensitivity_correct": 79,
+            "guided_correct": 79,
+            "sensitivity_new": 1,
+            "guided_new": 1,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.0039441475249751175,
+            "guided": 0.0039441475249751175
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 80,
+            "sensitivity_correct": 79,
+            "guided_correct": 79,
+            "sensitivity_new": 1,
+            "guided_new": 1,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        }
+      }
+    },
+    {
+      "seed": 55,
+      "family": "deep",
+      "scale": 1,
+      "partition": "audit",
+      "budget": 6,
+      "model_sha256": "0070fc9c1bb161cd8d219bb62a6bc35f38e94a50ec6868d28b88b819a210cdeb",
+      "input_sha256": "ea751aa3a5e7a54e7d155a9826cbac3db10b12a1f8f4617b4dac089a94b4916b",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 1,
+          "gain": 0.5284954289662124,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.004420037521184243,
+          "best_rmse": 0.004420037521184243
+        },
+        "guided": {
+          "hit": 1,
+          "gain": 0.5284954289662124,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.004420037521184243,
+          "best_rmse": 0.004420037521184243
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.006788765519632208,
+            "guided": 0.006788765519632208
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 66,
+            "sensitivity_correct": 66,
+            "guided_correct": 66,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.006788765519632208,
+            "guided": 0.006788765519632208
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 66,
+            "sensitivity_correct": 66,
+            "guided_correct": 66,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        }
+      }
+    },
+    {
+      "seed": 56,
+      "family": "fork",
+      "scale": 1,
+      "partition": "audit",
+      "budget": 7,
+      "model_sha256": "410fb1e26b63ad4355eb5bf4ee6b4ec6ec9a82d4cc950d196782c11b5b113b64",
+      "input_sha256": "979ce88900385e7fcf6b408a48e7e8fa4ef430b590c0b81f13a9bebc05acf9fb",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": 0.1059621849004132,
+          "pair": [
+            2,
+            3
+          ],
+          "rmse": 0.004001682913936977,
+          "best_rmse": 0.004001682913936977
+        },
+        "guided": {
+          "hit": 0,
+          "gain": 0.16747277557013796,
+          "pair": [
+            0,
+            3
+          ],
+          "rmse": 0.0037263635979617447,
+          "best_rmse": 0.0037263635979617447
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.00534418626216404,
+            "guided": 0.004115168227622091
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 68,
+            "sensitivity_correct": 69,
+            "guided_correct": 69,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 1,
+            "lost": 1,
+            "disagreements": 2
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.00534418626216404,
+            "guided": 0.004115168227622091
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 68,
+            "sensitivity_correct": 69,
+            "guided_correct": 69,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 1,
+            "lost": 1,
+            "disagreements": 2
+          }
+        }
+      }
+    },
+    {
+      "seed": 57,
+      "family": "dense",
+      "scale": 8,
+      "partition": "audit",
+      "budget": 5,
+      "model_sha256": "88edbc091c3a769c1e87826128264749fa6fb2ca2c4dac5abf19b03fbb85255b",
+      "input_sha256": "04d066dec2f25d53992513d65ba358ee7ea8578046230fe9935bbc0a57a5beb5",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 1,
+          "gain": 0.8770487230181874,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.001773131933599189,
+          "best_rmse": 0.001773131933599189
+        },
+        "guided": {
+          "hit": 0,
+          "gain": 0.017293716482238763,
+          "pair": [
+            0,
+            1
+          ],
+          "rmse": 0.014172019481437932,
+          "best_rmse": 0.014172019481437932
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.0031908070487739783,
+            "guided": 0.014123633168478849
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 70,
+            "sensitivity_correct": 70,
+            "guided_correct": 70,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.0031908070487739783,
+            "guided": 0.014123633168478849
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 70,
+            "sensitivity_correct": 70,
+            "guided_correct": 70,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        }
+      }
+    },
+    {
+      "seed": 58,
+      "family": "deep",
+      "scale": 8,
+      "partition": "audit",
+      "budget": 6,
+      "model_sha256": "8c506240a0c977ce346a1c70f9509dcef81bab472ace61690f3d869908d9ec2a",
+      "input_sha256": "e91269ea0800451153b217b621a9868e70aea6560da763e95cd030decaa2ed8d",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 1,
+          "gain": 0.6343090562723355,
+          "pair": [
+            0,
+            2
+          ],
+          "rmse": 0.005121816173612264,
+          "best_rmse": 0.005121816173612264
+        },
+        "guided": {
+          "hit": 0,
+          "gain": 0.006411853733208739,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.013916056508220543,
+          "best_rmse": 0.013916056508220543
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.00507207940014444,
+            "guided": 0.012656855150135328
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 70,
+            "sensitivity_correct": 69,
+            "guided_correct": 68,
+            "sensitivity_new": 1,
+            "guided_new": 2,
+            "gained": 0,
+            "lost": 1,
+            "disagreements": 4
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.00507207940014444,
+            "guided": 0.012656855150135328
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 70,
+            "sensitivity_correct": 69,
+            "guided_correct": 68,
+            "sensitivity_new": 1,
+            "guided_new": 2,
+            "gained": 0,
+            "lost": 1,
+            "disagreements": 4
+          }
+        }
+      }
+    },
+    {
+      "seed": 59,
+      "family": "fork",
+      "scale": 8,
+      "partition": "audit",
+      "budget": 7,
+      "model_sha256": "88e65f98da2a32f3f1c35e83280c0fb2978c7605a14ceced9816fc222ad0769d",
+      "input_sha256": "69789f34c4a9775b743c1dd9f2fca4ea517de10841d542ee9f7d287df8070d0a",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": 0.017982584293661064,
+          "pair": [
+            1,
+            3
+          ],
+          "rmse": 0.021173147525758117,
+          "best_rmse": 0.021173147525758117
+        },
+        "guided": {
+          "hit": 1,
+          "gain": 0.366111352567704,
+          "pair": [
+            0,
+            3
+          ],
+          "rmse": 0.013667189229361689,
+          "best_rmse": 0.013667189229361689
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.023360126827295213,
+            "guided": 0.015938084670892194
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 67,
+            "sensitivity_correct": 69,
+            "guided_correct": 65,
+            "sensitivity_new": 1,
+            "guided_new": 2,
+            "gained": 0,
+            "lost": 4,
+            "disagreements": 6
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.023360126827295213,
+            "guided": 0.015938084670892194
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 67,
+            "sensitivity_correct": 69,
+            "guided_correct": 65,
+            "sensitivity_new": 1,
+            "guided_new": 2,
+            "gained": 0,
+            "lost": 4,
+            "disagreements": 6
+          }
+        }
+      }
+    },
+    {
+      "seed": 60,
+      "family": "dense",
+      "scale": 1,
+      "partition": "audit",
+      "budget": 5,
+      "model_sha256": "ffa8faa63932005d5c13b0493f3999852f39723888deaa4afe4ee81f5c234d76",
+      "input_sha256": "2259dcb261238acbafecde6fe4c5f1e0dc6c493ccc68c134fdac2a5dccf00750",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": 0.05648623674418041,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.009704629203960355,
+          "best_rmse": 0.009704629203960355
+        },
+        "guided": {
+          "hit": 1,
+          "gain": 0.6480662200758751,
+          "pair": [
+            0,
+            1
+          ],
+          "rmse": 0.003637514572134366,
+          "best_rmse": 0.003637514572134366
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.008326215122789853,
+            "guided": 0.005865630021832257
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 68,
+            "sensitivity_correct": 68,
+            "guided_correct": 69,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 1,
+            "lost": 0,
+            "disagreements": 2
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.008326215122789853,
+            "guided": 0.005865630021832257
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 68,
+            "sensitivity_correct": 68,
+            "guided_correct": 69,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 1,
+            "lost": 0,
+            "disagreements": 2
+          }
+        }
+      }
+    },
+    {
+      "seed": 61,
+      "family": "deep",
+      "scale": 1,
+      "partition": "audit",
+      "budget": 6,
+      "model_sha256": "425d35d1a76d6cfd8bbad63d4b5294eb567ae9d3ee3bf79976a1c6af8fd28718",
+      "input_sha256": "1eee2cf303c0c3dc635527de0e219a0853beabf4b477fac4f6a7fe711f6824f7",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": 0.11987699535323437,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.0046167772745964175,
+          "best_rmse": 0.0046167772745964175
+        },
+        "guided": {
+          "hit": 0,
+          "gain": 0.11987699535323437,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.0046167772745964175,
+          "best_rmse": 0.0046167772745964175
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.0061074992468276,
+            "guided": 0.0061074992468276
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 76,
+            "sensitivity_correct": 76,
+            "guided_correct": 76,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.0061074992468276,
+            "guided": 0.0061074992468276
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 76,
+            "sensitivity_correct": 76,
+            "guided_correct": 76,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        }
+      }
+    },
+    {
+      "seed": 62,
+      "family": "fork",
+      "scale": 1,
+      "partition": "audit",
+      "budget": 7,
+      "model_sha256": "b8b2b8bc6ce48202ea908350cfdbdbd40848f27681ac48a96801d890d4fef28a",
+      "input_sha256": "1fce007eae383dbffc50105d5c727112850def2c8773abc0e57094258be82534",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": 0.09512725279809764,
+          "pair": [
+            0,
+            3
+          ],
+          "rmse": 0.010391559593313917,
+          "best_rmse": 0.010391559593313917
+        },
+        "guided": {
+          "hit": 0,
+          "gain": 0.09512725279809764,
+          "pair": [
+            0,
+            3
+          ],
+          "rmse": 0.010391559593313917,
+          "best_rmse": 0.010391559593313917
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.0164149146006645,
+            "guided": 0.0164149146006645
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 74,
+            "sensitivity_correct": 74,
+            "guided_correct": 74,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.0164149146006645,
+            "guided": 0.0164149146006645
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 74,
+            "sensitivity_correct": 74,
+            "guided_correct": 74,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        }
+      }
+    },
+    {
+      "seed": 63,
+      "family": "dense",
+      "scale": 16,
+      "partition": "audit",
+      "budget": 5,
+      "model_sha256": "5fe46844d03c4c8c02085f7158d1525e04a0fb2e3ed8015859ef33e39838f11a",
+      "input_sha256": "7da81209da133378d6c8616e2fb64f2ba04f3c3f5312a525c0a2b099e52cf91e",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 1,
+          "gain": 0.8892269555503479,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.0018005632902053557,
+          "best_rmse": 0.0018005632902053557
+        },
+        "guided": {
+          "hit": 0,
+          "gain": 0.0028003112579257916,
+          "pair": [
+            0,
+            1
+          ],
+          "rmse": 0.016209007899654463,
+          "best_rmse": 0.016209007899654463
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.010039469372550743,
+            "guided": 0.014178525255771247
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 73,
+            "sensitivity_correct": 72,
+            "guided_correct": 73,
+            "sensitivity_new": 1,
+            "guided_new": 0,
+            "gained": 1,
+            "lost": 0,
+            "disagreements": 2
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.010039469372550743,
+            "guided": 0.014178525255771247
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 73,
+            "sensitivity_correct": 72,
+            "guided_correct": 73,
+            "sensitivity_new": 1,
+            "guided_new": 0,
+            "gained": 1,
+            "lost": 0,
+            "disagreements": 2
+          }
+        }
+      }
+    },
+    {
+      "seed": 64,
+      "family": "deep",
+      "scale": 16,
+      "partition": "audit",
+      "budget": 6,
+      "model_sha256": "9658040f01d4ade70337223477898228aeb2efe9f0f70bea651a20966e6e436a",
+      "input_sha256": "9067649acc8126835a8471245ce8760329d26d219fdf0721184efece1593f21a",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": 0.04433427889031005,
+          "pair": [
+            2,
+            3
+          ],
+          "rmse": 0.016402505274012758,
+          "best_rmse": 0.016402505274012758
+        },
+        "guided": {
+          "hit": 0,
+          "gain": 0.01613148108800333,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.01688656212514382,
+          "best_rmse": 0.01688656212514382
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.017347697589741255,
+            "guided": 0.017291979402586217
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 69,
+            "sensitivity_correct": 71,
+            "guided_correct": 69,
+            "sensitivity_new": 0,
+            "guided_new": 2,
+            "gained": 1,
+            "lost": 3,
+            "disagreements": 6
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.017347697589741255,
+            "guided": 0.017291979402586217
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 69,
+            "sensitivity_correct": 71,
+            "guided_correct": 69,
+            "sensitivity_new": 0,
+            "guided_new": 2,
+            "gained": 1,
+            "lost": 3,
+            "disagreements": 6
+          }
+        }
+      }
+    },
+    {
+      "seed": 65,
+      "family": "fork",
+      "scale": 16,
+      "partition": "audit",
+      "budget": 7,
+      "model_sha256": "b13f836f8d01d049dd9d1edbb8ae4f24ddb4bd2853468440d786fe31d4ef4740",
+      "input_sha256": "3079ba64d3b9be04b4fb98f210bd150cf0dc8cf89a0a7d159d19f19f20d65303",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": -0.0607257661525773,
+          "pair": [
+            1,
+            3
+          ],
+          "rmse": 0.02824193633504449,
+          "best_rmse": 0.02662510635287246
+        },
+        "guided": {
+          "hit": 1,
+          "gain": 0.36349078255137135,
+          "pair": [
+            0,
+            3
+          ],
+          "rmse": 0.01694712560915336,
+          "best_rmse": 0.01694712560915336
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.028498758960624475,
+            "guided": 0.019152778742547706
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 76,
+            "sensitivity_correct": 75,
+            "guided_correct": 76,
+            "sensitivity_new": 1,
+            "guided_new": 0,
+            "gained": 1,
+            "lost": 0,
+            "disagreements": 4
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.028466555621343887,
+            "guided": 0.019152778742547706
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 76,
+            "sensitivity_correct": 75,
+            "guided_correct": 76,
+            "sensitivity_new": 1,
+            "guided_new": 0,
+            "gained": 1,
+            "lost": 0,
+            "disagreements": 4
+          }
+        }
+      }
+    },
+    {
+      "seed": 66,
+      "family": "dense",
+      "scale": 1,
+      "partition": "audit",
+      "budget": 5,
+      "model_sha256": "ea6be84b7ff960d1640e1eda35b54abfde12ce7b84f0cdf69044a953946eb9bf",
+      "input_sha256": "aeb51b07f7f50e0a523ff29a257e5c3f3dc6c58cb7d45e3d43acdc9ba5f33a8d",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 1,
+          "gain": 0.2554630648957328,
+          "pair": [
+            0,
+            1
+          ],
+          "rmse": 0.0031801711276517415,
+          "best_rmse": 0.0031801711276517415
+        },
+        "guided": {
+          "hit": 1,
+          "gain": 0.2554630648957328,
+          "pair": [
+            0,
+            1
+          ],
+          "rmse": 0.0031801711276517415,
+          "best_rmse": 0.0031801711276517415
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.0047271174545665574,
+            "guided": 0.0047271174545665574
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 70,
+            "sensitivity_correct": 70,
+            "guided_correct": 70,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.0047271174545665574,
+            "guided": 0.0047271174545665574
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 70,
+            "sensitivity_correct": 70,
+            "guided_correct": 70,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        }
+      }
+    },
+    {
+      "seed": 67,
+      "family": "deep",
+      "scale": 1,
+      "partition": "audit",
+      "budget": 6,
+      "model_sha256": "dbd4e4551ceb10ff1a27c336da1ea74c314256ce8eb39ac5ca62843db710d14a",
+      "input_sha256": "621f892119193259422c8898172f814d293b2abb0d5b2a4b95ae6f4615906f87",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": 0.057222633759223096,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.005715662868164576,
+          "best_rmse": 0.005715662868164576
+        },
+        "guided": {
+          "hit": 0,
+          "gain": 0.057222633759223096,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.005715662868164576,
+          "best_rmse": 0.005715662868164576
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.006222408862116354,
+            "guided": 0.006222408862116354
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 74,
+            "sensitivity_correct": 75,
+            "guided_correct": 75,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.006222408862116354,
+            "guided": 0.006222408862116354
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 74,
+            "sensitivity_correct": 75,
+            "guided_correct": 75,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        }
+      }
+    },
+    {
+      "seed": 68,
+      "family": "fork",
+      "scale": 1,
+      "partition": "audit",
+      "budget": 7,
+      "model_sha256": "5d37541439a34d42c401ed05adeaded864b62b1330d4deeb0c67dd11c8d312e9",
+      "input_sha256": "bb3e83a53e1a8a2e00dda807f311213e26792e8f271c5495a269e00fa10f1b45",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": -0.014588036092342938,
+          "pair": [
+            1,
+            4
+          ],
+          "rmse": 0.025606234224410527,
+          "best_rmse": 0.025238060487123633
+        },
+        "guided": {
+          "hit": 1,
+          "gain": 0.3823156588673219,
+          "pair": [
+            2,
+            3
+          ],
+          "rmse": 0.015617335710160917,
+          "best_rmse": 0.015617335710160917
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.01330657110365611,
+            "guided": 0.006891587150957935
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 64,
+            "sensitivity_correct": 64,
+            "guided_correct": 65,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 1,
+            "lost": 0,
+            "disagreements": 1
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.013201410383737596,
+            "guided": 0.006891587150957935
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 64,
+            "sensitivity_correct": 64,
+            "guided_correct": 65,
+            "sensitivity_new": 0,
+            "guided_new": 0,
+            "gained": 1,
+            "lost": 0,
+            "disagreements": 1
+          }
+        }
+      }
+    },
+    {
+      "seed": 69,
+      "family": "dense",
+      "scale": 32,
+      "partition": "audit",
+      "budget": 5,
+      "model_sha256": "c39d1a4d5b0d84f5692fb5236e85c317b4de7c3aee955e5cf9a30ab0291203da",
+      "input_sha256": "5d2f3ff7f14423d991b004e52a78c04250ae2b84221016c0caf557f6e7041fdd",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 1,
+          "gain": 0.9291634085246613,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.003014040510982299,
+          "best_rmse": 0.003014040510982299
+        },
+        "guided": {
+          "hit": 0,
+          "gain": 0.003765319532712752,
+          "pair": [
+            0,
+            1
+          ],
+          "rmse": 0.042388991661453324,
+          "best_rmse": 0.042388991661453324
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.010617344318268006,
+            "guided": 0.04514089502856361
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 74,
+            "sensitivity_correct": 75,
+            "guided_correct": 74,
+            "sensitivity_new": 0,
+            "guided_new": 2,
+            "gained": 2,
+            "lost": 3,
+            "disagreements": 7
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.010617344318268006,
+            "guided": 0.04514089502856361
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 74,
+            "sensitivity_correct": 75,
+            "guided_correct": 74,
+            "sensitivity_new": 0,
+            "guided_new": 2,
+            "gained": 2,
+            "lost": 3,
+            "disagreements": 7
+          }
+        }
+      }
+    },
+    {
+      "seed": 70,
+      "family": "deep",
+      "scale": 32,
+      "partition": "audit",
+      "budget": 6,
+      "model_sha256": "236dafb9562158695593a6d8f5928c8c6b5618a430fd365a982e12fd30430fb3",
+      "input_sha256": "da23b37340a8d6410e07a8f9e86ec8e4103442c18a6a684e3332966c94a525a8",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": -0.017896031918302358,
+          "pair": [
+            2,
+            3
+          ],
+          "rmse": 0.10160394511398901,
+          "best_rmse": 0.09981760605010774
+        },
+        "guided": {
+          "hit": 0,
+          "gain": -0.05141756220361482,
+          "pair": [
+            1,
+            2
+          ],
+          "rmse": 0.10494998401820509,
+          "best_rmse": 0.09981760605010774
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.10122653358488652,
+            "guided": 0.10227841847260812
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 71,
+            "sensitivity_correct": 62,
+            "guided_correct": 63,
+            "sensitivity_new": 12,
+            "guided_new": 11,
+            "gained": 3,
+            "lost": 2,
+            "disagreements": 10
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.10172292914032005,
+            "guided": 0.10172292914032005
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 71,
+            "sensitivity_correct": 61,
+            "guided_correct": 61,
+            "sensitivity_new": 12,
+            "guided_new": 12,
+            "gained": 0,
+            "lost": 0,
+            "disagreements": 0
+          }
+        }
+      }
+    },
+    {
+      "seed": 71,
+      "family": "fork",
+      "scale": 32,
+      "partition": "audit",
+      "budget": 7,
+      "model_sha256": "e56f013b42f659ef8a1ae59cb9c1da0744d92edb3250cce0ad7ca59f9f0b0647",
+      "input_sha256": "5e058c57472d070986001eb5de7c70d49983e6c57f28344decb933808f277181",
+      "advice": "used",
+      "validation": {
+        "sensitivity": {
+          "hit": 0,
+          "gain": -0.026079053953004916,
+          "pair": [
+            3,
+            4
+          ],
+          "rmse": 0.0668992449719036,
+          "best_rmse": 0.06519891884954863
+        },
+        "guided": {
+          "hit": 1,
+          "gain": 0.45607708136884506,
+          "pair": [
+            0,
+            3
+          ],
+          "rmse": 0.03546318623224231,
+          "best_rmse": 0.03546318623224231
+        }
+      },
+      "blind": {
+        "first": {
+          "rmse": {
+            "sensitivity": 0.06484409597391899,
+            "guided": 0.03508778790354193
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 77,
+            "sensitivity_correct": 74,
+            "guided_correct": 79,
+            "sensitivity_new": 4,
+            "guided_new": 2,
+            "gained": 5,
+            "lost": 0,
+            "disagreements": 10
+          }
+        },
+        "minimum": {
+          "rmse": {
+            "sensitivity": 0.06463192948635446,
+            "guided": 0.03508778790354193
+          },
+          "counts": {
+            "samples": 96,
+            "float_correct": 77,
+            "sensitivity_correct": 74,
+            "guided_correct": 79,
+            "sensitivity_new": 4,
+            "guided_new": 2,
+            "gained": 5,
+            "lost": 0,
+            "disagreements": 10
+          }
+        }
+      }
+    }
+  ],
+  "summary": {
+    "all": {
+      "models": 18,
+      "budget_each": 108,
+      "used": 18,
+      "changed": 12,
+      "hits": {
+        "sensitivity": 6,
+        "guided": 7
+      },
+      "first": {
+        "counts": {
+          "samples": 1728,
+          "float_correct": 1287,
+          "sensitivity_correct": 1278,
+          "guided_correct": 1280,
+          "sensitivity_new": 21,
+          "guided_new": 22,
+          "gained": 16,
+          "lost": 14,
+          "disagreements": 54
+        },
+        "mean_rmse": {
+          "sensitivity": 0.018632152154088664,
+          "guided": 0.018718122022462213
+        },
+        "error": {
+          "lower": 7,
+          "same": 6,
+          "higher": 5
+        }
+      },
+      "minimum": {
+        "counts": {
+          "samples": 1728,
+          "float_correct": 1287,
+          "sensitivity_correct": 1277,
+          "guided_correct": 1278,
+          "sensitivity_new": 21,
+          "guided_new": 23,
+          "gained": 13,
+          "lost": 12,
+          "disagreements": 44
+        },
+        "mean_rmse": {
+          "sensitivity": 0.01864031132123699,
+          "guided": 0.018687261504001764
+        },
+        "error": {
+          "lower": 7,
+          "same": 7,
+          "higher": 4
+        }
+      }
+    },
+    "regular": {
+      "models": 9,
+      "budget_each": 54,
+      "used": 9,
+      "changed": 3,
+      "hits": {
+        "sensitivity": 2,
+        "guided": 4
+      },
+      "first": {
+        "counts": {
+          "samples": 864,
+          "float_correct": 640,
+          "sensitivity_correct": 641,
+          "guided_correct": 643,
+          "sensitivity_new": 1,
+          "guided_new": 1,
+          "gained": 3,
+          "lost": 1,
+          "disagreements": 5
+        },
+        "mean_rmse": {
+          "sensitivity": 0.007909091744154705,
+          "guided": 0.006786359845466068
+        },
+        "error": {
+          "lower": 3,
+          "same": 6,
+          "higher": 0
+        }
+      },
+      "minimum": {
+        "counts": {
+          "samples": 864,
+          "float_correct": 640,
+          "sensitivity_correct": 641,
+          "guided_correct": 643,
+          "sensitivity_new": 1,
+          "guided_new": 1,
+          "gained": 3,
+          "lost": 1,
+          "disagreements": 5
+        },
+        "mean_rmse": {
+          "sensitivity": 0.007897407219719314,
+          "guided": 0.006786359845466068
+        },
+        "error": {
+          "lower": 3,
+          "same": 6,
+          "higher": 0
+        }
+      }
+    },
+    "stress": {
+      "models": 9,
+      "budget_each": 54,
+      "used": 9,
+      "changed": 9,
+      "hits": {
+        "sensitivity": 4,
+        "guided": 3
+      },
+      "first": {
+        "counts": {
+          "samples": 864,
+          "float_correct": 647,
+          "sensitivity_correct": 637,
+          "guided_correct": 637,
+          "sensitivity_new": 20,
+          "guided_new": 21,
+          "gained": 13,
+          "lost": 13,
+          "disagreements": 49
+        },
+        "mean_rmse": {
+          "sensitivity": 0.029355212564022626,
+          "guided": 0.030649884199458355
+        },
+        "error": {
+          "lower": 4,
+          "same": 0,
+          "higher": 5
+        }
+      },
+      "minimum": {
+        "counts": {
+          "samples": 864,
+          "float_correct": 647,
+          "sensitivity_correct": 636,
+          "guided_correct": 635,
+          "sensitivity_new": 20,
+          "guided_new": 22,
+          "gained": 10,
+          "lost": 11,
+          "disagreements": 39
+        },
+        "mean_rmse": {
+          "sensitivity": 0.02938321542275467,
+          "guided": 0.03058816316253746
+        },
+        "error": {
+          "lower": 4,
+          "same": 1,
+          "higher": 4
+        }
+      }
+    }
+  }
+}
