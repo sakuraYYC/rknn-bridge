@@ -64,6 +64,22 @@ def exercise(browser, url):
     with page.expect_download() as item:
         page.get_by_text("导出逐图数据", exact=True).click()
     assert json.loads(item.value.path().read_bytes())["models"] == 28
+    click("分批对照")
+    expect(loc(".learn-retention")).to_contain_text("15 → 17 / 28")
+    expect(loc(".learn-retention")).to_contain_text("15 → 13 / 28")
+    click("复盘第 1 批")
+    expect(loc(".learn-decisions")).to_contain_text("新增命中 3 个，失去命中 1 个")
+    click("复盘第 2 批")
+    expect(loc(".learn-decisions tbody tr")).to_have_count(2)
+    with page.expect_download() as item:
+        page.get_by_text("导出分批数据", exact=True).click()
+    assert [r["delta"] for r in json.loads(item.value.path().read_bytes())["batches"]] == [2, -2]
+    mobile()
+    page.goto(url + "#learning/case-2/history")
+    page.reload()
+    expect(loc(".learn-retention")).to_contain_text("15 → 13 / 28")
+    expect(page.get_by_role("button", name="分批对照")).to_be_in_viewport()
+    click("本轮新增")
     page.get_by_text("下一轮还需要哪些数据？", exact=True).click()
     expect(loc(".gain-workspace")).to_contain_text("还差 24")
     mobile()

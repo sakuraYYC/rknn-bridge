@@ -354,6 +354,90 @@ def test_review_uses_the_frozen_scope_not_current_data(trained):
     assert fresh["comparison"]["previous"]["both"] == 10
 
 
+def test_historical_regression_hidden_by_overall_gain(trained, monkeypatch, capsys):
+    st, engine, first = trained
+    before = st.review(first, "history")
+    old = set(st.checked(first)["scores"])
+    st.add(batch(40))
+
+    def measured(_, check, arms, *args):
+        assert set(arms) == {"base", "previous", "candidate"}
+        # Lose one old hit, gain two new hits. Both existing gates should pass.
+        positive = {k for k, e in check.examples.items() if e.label}
+        previous = positive - set(sorted(positive - old)[:2])
+        candidate = positive - set(sorted(positive & old)[:1])
+        return {
+            key: {
+                "base": -1.0,
+                "previous": 1.0 if key in previous else -1.0,
+                "candidate": 3.0 if key in candidate else -3.0,
+            }
+            for key in check.examples
+        }
+
+    monkeypatch.setattr(evaluation, "measure", measured)
+    second = st.train(engine=engine)
+    assert st.checked(second)["evaluation"]["passed"]
+    assert st.review(first, "history") == before
+    assert before["reference"] == "base" and before["regressed"] == []
+    report = st.review(second, "history")
+    assert report["reference"] == "previous" and report["parent"] == first
+    assert report["regressed"] == [1] and report["unassigned_records"] == 0
+    previous, latest = report["batches"]
+    assert previous["source"] == first and previous["delta"] == -1
+    assert previous["comparison"]["previous"] == {"both": 9, "neither": 0, "gained": 0, "lost": 1}
+    assert latest["source"] == second and latest["delta"] == 2
+    assert previous["metrics"]["candidate"]["balanced_accuracy"] == pytest.approx(0.95)
+    assert latest["rows"] == st.review(second, "fresh")["rows"]
+    assert not any(word in json.dumps(report) for word in ("secret", "prompt", "private_output"))
+    assert cli.main(["learn", "--store", str(st.root), "activate", second, "--protect-history"]) == 3
+    outcome = json.loads(capsys.readouterr().out)
+    assert outcome["active"] == first and "第 1 批" in outcome["reason"]
+    assert st.current()[0] == first
+    st.switch(second)
+    assert st.current()[0] == second
+    assert st.review(second, "history") == report
+
+
+def test_history_protection_checks_reference_and_all_source_files(trained):
+    st, engine, first = trained
+    st.add(batch(40))
+    second = st.train(engine=engine)
+    assert st.checked(second)["evaluation"]["passed"]
+    st.switch("")
+    with pytest.raises(ValueError, match="不匹配"):
+        st.switch(second, protect_history=True)
+    assert not st.current()
+    st.switch(first, protect_history=True)
+    with pytest.raises(ValueError, match="布尔"):
+        st.switch(second, protect_history="false")
+    path = st.root / "runs" / first / "report.json"
+    raw = path.read_bytes()
+    path.write_text("{}", encoding="utf8")
+    with pytest.raises(ValueError, match="指纹"):
+        st.switch(second, protect_history=True)
+    assert st.read()["active"] == first
+    path.write_bytes(raw)
+    st.switch(second, protect_history=True)
+    assert st.current()[0] == second
+
+
+def test_unassigned_related_records_are_not_double_counted(trained):
+    st, engine, first = trained
+    linked = example(82)
+    linked["model"] = example(12)["model"]
+    st.add([("check", linked), *batch(40)])
+    second = st.train(engine=engine)
+    result = st.review(second, "history")
+    assert result["unassigned_records"] == 1
+    assert [b["models"] for b in result["batches"]] == [10, 10]
+    r = st.checked(second)
+    with pytest.raises(ValueError, match="重叠"):
+        insights.history(st.read()["dataset"], r, [(first, r["fresh"]), (second, r["fresh"])])
+    with pytest.raises(ValueError, match="不一致"):
+        insights.history(st.read()["dataset"], r, [])
+
+
 def test_readiness_tracks_remaining_fresh_and_training_requirements(trained):
     st, _, _ = trained
     st.configure({"collect": True, "auto_train": True, "minimum": 8})
@@ -719,6 +803,9 @@ def test_cli_local_import_bootstrap_and_proof(tmp_path, capsys):
     fresh = call("review", "case-2", "--fresh")
     assert fresh["comparison"]["previous"] == {"gained": 0, "lost": 2, "both": 13, "neither": 13}
     assert len(fresh["rows"]) == 28
+    history = call("review", "case-2", "--history")
+    assert [b["delta"] for b in history["batches"]] == [2, -2]
+    assert not history["regressed"]  # the newest cohort is covered by the existing gate
     assert not root.exists()
     assert call("bootstrap", "1")["added"] == {"check": 175, "train": 175}
     assert call("add", "--partition", "train", str(src))["added"]["train"] == 3

@@ -18,6 +18,10 @@ class Busy(ValueError):
     """A writer is already using the private store."""
 
 
+class HistoryRejected(ValueError):
+    """An otherwise eligible upgrade would regress a prior batch."""
+
+
 def home(workspace=None):
     path = os.environ.get("RKNN_LEARN_HOME")
     return (
@@ -242,15 +246,31 @@ class Store:
     def checked(self, version):
         return self._load(self.read(), version)
 
+    def _history(self, state, version, report):
+        stop = _position(state["versions"], version)
+
+        def batches():
+            for item in state["versions"][:stop]:
+                yield item["id"], self._load(state, item["id"])["fresh"]
+            yield version, report["fresh"]
+
+        return insights.history(state["dataset"], report, batches())
+
     def review(self, version, scope="overall"):
         if version in ("case-1", "case-2"):
             from .benchmark import replay
 
             case = replay()
-            report = case["rounds"][int(version[-1]) - 1]
+            reports = case["rounds"][: int(version[-1])]
+            report = reports[-1]
+            if scope == "history":
+                groups = ((f"case-{i}", r["fresh"]) for i, r in enumerate(reports, 1))
+                return {"version": version, **insights.history(case["observations"], report, groups)}
             return {"version": version, **insights.replay(case["observations"], report, scope)}
         state = self.read()
         report = self._load(state, version)
+        if scope == "history":
+            return {"version": version, **self._history(state, version, report)}
         return {"version": version, **insights.replay(state["dataset"], report, scope)}
 
     def retest(self, version, *, engine=None, progress=lambda phase, i, n: None, cancel=None):
@@ -326,34 +346,47 @@ class Store:
                 "evaluation": repeated["evaluation"],
             }
 
+    def _eligible(self, state, version):
+        report = self._load(state, version)
+        if not report["evaluation"]["passed"] or not report["evaluation"]["fresh"]:
+            raise ValueError("当前适配器未通过独立验收。")
+        return report
+
     def _current(self, state):
         version = state["active"]
         if not version:
             return None
-        report = self._load(state, version)
-        if not report["evaluation"]["passed"] or not report["evaluation"]["fresh"]:
-            raise ValueError("当前适配器未通过独立验收。")
+        report = self._eligible(state, version)
         return version, local(self._folder(version), "adapter.gguf"), report["adapter_sha256"]
 
     def current(self):
         return self._current(self.read())
 
-    def switch(self, version):
+    def switch(self, version, *, protect_history=False):
+        if type(protect_history) is not bool or (protect_history and not version):
+            raise ValueError("历史保护只能在启用版本时使用布尔值。")
         with self._writer() as state:
             if version != "":
                 if not _valid_id(version):
                     raise ValueError("请选择通过验收的版本。")
-                state["active"] = version
-                self._current(state)
-            else:
-                state["active"] = ""
+                report = self._eligible(state, version)
+                if protect_history:
+                    if report["parent"] != state["active"] or (
+                        not report["parent"] and _position(state["versions"], version)
+                    ):
+                        raise HistoryRejected("当前版本与候选的上一启用版不匹配，无法保护旧批次。")
+                    lost = self._history(state, version, report)["regressed"]
+                    if lost:
+                        names = "、".join(map(str, lost))
+                        raise HistoryRejected(f"第 {names} 批的首次命中数下降，已保留原版本。")
+            state["active"] = version
             self._save(state)
 
     def status(self):
         state = self.read()
         rows = []
         errors = []
-        for row in reversed(state["versions"]):
+        for i, row in enumerate(reversed(state["versions"])):
             try:
                 report = self._load(state, row["id"], replay=state["active"] == row["id"])
             except (OSError, ValueError, KeyError, TypeError, IndexError):
@@ -362,6 +395,7 @@ class Store:
             rows.append(
                 {
                     "id": row["id"],
+                    "round": len(state["versions"]) - i,
                     "created": row["created"],
                     "parent": report["parent"],
                     "adapter_sha256": report["adapter_sha256"],

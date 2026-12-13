@@ -3,7 +3,7 @@
 import math
 
 from ..json_input import canonical_digest
-from . import corpus, evaluation, samples
+from . import corpus, evaluation, head, samples
 
 
 def progress(training, independent, pending, policy, settings):
@@ -52,10 +52,23 @@ def replay(dataset, report, scope):
     if scope == "fresh":
         manifest = {**manifest, "check": report["fresh"]}
     training, check = corpus.split(corpus.subset(dataset, manifest))
-    arms = ["base", "candidate"] + (["previous"] if report["parent"] else [])
-    support = samples.coverage(training.records.values())
+    detail = _choices(check, report, *_supports(training.records, report))
+    policy = summary["first_pair"]
+    models = detail["rows"]
+    hits = {arm: sum(row["choices"][arm]["hit"] for row in models) for arm in policy["hits"]}
+    if len(models) != policy["models"] or hits != policy["hits"]:
+        raise ValueError("逐图选择与验收报告不一致。")
+    return {"scope": scope, **detail}
+
+
+def _supports(records, report):
     parent = report["training"].get("parent_training")
-    previous_support = samples.coverage(training.records[h] for h in parent) if parent else None
+    previous_support = samples.coverage(records[h] for h in parent) if parent else None
+    return samples.coverage(records.values()), previous_support
+
+
+def _choices(check, report, support, previous_support):
+    arms = ["base", "candidate"] + (["previous"] if report["parent"] else [])
     counts = {
         ref: {"gained": 0, "lost": 0, "both": 0, "neither": 0}
         for ref in ("sensitivity", "base", "previous")
@@ -80,15 +93,55 @@ def replay(dataset, report, scope):
             }
         )
 
-    policy = summary["first_pair"]
-    hits = {arm: sum(row["choices"][arm]["hit"] for row in rows) for arm in policy["hits"]}
-    if len(rows) != policy["models"] or hits != policy["hits"]:
-        raise ValueError("逐图选择与验收报告不一致。")
+    return {"models": len(rows), "comparison": counts, "rows": rows}
+
+
+def history(dataset, report, batches):
+    """Replay the selected round on each original, independent retest cohort.
+
+    Compare both arms from the SAME inference run. Older scores or decisions
+    never substitute for a missing measurement in the selected round.
+    """
+    snapshot = corpus.subset(dataset, report["data"])
+    supports = _supports(snapshot["train"], report)
+    reference = "previous" if report["parent"] else "base"
+    seen = set()
+    rows = []
+    latest = None
+    for number, (version, keys) in enumerate(batches, 1):
+        if not keys or seen.intersection(keys) or not set(keys).issubset(snapshot["check"]):
+            raise ValueError("各轮新增复测记录重叠或不在所选版本中。")
+        seen.update(keys)
+        latest = keys
+        records = {k: snapshot["check"][k] for k in keys}
+        _, check = corpus.split({"train": {}, "check": records})
+        detail = _choices(check, report, *supports)
+        change = detail["comparison"][reference]
+        metrics = {
+            arm: head.statistics(
+                [e.label for e in check.examples.values()],
+                [report["scores"][k][arm] for k in check.examples],
+            )
+            for arm in (reference, "candidate")
+        }
+        rows.append(
+            {
+                "round": number,
+                "source": version,
+                "metrics": metrics,
+                "delta": change["gained"] - change["lost"],
+                **detail,
+            }
+        )
+    if not rows or latest != report["fresh"]:
+        raise ValueError("复测历史与所选版本不一致。")
     return {
-        "scope": scope,
-        "models": len(rows),
-        "comparison": counts,
-        "rows": rows,
+        "scope": "history",
+        "reference": reference,
+        "parent": report["parent"],
+        "regressed": [row["round"] for row in rows[:-1] if row["delta"] < 0],
+        "unassigned_records": len(snapshot["check"]) - len(seen),
+        "batches": rows,
     }
 
 

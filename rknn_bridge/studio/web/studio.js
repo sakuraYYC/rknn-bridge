@@ -754,7 +754,7 @@ async function route() {
     else if (name === 'showcase' && id === 'spatial') await spatial(rev, () => create(null, 'spatial'));
     else if (name === 'showcase') await showcase(rev);
     else if (name === 'schedules') await schedules(id, rev);
-    else if (name === 'learning') await learning(rev, id);
+    else if (name === 'learning') await learning(rev, id, true);
     else if (name === 'help') help();
     else if (name === 'project' && id) {
       const p = await api('projects/' + id);

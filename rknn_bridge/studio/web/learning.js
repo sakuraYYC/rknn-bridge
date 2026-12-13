@@ -139,7 +139,7 @@ function comparison(test) {
 function choices(data, path) {
   const result = div('stack learn-decisions');
   const counts = data.comparison;
-  let ref = counts.previous ? 'previous' : 'sensitivity';
+  let ref = data.reference || (counts.previous ? 'previous' : 'sensitivity');
   let filter = counts[ref].lost ? 'lost' : 'all';
   let page = 0;
   const size = 8;
@@ -196,17 +196,23 @@ function choices(data, path) {
     result.replaceChildren(
       div(
         'row between',
-        h('h3', {}, '逐图复盘 · ' + (data.scope === 'fresh' ? '本轮新增' : '累计复测')),
         h(
-          'a',
-          {
-            class: 'text-link',
-            href: base + path,
-            download: 'pairs-' + short(data.version) + '-' + data.scope + '.json',
-          },
-          icon('download', 16),
-          '导出逐图数据',
+          'h3',
+          {},
+          '逐图复盘 · ' +
+            (data.round ? '第 ' + data.round + ' 批' : data.scope === 'fresh' ? '本轮新增' : '累计复测'),
         ),
+        path &&
+          h(
+            'a',
+            {
+              class: 'text-link',
+              href: base + path,
+              download: 'pairs-' + short(data.version) + '-' + data.scope + '.json',
+            },
+            icon('download', 16),
+            '导出逐图数据',
+          ),
       ),
       div('fields', field('对照策略', comparator), field('筛选结果', filters)),
       txt(
@@ -247,6 +253,101 @@ function choices(data, path) {
   return result;
 }
 
+function retention(data, path) {
+  const ref = data.reference;
+  const details = div('learn-drill');
+  const batches = data.batches;
+  const lost = data.regressed;
+  const headings = ['复测来源', '首次命中', '新增 / 失去', '平衡准确率', '净变化', '查看模型'];
+  const records = batches.map((b, i) => {
+    const c = b.comparison[ref];
+    const metrics = b.metrics;
+    const change = b.delta > 0 ? '+' + b.delta : b.delta === 0 ? '持平' : b.delta;
+    const action = btn('复盘第 ' + b.round + ' 批', () => {
+      details.replaceChildren(choices({ ...b, reference: ref }));
+      details.focus({ preventScroll: true });
+      details.scrollIntoView({ block: 'nearest' });
+    });
+    return [
+      '第 ' + b.round + ' 批' + (i === batches.length - 1 ? ' · 本轮' : ''),
+      c.both + c.lost + ' → ' + (c.both + c.gained) + ' / ' + b.models,
+      c.gained + ' / ' + c.lost,
+      pct(metrics[ref].balanced_accuracy) + ' → ' + pct(metrics.candidate.balanced_accuracy),
+      tag(change, b.delta < 0 ? 'warn' : b.delta > 0 ? 'ok' : 'neutral'),
+      action,
+    ];
+  });
+  details.tabIndex = -1;
+  return div(
+    'stack learn-retention',
+    div(
+      'row between',
+      h('h3', {}, '旧批次还保留了多少命中？'),
+      h(
+        'a',
+        { class: 'text-link', href: base + path, download: 'history-' + data.version + '.json' },
+        icon('download', 16),
+        '导出分批数据',
+      ),
+    ),
+    data.parent
+      ? note(
+          lost.length ? 'warn' : 'ok',
+          lost.length
+            ? '第 ' + lost.join('、') + ' 批的首次命中数下降。启用历史保护会阻止这次升级。'
+            : '各旧批次首次命中数均未下降。是否通过验收仍看累计复测和本轮新增。',
+        )
+      : txt('没有上一启用版，本次以底座作为参考。'),
+    txt(
+      labels[ref] +
+        (data.parent ? ' ' + short(data.parent) : '') +
+        ' → 本轮候选。每一行只看该批首次加入的独立数据，两边均使用本轮实测分数。',
+    ),
+    grid(headings, records),
+    txt(
+      '净变化为新增命中减去失去的命中。持平时也可能有个别模型退步。' +
+        (data.unassigned_records ? '另有 ' + data.unassigned_records + ' 份关联记录只计入累计复测。' : ''),
+      'hint',
+    ),
+    details,
+  );
+}
+
+async function activate(selected, data, title, act) {
+  const canProtect = selected.parent && selected.parent === data.active;
+  const box = h('input', { type: 'checkbox', checked: true });
+  let lost = [];
+  if (canProtect) {
+    const rev = app.revision;
+    lost = (await api('learning/review/' + selected.id + '/history')).regressed;
+    if (rev !== app.revision) return;
+  }
+  modal(
+    title,
+    div(
+      'stack',
+      txt(
+        '启用 ' +
+          short(selected.id) +
+          ' 后，满足条件的 RK3588 搜索会优先尝试 Qwen 选择的组合。现有配方、验收结果及聊天模型保持不变。',
+      ),
+      canProtect && h('label', { class: 'row' }, box, '保护旧批次的首次命中数'),
+      canProtect &&
+        txt(
+          '保护开启时，每批命中数都须达到当前适配器在同批图上的结果。平衡准确率按原验收门槛检查。',
+          'hint',
+        ),
+      lost.length > 0 && note('warn', '第 ' + lost.join('、') + ' 批命中数下降。保持保护将阻止切换。'),
+      !canProtect &&
+        data.active &&
+        txt('这是历史版本切换，缺少与当前适配器的同轮对照。仅核实所选版本原有的验收结果。', 'hint'),
+    ),
+    title,
+    () =>
+      act('switch', { version: selected.id, protect_history: !!canProtect && box.checked }, '已切换版本'),
+  );
+}
+
 function history(data, example, id, act) {
   const rows = example
     ? data.benchmark.map((evaluation, i) => ({ id: 'case-' + (i + 1), evaluation })).reverse()
@@ -255,12 +356,12 @@ function history(data, example, id, act) {
   if (!selected) return null;
   const selectedId = selected.id;
   const ev = selected.evaluation;
-  const number = rows.length - rows.indexOf(selected);
+  const number = selected.round || rows.length - rows.indexOf(selected);
   const target = example ? '示例对照' : '本机版本';
   const options = rows.map((v, i) => [
     v.id,
     '第 ' +
-      (rows.length - i) +
+      (v.round || rows.length - i) +
       ' 轮 · ' +
       (example ? '内置实测' : short(v.id)) +
       (v.id === data.active ? ' · 使用中' : v.evaluation.passed ? ' · 通过' : ' · 已拒绝'),
@@ -271,12 +372,27 @@ function history(data, example, id, act) {
     ['overall', '累计复测'],
     ['fresh', '本轮新增'],
   ];
+  if (number > 1) groups.push(['history', '分批对照']);
   const switches = div('row learn-split');
+  switches.dataset.learningVersion = selectedId;
   function show(name) {
-    [...switches.children].forEach((el, i) => el.setAttribute('aria-pressed', String(groups[i][0] === name)));
+    [...switches.children].forEach((el, i) =>
+      el.setAttribute('aria-pressed', String(groups[i][0] === name)),
+    );
+    const path = 'learning/review/' + selectedId + '/' + name;
+    if (name === 'history') {
+      const pending = txt('正在核对历次复测记录…');
+      part.replaceChildren(pending);
+      return api(path)
+        .then((value) => {
+          if (pending.isConnected) pending.replaceWith(retention(value, path));
+        })
+        .catch((err) => {
+          if (pending.isConnected) pending.replaceWith(note('warn', err.message));
+        });
+    }
     part.replaceChildren(comparison(ev[name]));
     if (!ev[name]) return;
-    const path = 'learning/review/' + selectedId + '/' + name;
     const open = btn(
       '逐图复盘',
       async () => {
@@ -289,29 +405,14 @@ function history(data, example, id, act) {
     part.append(open);
   }
   for (const [k, label] of groups) switches.append(btn(label, () => show(k), 'outline'));
-  show(number > 1 && ev.overall.passed && !ev.passed ? 'fresh' : 'overall');
+  const section = id === selectedId ? app.route[2] : '';
+  const initial = number > 1 && ev.overall.passed && !ev.passed ? 'fresh' : 'overall';
+  show(groups.some(([key]) => key === section) ? section : initial);
   const actions = div('row');
   if (!example) {
     if (ev.passed && data.active !== selectedId && !data.busy) {
-      const title = number < rows.length ? '切换到此版本' : '启用此版本';
-      actions.append(
-        btn(
-          title,
-          () =>
-            modal(
-              title,
-              txt(
-                '启用 ' +
-                  short(selectedId) +
-                  ' 后，满足条件的 RK3588 搜索会优先尝试 Qwen 选择的组合。现有配方、验收结果及聊天模型保持不变。',
-              ),
-              title,
-              () => act('switch', { version: selectedId }, '已切换版本'),
-            ),
-          'primary',
-          'check',
-        ),
-      );
+      const title = selected !== rows[0] ? '切换到此版本' : '启用此版本';
+      actions.append(btn(title, () => activate(selected, data, title, act), 'primary', 'check'));
     }
     actions.append(
       btn(
@@ -706,7 +807,10 @@ function config(d, act) {
 function matched(rows) {
   const pairs = rows.filter((r) => r.paired);
   if (!pairs.length)
-    return txt('在同一项目、同一预算下用「仅按敏感度搜索（对照）」再跑一次，就能比较两个真实任务。', 'hint');
+    return txt(
+      '在同一项目、同一预算下用「仅按敏感度搜索（对照）」再跑一次，就能比较两个真实任务。',
+      'hint',
+    );
   const change = (value) => {
     if (value == null) return '对照误差为 0';
     if (value === 0) return '持平';
@@ -783,7 +887,12 @@ function liveEvidence(live) {
         ['运行方式', '首次命中', '敏感度策略耗时', 'Qwen 辅助耗时'],
         [
           ['每次冷启动', rate(live.guided), seconds(live.seconds.cold[0]), seconds(live.seconds.cold[1])],
-          ['连续任务复用', rate(live.guided), seconds(live.seconds.reuse[0]), seconds(live.seconds.reuse[1])],
+          [
+            '连续任务复用',
+            rate(live.guided),
+            seconds(live.seconds.reuse[0]),
+            seconds(live.seconds.reuse[1]),
+          ],
         ],
       ),
       txt(
@@ -802,7 +911,7 @@ function liveEvidence(live) {
   );
 }
 
-export async function learning(rev, id) {
+export async function learning(rev, id, focus = false) {
   clearTimeout(polling);
   const d = await api('learning');
   if (rev !== app.revision) return;
@@ -810,11 +919,13 @@ export async function learning(rev, id) {
   const act = async (action, data, message) => {
     const value = await api('learning/' + action, data);
     if (rev !== app.revision) return;
-    if (value.added) toast('新增 ' + value.added.train + ' 个训练组合、' + value.added.check + ' 个复测组合');
+    if (value.added)
+      toast('新增 ' + value.added.train + ' 个训练组合、' + value.added.check + ' 个复测组合');
     else if (message) toast(message);
     await learning(rev, id);
   };
   const exampleOnly = !d.versions.length;
+  const missing = id && !d.versions.some((v) => v.id === id) && !['case-1', 'case-2'].includes(id);
   const examples = history(d, true, id, act);
   render(
     head(
@@ -834,6 +945,7 @@ export async function learning(rev, id) {
     ),
     div(
       'stack gain-workspace',
+      missing && note('warn', '找不到链接中的学习版本，以下显示当前学习库和示例。'),
       d.unreadable.length > 0 &&
         note(
           'warn',
@@ -848,6 +960,12 @@ export async function learning(rev, id) {
       exampleOnly ? examples : fold('查看内置两轮对照', examples, id?.startsWith('case-')),
     ),
   );
+  if (focus && id && !missing) {
+    const select = [...document.querySelectorAll('[data-learning-version]')].find(
+      (node) => node.dataset.learningVersion === id,
+    );
+    select?.scrollIntoView({ block: 'center' });
+  }
   if (d.busy)
     polling = setTimeout(() => {
       if (rev === app.revision) learning(rev, id).catch(fail);

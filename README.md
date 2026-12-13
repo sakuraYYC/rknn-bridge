@@ -22,7 +22,7 @@ python -m rknn_bridge studio --open
 | 想做什么 | 从哪里开始 | 需要准备 |
 | --- | --- | --- |
 | 复盘一次失败的量化 | [手写数字实验](http://127.0.0.1:8766/lab#records/mnist)，定位新增错例 | 只需工作台 |
-| 让 Qwen 从量化实验中学习 | [量化学习](http://127.0.0.1:8766/#learning) → 对照两轮 → 创建三分支示例 | 回放无需 GPU，训练另备本地权重和 llama-server |
+| 让 Qwen 从量化实验中学习 | [量化学习](http://127.0.0.1:8766/#learning) → [分批检查旧任务是否退步](http://127.0.0.1:8766/#learning/case-2/history) → 创建三分支示例 | 回放无需 GPU，训练另备本地权重和 llama-server |
 | 编译自己的模型 | 「运行环境」检查镜像，选择目标芯片，例如 `rknn-bridge doctor --prepare rk3588` | 本机 Linux Docker 引擎，首次构建需要联网 |
 | 比较混合精度方案 | 「图像双分支」→「搜索与复核」→ 对照四种候选 | Toolkit2 镜像，三个互斥的数据集 |
 | 验证交付与时延 | [实机回放](http://127.0.0.1:8766/#showcase) · [大张量复测](http://127.0.0.1:8766/#showcase/spatial) · [同芯调度](http://127.0.0.1:8766/#schedules/case) | 历史记录可离线查看，测自己的模型需设备 |

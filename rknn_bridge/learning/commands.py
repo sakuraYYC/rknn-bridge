@@ -34,10 +34,18 @@ def register(sub):
             command.add_argument(
                 "--native", action="store_true", help="重新加载权重，逐条原生推理，核对翻转与首次命中"
             )
+        else:
+            command.add_argument(
+                "--protect-history",
+                action="store_true",
+                help="要求每个旧批次的首次命中数均不低于上一启用版",
+            )
     commands.add_parser("disable", help="暂停使用适配器，保留所有学习记录")
     review = commands.add_parser("review", help="逐图复盘本轮首选组合相对各对照新增、失去的命中")
     review.add_argument("version", help="本机版本号或内置 case-1、case-2")
-    review.add_argument("--fresh", action="store_true", help="只对照本轮新增的独立图")
+    scope = review.add_mutually_exclusive_group()
+    scope.add_argument("--fresh", action="store_true", help="只对照本轮新增的独立图")
+    scope.add_argument("--history", action="store_true", help="按历次新增复测批次比较旧能力与本轮变化")
     suggest = commands.add_parser("suggest", help="仅凭已有实验的 PTQ 和单组前缀给出下一组建议")
     suggest.add_argument("study", type=Path)
 
@@ -50,7 +58,7 @@ def progress(phase, i, n):
 def run(args):
     from ..study import validate_study
     from . import benchmark, guide, runtime, samples
-    from .store import Store, _read, home
+    from .store import HistoryRejected, Store, _read, home
 
     op = args.operation
     code = 0
@@ -74,7 +82,8 @@ def run(args):
             stage = args.stage if args.stage == "digits" else int(args.stage)
             result = {"added": store.add(benchmark.additions(stage))}
         elif op == "review":
-            result = store.review(args.version, "fresh" if args.fresh else "overall")
+            scope = "history" if args.history else "fresh" if args.fresh else "overall"
+            result = store.review(args.version, scope)
         elif op == "verify" and args.native:
             result = store.retest(args.version, progress=progress)
             if not result["reproduced"] or not result["evaluation"]["passed"]:
@@ -93,8 +102,12 @@ def run(args):
                 code = 3
         elif op in ("disable", "activate"):
             version = "" if op == "disable" else args.version
-            store.switch(version)
-            result = {"active": version}
+            try:
+                store.switch(version, protect_history=op == "activate" and args.protect_history)
+                result = {"active": version}
+            except HistoryRejected as exc:
+                code = 3
+                result = {"active": store.read()["active"], "reason": str(exc)}
         elif op == "suggest":
             study = validate_study(_read(args.study))
             if study["target"] != samples.TARGET or study["sdk_version"] != samples.SDK_VERSION:

@@ -207,8 +207,8 @@ class Learning:
         if action == "settings":
             self.store.configure(data)
             return {"saved": True}
-        if action == "switch" and fields == {"version"}:
-            self.store.switch(data["version"])
+        if action == "switch" and fields in ({"version"}, {"version", "protect_history"}):
+            self.store.switch(data["version"], protect_history=data.get("protect_history", False))
             self.pool.release()
             return {"active": data["version"]}
         if action == "bootstrap" and fields == {"stage"}:

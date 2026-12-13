@@ -101,6 +101,11 @@ def test_learning_is_private_opt_in_and_path_free(client, monkeypatch):
     assert start["requirements"]["fresh"]["pairs"]["missing"] == 24
     detail = client.call("learning/review/case-2/fresh")
     assert detail["comparison"]["previous"]["lost"] == 2 and detail["models"] == 28
+    history = client.call("learning/review/case-2/history")
+    assert [b["delta"] for b in history["batches"]] == [2, -2]
+    assert history["batches"][-1]["rows"] == detail["rows"]
+    client.call("learning/switch", {"version": "", "protect_history": 1}, expected=422)
+    client.call("learning/switch", {"version": "", "protect_history": True}, expected=422)
     client.call("learning/review/case-2/train", expected=422)
     client.call("learning/review/case-3/overall", expected=422)
     client.call(
