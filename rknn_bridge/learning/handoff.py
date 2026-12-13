@@ -9,7 +9,6 @@ from contextlib import contextmanager
 from ..json_input import parse_json
 
 SLOT = threading.Lock()
-CHAT = "qwen3:8b"
 
 
 def shared():
@@ -38,26 +37,31 @@ def _call(port, route, payload=None):
 
 def _release(base):
     from ..lab_help import _port, is_local, model_info
+    from .ollama import checked_name
 
     port = _port()
     try:
         running = _call(port, "/api/ps").get("models", [])
     except (ConnectionRefusedError, FileNotFoundError):
         return
-    match = next((item for item in running if is_local(item) and item.get("name") == CHAT), None)
-    if not match:
+    for item in running:
+        if not is_local(item):
+            continue
+        try:
+            name = checked_name(item.get("name"))
+        except ValueError:
+            continue
+        info = model_info(name)
+        if not is_local(info) or not any(
+            line.startswith("FROM ") and line.rstrip().rstrip('"').endswith("sha256-" + base)
+            for line in info.get("modelfile", "").splitlines()
+        ):
+            continue
+        # Never unload unrelated weights or ask Ollama to fetch a new model.
+        result = _call(port, "/api/generate", {"model": name, "stream": False, "keep_alive": 0})
+        if not is_local(result) or result.get("done") is not True:
+            raise ValueError("本机模型尚未释放显存。")
         return
-    info = model_info(CHAT)
-    if not is_local(info) or not any(
-        line.startswith("FROM ") and line.rstrip().rstrip('"').endswith("sha256-" + base)
-        for line in info.get("modelfile", "").splitlines()
-    ):
-        return
-    # Only our installed alias with exactly the same local base can be asked to
-    # release memory. No prompt, new model, deletion or Ollama shutdown.
-    result = _call(port, "/api/generate", {"model": CHAT, "stream": False, "keep_alive": 0})
-    if not is_local(result) or result.get("done") is not True:
-        raise ValueError("本机模型尚未释放显存。")
 
 
 @contextmanager

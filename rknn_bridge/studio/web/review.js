@@ -213,7 +213,7 @@ export function review(j) {
           ? ['为什么没有通过？', '有哪些新增错误？', '输入如何预处理？']
           : ['目标芯片和输入是什么？', '样本如何划分？'];
   if (j.result.patch) suggestions.unshift('这次改写了哪些节点？');
-  if (j.result.guidance) suggestions.unshift('Qwen 优先选了哪些分支，实际命中了吗？');
+  if (j.result.guidance) suggestions.unshift('量化学习优先选了哪些分支，实际命中了吗？');
   if (j.result.acceptance_sha256 && app.home.jobs.some((v) => v.parent === j.id && v.status === 'finished'))
     suggestions.unshift('这批现场数据还过不过、哪些样本是新的？');
   if (j.result.validation || j.result.holdout) suggestions.push('哪份样本的平方误差占比最高？');

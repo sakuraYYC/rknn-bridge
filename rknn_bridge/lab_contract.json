@@ -17,10 +17,12 @@
     "model": {"type": "string", "minLength": 1},
     "elapsed_ms": {"type": "integer", "minimum": 0},
     "fallback_reason": {"type": "string"},
+    "retrieval_hint": {"enum": ["learn_bases","learn_upgrade","learn_graph","learn_board"]},
     "action": {"enum": ["inspect", "plan", "dataset", "layers", "tune", "evaluate", "board", "none"]},
     "operation": {"enum": ["selection", "one_group", "ptq_size", "interaction", "holdout", "board", "benchmark",
       "attribution", "new_errors", "drift", "patch", "ingest", "delivery", "readback", "schedule", "partition",
-      "rkllm", "board_cases", "board_check", "schedule_pairs", "softsign"]},
+      "rkllm", "board_cases", "board_check", "schedule_pairs", "softsign",
+      "learn_bases", "learn_upgrade", "learn_graph", "learn_board"]},
     "comparison": {
       "type": "object", "required": ["scale", "test_rows", "test_sha256", "model_sha256", "methods", "equalization"],
       "properties": {

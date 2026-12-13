@@ -925,7 +925,8 @@ function evidenceLabel(item) {
 }
 function renderAnswer(data) {
   status('answerMode',data.mode==='llm'
-    ? (data.control?'模型选择实验 · ':'本地模型 · ')+data.model+' · '+(data.elapsed_ms/1000).toFixed(1)+' 秒'
+    ? (data.control?'模型选择实验 · ':'本地模型 · ')+data.model+' · '+(data.elapsed_ms/1000).toFixed(1)+' 秒'+
+      (data.retrieval_hint?' · 参考了本地检索的主题提示':'')
     : [data.mode==='rules'?'本地规则分析':'本地文档检索',data.fallback_reason].filter(Boolean).join(' · '));
   byId('asked').textContent=exchange.question;
   byId('downloadAnswer').hidden=data.schema_version!==1;

@@ -1,0 +1,50 @@
+[
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>什么是模型量化？<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "将模型中的浮点数映射到低精度表示，可减少存储开销。"
+  },
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>训练集和测试集有什么区别？<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "训练集用于学习，测试集用于评估泛化能力。"
+  },
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>RGB 代表哪三个颜色通道？<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "红、绿、蓝。"
+  },
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>什么是采样率？<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "每秒采集的样本数量，单位为赫兹。"
+  },
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>如何计算矩形面积？<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "用矩形的长乘以宽。"
+  },
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>给出 Linux 中查看目录内容的命令。<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "可以使用 ls 命令。"
+  },
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>二进制 101 等于十进制的几？<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "等于 5。"
+  },
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>为什么要保留日志？<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "便于复现问题和定位运行故障。"
+  },
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>CPU 是什么？<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "CPU 是中央处理器。"
+  },
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>NCHW 中的 N 表示什么？<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "表示批次大小。"
+  },
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>如何比较两个文件是否相同？<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "可以逐字节比较文件内容。"
+  },
+  {
+    "input": "<｜begin▁of▁sentence｜><｜User｜>HTTP 404 表示什么？<｜Assistant｜><think>\n\n</think>\n\n",
+    "target": "表示没有找到请求的资源。"
+  }
+]

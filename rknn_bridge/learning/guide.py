@@ -8,7 +8,7 @@ from ..json_input import canonical_digest, read_json
 from ..search import next_groups
 from ..studio.files import ID, MIB, atomic, local
 from ..study import _groups, _trials, validate_limits
-from . import evaluation, runtime, samples
+from . import evaluation, models, runtime, samples
 from .pool import Pool
 from .store import Busy, Store
 
@@ -48,10 +48,11 @@ def _inputs(request):
     return tuple(default), examples, digest
 
 
-def _record(version, digest, default, scores):
+def _record(version, digest, default, scores, spec=models.DEFAULT):
     chosen = evaluation.pick(default, scores)
     return {
         "status": "used",
+        **({} if spec == models.DEFAULT else {"model": spec.record()}),
         "version": version,
         "input_sha256": digest,
         "default": list(default),
@@ -77,12 +78,12 @@ def suggest(store, request, *, cancel=None, engine=None, pool=None):
             if any(samples.pattern(groups, e.pair) not in known for e in examples):
                 return _fallback("unseen")
             signature = report["engine_sha256"]
-            engine = engine or runtime.Runtime.locate()
+            engine = store.engine(engine)
             with (pool or Pool(0)).use(engine, adapter, sha, signature, cancel) as client:
                 scores = {e.pair: client.logit(e.prompt) for e in examples}
     except Busy:
         return _fallback("busy")
-    return _record(version, digest, default, scores)
+    return _record(version, digest, default, scores, store.spec)
 
 
 def prefix(study):
@@ -126,7 +127,8 @@ def checked(study, report):
         ):
             raise error
         scores[example.pair] = item["logit"]
-    expected = _record(report["version"], digest, default, scores)
+    spec = models.Model.parse(report["model"]) if "model" in report else models.DEFAULT
+    expected = _record(report["version"], digest, default, scores, spec)
     if (
         canonical_digest(expected) != canonical_digest(report)
         or study["trials"][n + 1]["groups"] != expected["chosen"]
@@ -181,7 +183,9 @@ def listen(root, temp, pool=None):
         yield None
         return
     try:
-        store = Store(root)
+        from .registry import Registry
+
+        store = root if isinstance(root, Store) else Registry(root).store()
         enabled = store.index.is_file() and bool(store.read()["active"])
     except (OSError, ValueError, KeyError, TypeError):
         enabled = False
@@ -194,7 +198,7 @@ def listen(root, temp, pool=None):
         (folder / name).mkdir()
     cancel = Event()
     thread = Thread(
-        target=_respond, args=(folder, store, cancel, pool), name="rknn-qwen-priority", daemon=True
+        target=_respond, args=(folder, store, cancel, pool), name="rknn-local-priority", daemon=True
     )
     thread.start()
     try:

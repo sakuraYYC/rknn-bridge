@@ -20,6 +20,7 @@ import {
   render,
   fail,
   pct,
+  size,
   fold,
   grid,
   code,
@@ -28,9 +29,10 @@ import {
   go,
   refresh,
 } from './ui.js';
+import { showBenchmark } from './benchmark.js';
 
 const labels = {
-  base: '原始 Qwen',
+  base: '训练前对照',
   previous: '上一启用版',
   candidate: '本轮候选',
   sensitivity: '敏感度策略',
@@ -40,11 +42,11 @@ const phases = {
   retest: '准备重新加载底座和本机版本',
   train: '准备训练',
   verify: '核对权重指纹',
-  features: '提取末位置特征',
+  features: '提取冻结底座特征',
   teacher: '读取原始词元分数',
   folds: '分组交叉验证',
-  fit: '训练输出层',
-  base: '复测原始 Qwen',
+  fit: '训练排序权重',
+  base: '复测原始底座',
   previous: '复测上一启用版',
   candidate: '加载并复测候选适配器',
   publish: '写入验收报告',
@@ -75,7 +77,7 @@ function bars(test) {
   );
 }
 
-function summary(current, example) {
+function summary(current, example, model, enabled) {
   const test = current.evaluation.overall;
   const { models, hits } = test.first_pair;
   const diff = hits.candidate - hits.sensitivity;
@@ -85,22 +87,25 @@ function summary(current, example) {
       'gain-lead',
       div(
         'row',
-        tag(example ? '内置实测 · 首轮' : '正在使用 · ' + short(current.id), 'ok'),
-        span('Qwen3 8B · LoRA', 'mono'),
+        tag(
+          example ? '内置实测 · 首轮' : (enabled ? '正在使用 · ' : '未启用 · ') + short(current.id),
+          example || enabled ? 'ok' : 'neutral',
+        ),
+        span(example ? 'Qwen3 8B · LoRA' : model.name + ' · ' + method[model.kind], 'mono'),
       ),
-      h('h2', {}, diff > 0 ? '多命中 ' + diff + ' 次' : '首个双组命中 ' + hits.candidate + ' 次'),
+      h('h2', {}, diff > 0 ? '离线复测多命中 ' + diff + ' 次' : '离线复测命中 ' + hits.candidate + ' 次'),
       txt(
         '对照 ' +
           models +
-          ' 个完整图的编译记录，每张图只给一次双分支机会。命中代表最差相对 RMSE 再降至少 20%。',
+          ' 个已测图，每张图只试一个双组。比 PTQ 和这两组各自单独运行的最佳误差再降至少 20% 即命中。',
       ),
       example
         ? txt('这里只展示合成图的历史对照，当前未使用个人适配器。', 'hint')
-        : link('#learning/' + current.id, '查看当前版本的完整复测', 'text-link', 'arrow'),
+        : link('#learning/' + current.id, '查看该版本的完整复测', 'text-link', 'arrow'),
     ),
     div(
       'gain-chart',
-      h('h3', {}, '第一次就找到高收益组合'),
+      h('h3', {}, '离线复测 · 首个双组命中数'),
       bars(test),
       txt('离线回放结果，无法推断真实应用准确率或板端提速。', 'hint'),
     ),
@@ -330,7 +335,7 @@ async function activate(selected, data, title, act) {
       txt(
         '启用 ' +
           short(selected.id) +
-          ' 后，满足条件的 RK3588 搜索会优先尝试 Qwen 选择的组合。现有配方、验收结果及聊天模型保持不变。',
+          ' 后，满足条件的 RK3588 搜索会优先尝试当前排序器选择的组合。现有配方、验收结果及聊天模型保持不变。',
       ),
       canProtect && h('label', { class: 'row' }, box, '保护旧批次的首次命中数'),
       canProtect &&
@@ -415,8 +420,10 @@ function history(data, example, id, act, reviews) {
     show(groups.some(([key]) => key === section) ? section : initial);
   }
   const actions = div('row');
+  const batches = selected.paired || [];
+  const rejected = batches.some((b) => !b.passed);
   if (!example) {
-    if (ev.passed && data.active !== selectedId && !data.busy) {
+    if (ev.passed && !rejected && data.active !== selectedId && !data.busy) {
       const title = selected !== rows[0] ? '切换到此版本' : '启用此版本';
       actions.append(btn(title, () => activate(selected, data, title, act), 'primary', 'check'));
     }
@@ -478,7 +485,7 @@ function history(data, example, id, act, reviews) {
               div(
                 'stack',
                 txt(
-                  '将在本机逐条运行原始 Qwen' +
+                  '将在本机逐条核对训练前对照' +
                     (selected.parent ? '、上一启用版' : '') +
                     '和候选适配器，共 ' +
                     ev.check.pairs * (selected.parent ? 3 : 2) +
@@ -508,7 +515,10 @@ function history(data, example, id, act, reviews) {
         div(
           'row',
           h('h3', {}, '第 ' + number + ' 轮'),
-          tag(ev.passed ? '允许启用' : '未通过验收', ev.passed ? 'ok' : 'warn'),
+          tag(
+            rejected ? '实编拒绝' : ev.passed ? '允许启用' : '未通过验收',
+            ev.passed && !rejected ? 'ok' : 'warn',
+          ),
           !example && selectedId === data.active && tag('使用中', 'info'),
         ),
         switches,
@@ -522,11 +532,31 @@ function history(data, example, id, act, reviews) {
         'hint',
       ),
       part,
+      batches.length > 0 &&
+        div(
+          'stack learn-gate',
+          h('h3', {}, '已登记的配对实编'),
+          rejected && note('warn', '该版本通过离线复测，但未通过全部实编批次，不能启用或导出部署。'),
+          grid(
+            ['前缀指纹', '父版 → 候选', '误差比变化', '丢失命中的图号', '结论'],
+            batches.map((b) => [
+              short(b.prefix_sha256),
+              b.previous.hits + ' → ' + b.candidate.hits + ' / ' + b.count,
+              b.previous.mean_best_relative.toFixed(4) + ' → ' + b.candidate.mean_best_relative.toFixed(4),
+              b.lost_seeds.join('、') || '无',
+              tag(b.passed ? '通过' : '拒绝', b.passed ? 'ok' : 'warn'),
+            ]),
+          ),
+          txt(
+            '每批对照使用相同的图、前缀和编译预算。候选的命中数不可下降，预算内最佳相对误差的均值不可上升。',
+            'hint',
+          ),
+        ),
       actions,
       fold(
         '如何判定一次升级？',
         txt(
-          '每个输出的 RMSE 先除以它在 PTQ 下的误差，再取最差的比值。若双组至少比 PTQ 和两个单组中的最佳值再降 20%，记为正例。候选的平衡准确率至少 65%，对数损失必须优于原始 Qwen，首组命中必须多于敏感度策略。与当前版相比三项均不能退步，累计和新增复测都要过线。平衡准确率是正负两类召回率的平均值。',
+          '每个输出的 RMSE 先除以它在 PTQ 下的误差，再取最差的比值。若双组至少比 PTQ 和两个单组中的最佳值再降 20%，记为正例。候选的平衡准确率至少 65%，对数损失必须优于训练前对照，首组命中必须多于敏感度策略。与当前版相比三项均不能退步，累计和新增复测都要过线。平衡准确率是正负两类召回率的平均值。',
         ),
       ),
     ),
@@ -785,12 +815,14 @@ function config(d, act, progress) {
             readiness(d),
             d.runtime_error && note('warn', d.runtime_error),
             fold(
-              '配置本地 Qwen3 8B',
+              '本地模型接入说明',
               div(
                 'stack',
                 txt(
-                  '启动工作台之前设置环境变量。RKNN_QWEN_GGUF 指向匹配的 Q4_K_M 底座文件，RKNN_LLAMA_SERVER 指向本机 llama-server。不会下载权重或调用云端接口。',
+                  '使用 GGUF 时，请在启动工作台前让 RKNN_LLAMA_SERVER 指向本机 llama-server，OLLAMA_MODELS 指向本机模型目录。使用 Ollama 向量接口时只需本机服务。不会下载模型。命令行和工作台需使用同一个 RKNN_LEARN_HOME。',
                 ),
+                code('rknn-bridge learn register --ollama deepseek-r1:1.5b'),
+                code('rknn-bridge learn register --gguf ./model.gguf --name MyModel'),
                 code('rknn-bridge learn doctor'),
               ),
             ),
@@ -830,7 +862,7 @@ function matched(rows) {
     'stack learn-decisions',
     h('h3', {}, '同预算实编对照'),
     grid(
-      ['敏感度任务', 'Qwen 任务', '编译预算', '首个双组误差', '预算内最低误差'],
+      ['敏感度任务', '学习排序任务', '编译预算', '首个双组误差', '预算内最低误差'],
       pairs.map(({ id, paired: p }) => [
         link('#jobs/' + p.id, short(p.id) + ' · ' + p.control.pair.join(' + '), 'text-link'),
         link('#jobs/' + id, short(id) + ' · ' + p.guided.pair.join(' + '), 'text-link'),
@@ -921,20 +953,263 @@ function liveEvidence(live) {
   );
 }
 
+const method = { lora: 'GGUF · LoRA', head: 'GGUF · 独立排序层', ollama: 'Ollama · 向量排序层' };
+function modelPanel(d, act, refreshView) {
+  const m = d.model;
+  const choices = d.catalog.models;
+  const available = choices.filter((x) => !x.unreadable);
+  const line = (x) => x.name + ' · ' + method[x.kind] + (x.active ? ' · 已启用 ' + short(x.active) : '');
+  const pick = select(
+    choices.map((x) => [x.id, line(x)]),
+    m.id,
+    () => {
+      use.disabled = d.busy || pick.value === m.id || !available.some((x) => x.id === pick.value);
+    },
+    { 'aria-label': '选择学习底座', disabled: d.busy },
+  );
+  const use = btn('切换底座', () => {
+    const next = available.find((x) => x.id === pick.value);
+    modal(
+      '切换学习底座',
+      div(
+        'stack',
+        h('strong', {}, line(next)),
+        txt('切换后使用该底座自己的数据分区、自动采集设置和训练历史。聊天模型不会改变。'),
+        txt(
+          next.active
+            ? '后续搜索将使用这个底座已验收的版本。'
+            : '尚未启用版本，后续搜索将按原敏感度策略执行。',
+          'hint',
+        ),
+      ),
+      '确认切换',
+      () => act('select', { id: next.id, current: m.id }, '已切换到 ' + next.name),
+    );
+  });
+  use.disabled = true;
+  const attach = btn(
+    '接入本机模型',
+    async () => {
+      const ticket = requestId;
+      const res = await api('learning/discover', { base_id: m.id });
+      if (ticket !== requestId) return;
+      if (!res.models.length) throw Error('未找到本地 Ollama 模型。可在命令行登记 GGUF 文件。');
+      const name = select(
+        res.models.map((x) => [x.name, x.name + ' · ' + size(x.bytes)]),
+        res.models[0].name,
+        () => {},
+      );
+      const mode = select(
+        [
+          ['auto', '自动识别 GGUF'],
+          ['lora', '只接受原生 LoRA'],
+          ['head', 'GGUF 独立排序层'],
+          ['embed', 'Ollama 向量接口'],
+        ],
+        'auto',
+        () => {},
+      );
+      const status = h('p', { role: 'status', class: 'hint' });
+      modal(
+        '接入本机模型',
+        div(
+          'stack',
+          field('已安装的 Ollama 模型', name),
+          field('训练方式', mode),
+          txt(
+            '自动模式检查权重文件、词表和输出层，再选择 LoRA 或独立排序层。只有 Ollama 服务时请选择向量接口，建议使用专用嵌入模型。',
+          ),
+          txt('登记可能需要几秒钟。不会下载模型或改变当前底座。', 'hint'),
+          status,
+        ),
+        '登记底座',
+        async () => {
+          const row = res.models.find((x) => x.name === name.value);
+          status.textContent = '正在本机核对模型指纹和训练方式…';
+          try {
+            const result = await api('learning/register', {
+              base_id: m.id,
+              name: row.name,
+              digest: row.digest,
+              mode: mode.value,
+            });
+            toast('已登记 ' + result.name + ' · ' + method[result.kind]);
+            await refreshView();
+          } finally {
+            status.textContent = '';
+          }
+        },
+      );
+    },
+    'outline',
+    'plus',
+  );
+  const sources = available.filter((x) => x.id !== m.id && x.records.train + x.records.check > 0);
+  const transfer = btn('复用实测数据', () => {
+    const source = select(
+      sources.map((x) => [x.id, x.name + ' · 训练 ' + x.records.train + ' / 复测 ' + x.records.check]),
+      sources[0].id,
+      () => {},
+    );
+    modal(
+      '复用实测数据',
+      div(
+        'stack',
+        field('来源底座', source),
+        txt('合并到 ' + m.name + '，保留原训练和复测分区。重复记录会去重，跨区泄漏会阻止本次合并。'),
+        txt('只复制数值摘要，不复制模型权重、缓存或设置。本次合并不会自动开始训练。', 'hint'),
+      ),
+      '确认合并',
+      () => act('copy-data', { source: source.value }),
+    );
+  });
+  attach.disabled = d.busy;
+  transfer.disabled = d.busy || !sources.length;
+  const comparison = h('div', { hidden: true, class: 'stack learn-bench' });
+  const compare = btn(
+    '对比底座',
+    async () => {
+      if (!comparison.hidden) {
+        comparison.hidden = true;
+        return;
+      }
+      const res = await api('learning/compare');
+      comparison.replaceChildren(
+        h('h3', {}, '相同数据上的最新一轮'),
+        txt(
+          '按训练和复测记录的指纹分组。首次命中反映编译收益，平衡准确率反映分类能力。不同分组不可直接比较。',
+          'hint',
+        ),
+        ...(!res.groups.length ? [txt('还没有版本。先训练候选，或切换到有复测记录的学习库。')] : []),
+        ...res.groups.map((g) =>
+          div(
+            'stack',
+            div(
+              'row',
+              tag('快照 ' + short(g.snapshot)),
+              span(
+                '训练 ' +
+                  g.train.pairs +
+                  ' 组 · 复测 ' +
+                  g.check.pairs +
+                  ' 组 · 敏感度命中 ' +
+                  g.control +
+                  ' / ' +
+                  g.graphs,
+                'hint',
+              ),
+            ),
+            grid(
+              ['模型与方式', '首组命中', '平衡准确率', '对数损失 ↓', '增量体积', '验收'],
+              g.rows.map((r) => [
+                div(
+                  'learn-pick',
+                  h('strong', {}, r.name),
+                  span(method[r.kind] + ' · ' + short(r.version), 'hint'),
+                ),
+                r.hits + ' / ' + g.graphs,
+                pct(r.balanced_accuracy),
+                r.log_loss.toFixed(4),
+                size(r.bytes),
+                tag(
+                  r.passed ? (r.active ? '已启用' : '通过') : r.offline_passed ? '实编拒绝' : '拒绝',
+                  r.passed ? 'ok' : 'warn',
+                ),
+              ]),
+            ),
+          ),
+        ),
+        ...(res.unreadable.length
+          ? [note('warn', '无法核验的底座已排除。' + res.unreadable.map(short).join('、'))]
+          : []),
+        h(
+          'a',
+          { class: 'text-link', href: base + 'learning/compare', download: 'learning-comparison.json' },
+          icon('download', 16),
+          '导出对照 JSON',
+        ),
+      );
+      comparison.hidden = false;
+    },
+    'outline',
+  );
+  return panel(
+    '学习底座',
+    '训练、复测与搜索排序共用所选底座，问答模型独立设置。',
+    div(
+      'stack',
+      div('learn-model-pick', pick, use),
+      div(
+        'row',
+        tag(method[m.kind], 'info'),
+        span(m.architecture + ' · ' + m.width + ' 维 · ' + size(m.size), 'hint'),
+        span('SHA-256 ' + m.sha256.slice(0, 12), 'mono'),
+      ),
+      txt(
+        m.kind === 'lora'
+          ? '只更新 A/B 输出分数差。训练前对照使用原模型的两个词元概率。'
+          : '底座保持冻结，训练独立排序层。训练前对照为零分，按原敏感度策略选组。',
+        'hint',
+      ),
+      d.catalog.selected !== m.id &&
+        note(
+          'warn',
+          '命令行已修改默认底座。请切换至 ' +
+            choices.find((x) => x.id === d.catalog.selected)?.name +
+            ' 以同步。',
+        ),
+      div('row', attach, transfer, compare),
+      comparison,
+      fold(
+        '迁移已验收的版本',
+        div(
+          'stack',
+          txt(
+            '在源机导出数值记录与排序权重。迁移包不含底座文件、缓存或原始输入。导出内容可能涉及个人项目，请仅分享允许转交的数据。',
+          ),
+          d.active
+            ? code(
+                'rknn-bridge learn --base ' + m.id + ' export --version ' + d.active + ' -o ranking-bundle',
+              )
+            : txt('请先启用一个通过验收的版本。', 'hint'),
+          txt('目标机先登记相同底座并核对指纹，再用以下命令复测。请在命令行使用对应工作台的学习库。'),
+          code('rknn-bridge learn check-bundle ranking-bundle'),
+          code('rknn-bridge learn --base ' + m.id + ' deploy ranking-bundle -o verified-learning'),
+          txt(
+            '复测通过后才创建新库。设置 RKNN_LEARN_HOME 指向新目录并重新启动，默认关闭采集和自动训练。',
+            'hint',
+          ),
+        ),
+      ),
+    ),
+    tag(choices.length + ' 个底座'),
+  );
+}
+
 export async function learning(rev, id, focus = false, reviews = new Map()) {
   clearTimeout(polling);
   const ticket = ++requestId;
   const current = () => rev === app.revision && ticket === requestId;
   const d = await api('learning');
   if (!current()) return;
+  if(d.unavailable) {
+    render(head('量化学习','学习库暂不可用，公开实测可以独立复算。'),
+      div('stack gain-workspace',note('warn',d.unavailable),showBenchmark('default',method)));
+    return;
+  }
   const active = d.versions.find((v) => v.id === d.active);
+  const display = active || d.versions[0];
   const act = async (action, data, message) => {
-    const value = await api('learning/' + action, data);
+    const value = await api('learning/' + action, { ...data, base_id: d.model.id });
     if (rev !== app.revision) return;
     if (value.added)
       toast('新增 ' + value.added.train + ' 个训练组合、' + value.added.check + ' 个复测组合');
     else if (message) toast(message);
-    await learning(rev, id, false, reviews);
+    if (action === 'select' && id) {
+      go('learning');
+      return;
+    }
+    await learning(rev, id, false, action === 'select' ? new Map() : reviews);
   };
   const progress = d.busy && inProgress(d.activity, act);
   const notice = h('div', { role: 'status', hidden: true });
@@ -944,7 +1219,7 @@ export async function learning(rev, id, focus = false, reviews = new Map()) {
   render(
     head(
       '量化学习',
-      '用实测误差训练 Qwen3 的双分支排序。只调整搜索次序，聊天模型与验收门槛保持原样。',
+      '用真实编译误差训练双分支排序。先定底座，再用独立数据检验第一次选择是否更好。',
       btn(
         '创建三分支示例',
         async () => {
@@ -965,14 +1240,19 @@ export async function learning(rev, id, focus = false, reviews = new Map()) {
           'warn',
           '以下版本未能核实，已禁止使用。请检查本地文件或切换版本。' + d.unreadable.map(short).join('、'),
         ),
-      summary(active || { evaluation: d.benchmark[0] }, !active),
-      liveEvidence(d.live),
+      modelPanel(d, act, () => learning(rev, id, false, reviews)),
+      (display || d.model.id === 'default') &&
+        summary(display || { evaluation: d.benchmark[0] }, !display, d.model, !!active),
+      showBenchmark(d.model.id, method),
+      d.model.id === 'default' ? liveEvidence(d.live) : fold('内置 Qwen3 对照实验', liveEvidence(d.live)),
       notice,
       config(d, act, progress),
       recent(d.recent),
       !exampleOnly && history(d, false, id, act, reviews),
       !d.busy && div('gain-columns', importPanel(d, act), automation(d, act)),
-      exampleOnly ? examples : fold('查看内置两轮对照', examples, id?.startsWith('case-')),
+      exampleOnly && d.model.id === 'default'
+        ? examples
+        : fold('查看内置 Qwen3 两轮对照', examples, id?.startsWith('case-')),
     ),
   );
   if (focus && id && !missing) {

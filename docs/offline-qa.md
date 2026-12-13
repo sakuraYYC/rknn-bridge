@@ -1,4 +1,23 @@
-# 本地 Qwen、RKNN 知识库与结构化接口
+# 本地模型、RKNN 知识库与结构化接口
+
+## DeepSeek R1 与多底座实编问答
+
+0.11.0 可选择已安装的本机 Ollama 生成模型。`deepseek-r1:1.5b` 已在真实服务上完成结构化工具选择。选择问答模型、学习底座、被量化的语言模型是三个独立操作。见[接入指南](local-models.md)。解释 RKLLM 时会检查标签及已知的 GGUF 元数据，拒绝可识别的同源模型。元数据可能缺失，仍应核对来源。
+
+| 固定题集 | 仅规则 | DeepSeek R1 1.5B | Qwen3 8B |
+| --- | --- | --- | --- |
+| 工作台任务和调度 39 题 | 见原对照 | [37 题直接选对，2 题修正，39 题复算通过](benchmarks/studio-011-deepseek-r1.json) | [39 题均直接选对并通过复算](benchmarks/studio-011-qwen3-8b.json) |
+| 多底座实编 24 题 | [22 题通过](benchmarks/learning-011-rules.json) | [23 题模型选对，1 题回退后通过](benchmarks/learning-011-deepseek-r1.json) | [24 题均选对并复算](benchmarks/learning-011-qwen3-8b.json) |
+
+任务与调度使用不同的提示协议。小型 R1 使用中文分类和规则检索提示，Ask 接口仍从白名单工具取数。实编第二套问题中，12 题是常规问法，另 12 题是改写问法。后者初次试验模型选对 7 题，随后用于改进检索，已并入固定回归。最终 24 题中 22 题有主题提示，另测 4 条缺证据或无关问题，三种方式都拒答。模型独立选中、程序修正和完整系统复算分别计数。测试衡量指定流程，不能据此估算开放问答准确率。
+
+```console
+python tests/studio_questions.py --model deepseek-r1:1.5b -o studio-result.json
+python -m examples.learning_questions --model deepseek-r1:1.5b -o learning-result.json
+rknn-bridge ask "为什么 DeepSeek 继续训练后没有启用第二轮？" --record learning --model deepseek-r1:1.5b
+```
+
+`examples.learning_questions` 加 `--require-llm` 会把任何规则回退计为失败。记录中的 `retrieval_hint` 表明给模型提供过的相关主题，`operation` 表示最终计算所用的工具。未测图号和不支持的时间约束会报错。运行 `check-answer` 可离线核验操作、证据和结果。
 
 普通问答由本机 Ollama 选择只读工具，证据由程序复算。0.10.0 增加了独立的[本地输出层训练](learning.md)，只参与首次双分支的搜索排序。问答可以引用实际选择及编译结果，不会用问答内容训练适配器。
 
@@ -270,7 +289,7 @@ python examples/knowledge_eval.py --classes --model qwen3:8b
 | 口语工具开发题 | 20/21 | 20/21 | 操作码相同 |
 | 0.7 追加工具题 | [9/21](benchmarks/rules-transfer.json) | [18/21](benchmarks/qwen-transfer.json) | 操作码相同 |
 | 0.8 加入单样本归因 | [10/22](benchmarks/rules-tools-22.json) | [19/22](benchmarks/qwen-tools-22.json) | 原 21 题仍为 18/21，归因题 1/1，连续三轮相同 |
-| 工作台内置提示 | 同一工具另有单测 | [24/24](benchmarks/qwen-records.json) | 选中指定操作并成功复算，含 RKLLM 拒绝与通过两种记录。示例提示是集成测试，单独计分 |
+| 工作台内置提示 | 同一工具另有单测 | [30/30](benchmarks/qwen-records.json) | 选中指定操作并成功复算，含 RKLLM 验收、底座实编、版本升级、按图查询和板端证据。示例提示是集成测试，单独计分 |
 | 实验记录改写题 | 5/23 | [20/23](benchmarks/record-queries.json) | 另有 3 题由规则接管。缺证据时两种方式均拒答 5/5 |
 | 实验记录追加题 | 4/23 | [22/23](benchmarks/record-transfer.json) | 另有 1 题由规则接管。缺证据时两种方式均拒答 5/5 |
 

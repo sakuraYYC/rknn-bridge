@@ -5,8 +5,8 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-import unicodedata
 
+from . import llm_preflight
 from .fingerprints import file_digest as digest
 from .json_input import canonical_digest, read_json
 from .recipe import write_json_new
@@ -41,7 +41,7 @@ def _texts(data, seen):
         if (not isinstance(row, dict) or set(row) != {"input", "target"}
                 or not all(isinstance(s, str) and s.strip() for s in row.values())):
             raise ValueError("问答集每项必须包含非空的 input 和 target 字符串。")
-        key = " ".join(unicodedata.normalize("NFKC", row["input"]).casefold().split())
+        key = llm_preflight.question_key(row["input"])
         if key not in seen:
             seen.add(key)
             unique.append(row)
@@ -131,21 +131,31 @@ def _worker(hf, gguf, job, data, out):
         subprocess.run([*cmd, IMAGE, "python3", "/worker.py"], check=True)
 
 
+def _invoke(worker,hf,gguf,job,data,out,expected):
+    try:
+        worker(hf,gguf,job,data,out)
+    except subprocess.CalledProcessError as exc:
+        raise ValueError(f"RKLLM {job['stage']} 阶段失败，容器退出码 {exc.returncode}。") from exc
+    for name in expected:
+        path=out/name
+        if path.is_symlink() or not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"RKLLM {job['stage']} 未生成有效的 {name}，请检查 SDK 日志、模型架构与混合比例。")
+
+
 def experiment(model, calibration, holdout, output, *, target="rk3588", dtype="w8a8", cores=3,
                rates=(0.0, 0.5), budget=2, max_ppl=60.0, min_agreement=0.94, context=512,
-               reference=None, worker=_worker):
-    source = Path(model).resolve(strict=True)
-    gguf = source.is_file() and source.suffix.lower() == ".gguf"
-    if gguf and not reference:
-        raise ValueError("GGUF 验收需用 --reference 传入对应未量化的 Hugging Face 目录。")
-    if not gguf and (not source.is_dir() or reference):
-        raise ValueError("输入本地 Hugging Face 目录或带 --reference 的 GGUF 文件。")
-    hf = Path(reference).resolve(strict=True) if gguf else source
+               reference=None, worker=_worker,skip_unsupported=False):
+    source,hf,gguf=llm_preflight.source_paths(model,reference)
     target, dtype = target.lower(), dtype.lower()
-    if not rates or type(budget) is not int or budget < 1 or len(set(rates)) != len(rates):
-        raise ValueError("需要正数编译预算和互不重复的混合比例。")
-    for rate in rates:
-        validate_job(target, dtype, cores, rate, context)
+    config=dict(target=target,dtype=dtype,cores=cores,context=context,rates=rates,budget=budget)
+    preflight=(llm_preflight.inspect(source, reference=hf, **config) if gguf
+               else llm_preflight.probe(hf,**config))
+    if not preflight["passed"]:
+        allowed=[v["hybrid_rate"] for v in preflight["schedule"] if v["status"]=="planned"]
+        if not skip_unsupported or not allowed:
+            reason=next(v["reason"] for v in preflight["schedule"] if v["status"]=="blocked")
+            raise ValueError(reason+(" 也可用 --skip-unsupported 仅运行预算内兼容的档位。" if allowed else ""))
+        rates=allowed
     _limits(max_ppl, min_agreement)
     cal, test, provenance = datasets(read_json(calibration), read_json(holdout))
     hf_hash = model_hash(hf)
@@ -160,27 +170,48 @@ def experiment(model, calibration, holdout, output, *, target="rk3588", dtype="w
                   trials=[])
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=False)
+    write_json_new(output/"preflight.json",preflight)
     write_json_new(output / "plan.json", dict(record, recipe=recipe))
-    with tempfile.TemporaryDirectory() as tmp:
-        worker(hf, None, dict(recipe, stage="reference"), {"calibration": cal, "holdout": test}, Path(tmp))
-        ref = read_json(Path(tmp) / "reference.json")
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            _invoke(worker,hf,None,dict(recipe,stage="reference"),{"calibration":cal,"holdout":test},
+                    Path(tmp),["reference.json"])
+            ref = read_json(Path(tmp) / "reference.json")
+        if (not isinstance(ref,list) or len(ref)!=len(test) or any(
+            not isinstance(r,dict) or not _number(r.get("nll")) or r["nll"]<0
+            or not isinstance(r.get("top"),list) or not 0<len(r["top"])<=context
+            or any(type(v) is not int or v<0 for v in r["top"]) for r in ref)):
+            raise ValueError("浮点参考结果缺少逐题 token 或有效的损失值。")
+    except (ValueError,OSError,RuntimeError) as exc:
+        write_json_new(output/"failure.json", {
+            "kind":"rkllm_incomplete","schema_version":1,"failed":"reference","recipe":recipe,
+            "completed":[],"attempts":0,"accepted":[],
+        })
+        raise ValueError(f"浮点参考未完成，尚未消耗编译预算。{exc}") from exc
     for i, rate in enumerate(rates[:budget]):
         d = output / f"L{i:02}"
         d.mkdir()
         spec = dict(recipe, hybrid_rate=rate)
         write_json_new(d / "recipe.json", spec)
-        worker(hf, source if gguf else None, dict(spec, stage="build"),
-               {"calibration": cal, "reference": ref}, d)
-        scores = read_json(d / "scores.json")
-        artifact = d / "model.rkllm"
-        if len(scores) != len(test) or not artifact.stat().st_size:
-            raise ValueError("RKLLM 导出为空或未覆盖所有留出文本。")
-        result = summarize(scores, max_ppl, min_agreement)
-        if any(s["tokens"] != len(r["top"]) or s["float_nll"] != r["nll"]
-               for s, r in zip(scores, ref, strict=True)):
-            raise ValueError("浮点 token 序列与候选结果不匹配。")
+        try:
+            _invoke(worker,hf,source if gguf else None,dict(spec,stage="build"),
+                    {"calibration":cal,"reference":ref},d,["scores.json","model.rkllm"])
+            scores = read_json(d / "scores.json")
+            if not isinstance(scores,list) or len(scores) != len(test):
+                raise ValueError("RKLLM 导出未覆盖所有留出文本。")
+            result = summarize(scores, max_ppl, min_agreement)
+            if any(s["tokens"] != len(r["top"]) or s["float_nll"] != r["nll"]
+                   for s, r in zip(scores, ref, strict=True)):
+                raise ValueError("浮点 token 序列与候选结果不匹配。")
+            artifact_sha256=digest(d / "model.rkllm")
+        except (ValueError, OSError, RuntimeError) as exc:
+            write_json_new(output/"failure.json", {
+                "kind":"rkllm_incomplete","schema_version":1,"failed":d.name,"recipe":spec,
+                "completed":[t["id"] for t in record["trials"]],"attempts":i+1,"accepted":[],
+            })
+            raise ValueError(f"{d.name} 编译未完成，已保留前面各档的实测文件。{exc}") from exc
         record["trials"].append(dict(id=d.name, recipe=spec, scores=scores,
-                                      artifact_sha256=digest(artifact), **result))
+                                      artifact_sha256=artifact_sha256, **result))
     record["accepted"] = [t["id"] for t in record["trials"] if t["passed"]]
     record["recommendation"] = "accepted" if record["accepted"] else "rejected"
     record["skipped"] = len(rates) - len(record["trials"])

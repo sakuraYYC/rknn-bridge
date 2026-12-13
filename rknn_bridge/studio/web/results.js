@@ -505,7 +505,7 @@ function priority(r) {
     'priority-note stack',
     div(
       'row between',
-      h('strong', {}, 'Qwen 选择的首个双组 · ' + g.trial),
+      h('strong', {}, (g.model?.style==='deepseek-r1'?'DeepSeek R1':g.model?.architecture||'Qwen3')+' 选择的首个双组 · ' + g.trial),
       link('#learning/' + g.version, '查看版本 ' + g.version.slice(0, 8), 'text-link', 'arrow'),
     ),
     txt('敏感度首选 ' + names(g.default) + '，实际编译 ' + names(g.chosen) + '。'),
@@ -513,7 +513,7 @@ function priority(r) {
     fold(
       '查看每对分支的排序分数',
       grid(
-        ['分支组合', 'A 与 B 的 logit 差'],
+        ['分支组合', g.model && g.model.kind!=='lora'?'独立排序层分数':'A 与 B 的 logit 差'],
         g.scores
           .slice()
           .sort((a, b) => b.logit - a.logit)

@@ -12,7 +12,7 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*(?:/[A-Za-z0-9][A-Za-z0-9_.-]*)*(?
 TEST_QUESTION = "目标芯片和输入预处理是什么？"
 
 
-def installed():
+def installed(*, include_embedding=False):
     entries = _request().get("models")
     if not isinstance(entries, list):
         raise ValueError("本机服务未返回 Ollama 模型清单。")
@@ -35,6 +35,7 @@ def installed():
             or not SHA.fullmatch(digest)
             or item.get("capabilities")
             and "completion" not in item["capabilities"]
+            and not (include_embedding and "embedding" in item["capabilities"])
         ):
             continue
         models.append({"name": name, "bytes": size, "digest": digest})

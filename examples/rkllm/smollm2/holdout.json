@@ -1,0 +1,66 @@
+[
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is the capital of France?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "The capital of France is Paris."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nHow many seconds are in a minute?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "There are 60 seconds in a minute."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is a neural network?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A neural network is a machine learning model made of connected layers."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat does GPU stand for?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "Graphics Processing Unit."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat are the three states of water?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "Water can be solid, liquid, or gas."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nName a programming language used for data analysis.<|im_end|>\n<|im_start|>assistant\n",
+    "target": "Python is a popular programming language for data analysis."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is a microphone used for?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A microphone converts sound into an electrical signal."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nHow do you calculate the area of a rectangle?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "Multiply its length by its width."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is a grayscale image?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A grayscale image contains shades of gray."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is the opposite of true?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "The opposite of true is false."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is the first month of the year?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "The first month of the year is January."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is a dataset?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A dataset is a collection of data."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is a memory address?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A memory address identifies a location in memory."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nHow many sides does a triangle have?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A triangle has three sides."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is the primary function of a battery?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A battery stores energy and supplies electrical power."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is a text file?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A text file stores information as a sequence of characters."
+  }
+]

@@ -1,10 +1,10 @@
 """End-to-end browser regression with packaged studies, a public report and loopback."""
 
 import argparse
-from importlib.resources import files
 import json
-from pathlib import Path
 import threading
+from importlib.resources import files
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -37,8 +37,14 @@ def run(browser, url, output, require_llm):
         loc("#downloadAnswer").click()
     study = validate_study(digits()[0])
     payload = json.loads(response.value.path().read_bytes())
-    assert check_answer(bundled(), payload, loc("#asked").inner_text(), study=study,
-                        expect_operation="interaction", require_llm=require_llm)["passed"]
+    assert check_answer(
+        bundled(),
+        payload,
+        loc("#asked").inner_text(),
+        study=study,
+        expect_operation="interaction",
+        require_llm=require_llm,
+    )["passed"]
     if output:
         output.mkdir(exist_ok=True, parents=True)
         page.screenshot(path=output / "lab-search.png", full_page=True)
@@ -139,8 +145,13 @@ def run(browser, url, output, require_llm):
     with page.expect_download() as response:
         loc("#downloadAnswer").click()
     report = report_record(summarize_report(json.loads(source.read_bytes())))
-    assert check_record(report, json.loads(response.value.path().read_bytes()), loc("#asked").inner_text(),
-                        expect_operation="drift", require_llm=require_llm)["passed"]
+    assert check_record(
+        report,
+        json.loads(response.value.path().read_bytes()),
+        loc("#asked").inner_text(),
+        expect_operation="drift",
+        require_llm=require_llm,
+    )["passed"]
     loc("#mnistReport").click()
     expect(loc("#recallRows tr")).to_have_count(10)
     expect(loc("#reportDrift")).to_be_hidden()
@@ -173,8 +184,9 @@ def run(browser, url, output, require_llm):
     malicious = json.loads(files("rknn_bridge").joinpath("lab_study.json").read_bytes())
     malicious["groups"][0]["name"] = "<b>literal</b>"
     malicious["decision"] = {"recommended": "FORGED"}
-    loc("#studyInput").set_input_files({"name": "study.json", "mimeType": "application/json",
-                                       "buffer": json.dumps(malicious).encode()})
+    loc("#studyInput").set_input_files(
+        {"name": "study.json", "mimeType": "application/json", "buffer": json.dumps(malicious).encode()}
+    )
     expect(loc("#winnerTitle")).to_contain_text("<b>literal</b>")
     expect(loc("#winnerTitle b")).to_have_count(0)
     loc("#recordsTab").click()
@@ -185,8 +197,13 @@ def run(browser, url, output, require_llm):
     with page.expect_download() as response:
         loc("#downloadAnswer").click()
     payload = json.loads(response.value.path().read_bytes())
-    assert check_record(Library().get("mnist"), payload, loc("#asked").inner_text(),
-                        expect_operation="attribution", require_llm=require_llm)["passed"]
+    assert check_record(
+        Library().get("mnist"),
+        payload,
+        loc("#asked").inner_text(),
+        expect_operation="attribution",
+        require_llm=require_llm,
+    )["passed"]
     page.get_by_role("button", name="新增错例与混淆对").click()
     loc("#askRecord").click()
     expect(loc("#answer")).to_contain_text("3559")
@@ -233,6 +250,16 @@ def run(browser, url, output, require_llm):
     expect(loc("#recordSummary")).to_contain_text("T00")
     page.get_by_role("button", name="整批板端复核").click()
     expect(loc("#recordSummary")).to_contain_text("0.004950")
+    loc("#recordSelect").select_option("learning")
+    expect(loc("#recordSummary")).to_contain_text("17/28")
+    page.get_by_role("button", name="新旧版本与退步案例").click()
+    loc("#askRecord").click()
+    expect(loc("#answer")).to_contain_text("保留首轮")
+    loc("#recordSelect").select_option("deepseek-r1")
+    expect(loc("#recordSummary")).to_contain_text("92.92%")
+    expect(loc(".language-review")).to_contain_text("独立留出 · 24 题")
+    loc("#recordSelect").select_option("smollm2")
+    expect(loc("#recordSummary")).to_contain_text("92.91%")
     loc("#recordSelect").select_option("qwen")
     expect(loc("#recordSummary")).to_contain_text("90.70%")
     expect(loc(".language-review")).to_contain_text("独立留出 · 8 题")

@@ -38,6 +38,7 @@ STATIC = {
     "/trace.js": ("trace.js", "text/javascript"),
     "/showcase.js": ("showcase.js", "text/javascript"),
     "/learning.js": ("learning.js", "text/javascript"),
+    "/benchmark.js": ("benchmark.js", "text/javascript"),
     "/learning.css": ("learning.css", "text/css"),
     "/mark.svg": ("mark.svg", "image/svg+xml"),
     "/silicon.svg": ("silicon.svg", "image/svg+xml"),
@@ -148,11 +149,21 @@ class Handler(lab_server._Handler):
 
     def _get(self, parts):
         space = self.server.workspace
+        if (parts[:1] == ["learning"] and parts not in (["learning"], ["learning","benchmark"])
+                and self.server.learning.unavailable):
+            raise ValueError(self.server.learning.unavailable)
         match parts:
             case ["learning"]:
                 return self.server.learning.view()
             case ["learning", "activity"]:
                 return self.server.learning.progress()
+            case ["learning", "models"]:
+                return self.server.learning.registry.available()
+            case ["learning", "compare"]:
+                return self.server.learning.registry.compare()
+            case ["learning", "benchmark"]:
+                from ..learning import matrix
+                return matrix.bundled()
             case ["learning", "round", version]:
                 return self.server.learning.store.checked(version)
             case ["learning", "review", version, scope]:

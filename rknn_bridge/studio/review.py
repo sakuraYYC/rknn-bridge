@@ -11,7 +11,7 @@ from .edge import details
 from .trial_review import TRIAL_ID, compare_trials
 
 TOOLS = {
-    "priority": "仅用于问 Qwen 学习版或 LoRA 首次选择的双分支、是否命中及其实际收益",
+    "priority": "仅用于问量化学习、Qwen、DeepSeek、排序层或 LoRA 首次选择的双分支、是否命中及其实际收益",
     "decision": "是否达标、推荐或超限原因、编译次数与预算、该如何继续",
     "recipe": "输入预处理、图像缩放、颜色顺序、归一化、输入布局、目标芯片、工具包",
     "patch": "图适配或补丁，改写了哪些节点，改写前后 ONNX 的浮点漂移",
@@ -80,6 +80,10 @@ VERDICTS = {
 
 
 def _router(question, model):
+    from . import compact_router
+
+    if compact_router.enabled(model):
+        return compact_router.route(question, model, TOOLS, _rules(question))
     schema = {
         "type": "object",
         "additionalProperties": False,
@@ -123,7 +127,7 @@ FIELD = r"回灌|现场|新样本|新数据|这批|批次|分布偏移|续搜|B-
 def _rules(q):
     ops = []
     for pattern, op in (
-        (r"量化学习|学习版|首(?:个|次)双(?:分支|组)|适配器|LoRA|(?:Qwen|大模型).{0,16}(?:选|排序|分支|命中|优先|建议)", "priority"),
+        (r"量化学习|学习版|首(?:个|次)双(?:分支|组)|适配器|独立排序层|LoRA|(?:Qwen|DeepSeek|Llama|大模型).{0,16}(?:选|排序|分支|命中|优先|建议)", "priority"),
         (r"速度|时延|延迟|吞吐|帧率|耗时|fps|p(?:95|50|99)|多快|每秒|多少毫秒|latency", "speed"),
         (FIELD, "field"),
         (r"板端|板上|设备|上板|实机|端口|驱动|部署|交付|回读|装配|runtime", "device"),
@@ -180,11 +184,19 @@ def choose(question, model, *, baseline=False):
             choice["guard"] = "baseline"
     # Never substitute an aggregate verdict for explicitly scoped measurements.
     required = [k for k in ("priority", "speed", "field", "trials") if k in rules]
+    if "device" in rules and re.search(r"回读|验收戳|交付|精度|能过|能否通过|达标|驱动",question):
+        required.append("device")
+    if "interaction" in rules and re.search(r"撤掉|撤销|消融|逐个|分别移除",question):
+        required.append("interaction")
     # The two counterfactuals answer different questions. Never swap limits.
     limits = {"ptq_size", "one_group"}
     if len(limits.intersection(rules)) == 1:
         required.extend(k for k in rules if k in limits)
     missing = [k for k in required if k not in choice["tools"]]
+    if "interaction" in required and not limits.intersection(rules):
+        choice["tools"] = [k for k in choice["tools"] if k not in limits]
+    if "device" in required and "recipe" in choice["tools"] and re.search("回读",question) and "输入" not in question:
+        choice["tools"] = [k for k in choice["tools"] if k!="recipe"]
     if "trials" in required and not limits.intersection(rules):
         # A measured comparison must not silently apply a hypothetical restriction.
         blocked = limits | {"errors", "decision", "peaks"}
@@ -413,7 +425,10 @@ def _answer(op, question, kb, result, cfg, edge, study):
         names = [group["name"] for group in study["groups"]]
         default = " + ".join(names[i] for i in measured["default"])
         chosen = " + ".join(names[i] for i in measured["chosen"])
-        detail = (f"Qwen 适配器 {measured['version'][:8]} 只调整首个双组。"
+        spec=measured.get("model")
+        label="Qwen" if not spec else ("DeepSeek R1 模板" if spec["style"]=="deepseek-r1" else spec["architecture"])
+        method="独立排序层" if spec and spec["kind"]!="lora" else "适配器"
+        detail = (f"{label} {method} {measured['version'][:8]} 只调整首个双组。"
                   f"敏感度策略首选 {default}，实际在 {measured['trial']} 尝试 {chosen}。")
         if measured["gain"] is None:
             return detail + "编译失败，没有可用于判断收益的测量。"

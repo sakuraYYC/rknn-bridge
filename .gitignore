@@ -21,6 +21,10 @@ field-batches/
 learning-data/
 **/learning/catalog.json
 **/learning/runs/
+**/learning/bases/
+**/learning/registry.json
+**/learning/cache/
+**/learning-bundle/
 local-knowledge/
 *.case.md
 rknn-answer-*.json

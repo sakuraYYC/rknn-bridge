@@ -1,13 +1,15 @@
 """Prospective, budget-matched SDK comparison. Run after freezing an accepted adapter."""
 
 import argparse
+import tempfile
 import time
 from contextlib import ExitStack
 from pathlib import Path
 
 from rknn_bridge.json_input import read_json
-from rknn_bridge.learning import guide, samples
+from rknn_bridge.learning import guide, portable, samples
 from rknn_bridge.learning.pool import Pool
+from rknn_bridge.learning.registry import Registry
 from rknn_bridge.learning.store import Store
 from rknn_bridge.recipe import write_json_new
 from rknn_bridge.study import validate_study
@@ -60,9 +62,7 @@ def compare(store, version, folder, seed, pool):
         raise ValueError("Different PTQ or singleton results. Comparison aborted.")
     if guide.outcome(guided)["default"] != control["trials"][-1]["groups"]:
         raise ValueError("The recorded sensitivity control is inconsistent.")
-    if guided["model_sha256"] in {
-        v["model"] for p in Store(store).read()["dataset"].values() for v in p.values()
-    }:
+    if guided["model_sha256"] in {v["model"] for p in store.read()["dataset"].values() for v in p.values()}:
         raise ValueError("These probes are in the learning corpus. Use new seeds.")
     return {
         "seed": seed,
@@ -76,20 +76,30 @@ def compare(store, version, folder, seed, pool):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--store", type=Path, required=True)
+    parser.add_argument("--base", help="Registered model ID, default is the selected bank")
+    parser.add_argument("--version", help="Pin an accepted candidate without switching the deployed model")
     parser.add_argument("--start", type=int, default=404)
     parser.add_argument("--count", type=int, default=28)
     parser.add_argument("--reuse", action="store_true", help="Reuse one verified server like Studio")
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()
-    current = Store(args.store).current()
-    if not current or args.start < 0 or not 1 <= args.count <= 256:
+    store = Registry(args.store).store(args.base)
+    if not (args.version or store.current()) or args.start < 0 or not 1 <= args.count <= 256:
         parser.error("Choose an active adapter, a nonnegative seed and 1..256 graphs.")
+    with tempfile.TemporaryDirectory(prefix="bridge-compare-") as tmp:
+        bank = Path(tmp) / "frozen"
+        portable.export(store, bank, args.version)
+        run(args, Store(bank, store.binding))
+
+
+def run(args, store):
     args.output.mkdir(parents=True)
-    version, _, digest = current
+    version, _, digest = store.current()
     write_json_new(
         args.output / "plan.json",
         {
             "version": version,
+            "model": store.spec.record(),
             "adapter_sha256": digest,
             "first_seed": args.start,
             "count": args.count,
@@ -102,7 +112,7 @@ def main():
         stack.callback(pool.release)
         for seed in range(args.start, args.start + args.count):
             probe = args.output / f"probe-{seed:04d}"
-            row = compare(args.store, version, probe, seed, pool)
+            row = compare(store, version, probe, seed, pool)
             results.append(row)
             write_json_new(probe / "comparison.json", row)
             print(seed, row["control"]["hit"], row["guided"]["hit"], flush=True)

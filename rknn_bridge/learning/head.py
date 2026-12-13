@@ -1,4 +1,4 @@
-"""Train a binary next-token update to Qwen3's LM head, export a real GGUF LoRA adapter."""
+"""Train a binary ranker, stored as native GGUF LoRA or a separate bounded projection."""
 
 import hashlib
 import math
@@ -6,7 +6,9 @@ import struct
 
 import numpy as np
 
-from .runtime import NO, VOCAB, WIDTH, YES, interrupted
+from ..json_input import canonical_digest
+from .models import DEFAULT, MAX_WIDTH
+from .runtime import interrupted
 
 # The binary softmax depends only on the logit difference. Train that one free
 # vector, split it symmetrically across A and B. Pad to eight lanes for CUDA.
@@ -78,8 +80,8 @@ def fit(
     """Minimize regularized binary cross entropy in the span of frozen last-token activations.
 
     Use a separate scale along the mean direction, so the update can undo base
-    token preference without a bias tensor. The published weight is still 4096
-    coefficients. Rehearsal uses old and new examples with a prior on the
+    token preference without a bias tensor. The update has one coefficient per
+    input dimension. Rehearsal uses old and new examples with a prior on the
     previous accepted update. No validation scores enter this optimizer.
     """
     x = np.asarray(features, dtype=np.float64)
@@ -87,7 +89,9 @@ def fit(
     z = np.asarray(base, dtype=np.float64)
     metrics = statistics(y, z)
     if (
-        x.shape != (len(y), WIDTH)
+        x.ndim != 2
+        or x.shape[0] != len(y)
+        or not 16 <= x.shape[1] <= MAX_WIDTH
         or not np.isfinite(x).all()
         or not metrics["positives"]
         or not metrics["negatives"]
@@ -96,8 +100,9 @@ def fit(
         or not 1 <= steps <= 2000
     ):
         raise ValueError("训练需要完整激活与正、负两类真实量化结果。")
-    prior = np.zeros(WIDTH) if previous is None else np.asarray(previous, dtype=np.float64)
-    if prior.shape != (WIDTH,) or not np.isfinite(prior).all():
+    width = x.shape[1]
+    prior = np.zeros(width) if previous is None else np.asarray(previous, dtype=np.float64)
+    if prior.shape != (width,) or not np.isfinite(prior).all():
         raise ValueError("上轮更新维度不匹配。")
     mean = x.mean(axis=0)
     norm = float(np.linalg.norm(mean))
@@ -176,44 +181,56 @@ def _string(s):
     return struct.pack("<Q", len(raw)) + raw
 
 
-def _header():
+def _header(spec=DEFAULT):
+    if spec.external:
+        return (
+            b"RKBRANK\x01" + bytes.fromhex(canonical_digest(spec.record())) + struct.pack("<I", spec.width)
+        )
     # Narrow GGUF v3 writer. Two fixed, aligned FP16 matrices only. No model
     # parser, executable code, weight downloads or untrusted metadata.
     meta = {
-        "general.architecture": "qwen3",
+        "general.architecture": spec.architecture,
         "general.type": "adapter",
         "general.name": "RKNN Bridge pair gain",
         "adapter.type": "lora",
     }
+    if spec != DEFAULT:
+        meta["rknn_bridge.base_sha256"] = spec.sha256
+        meta["rknn_bridge.model"] = canonical_digest(spec.record())
     data = struct.pack("<4sIQQ", b"GGUF", 3, 2, len(meta) + 1)
     for k, v in meta.items():
         data += _string(k) + struct.pack("<I", 8) + _string(v)
     data += _string("adapter.lora.alpha") + struct.pack("<If", 6, float(LANES))
-    for tag, cols, rows, offset in (("a", WIDTH, LANES, 0), ("b", LANES, VOCAB, 2 * WIDTH * LANES)):
+    for tag, cols, rows, offset in (
+        ("a", spec.width, LANES, 0),
+        ("b", LANES, spec.vocab, 2 * spec.width * LANES),
+    ):
         data += _string("output.weight.lora_" + tag) + struct.pack("<IQQIQ", 2, cols, rows, 1, offset)
     return data + b"\0" * ((-len(data)) % 32)
 
 
-def encode(delta):
-    a = np.zeros((LANES, WIDTH), dtype="<f2")
-    b = np.zeros((VOCAB, LANES), dtype="<f2")
-    if np.shape(delta) != (WIDTH,) or not np.isfinite(delta).all() or np.max(np.abs(delta)) > 100:
+def encode(delta, spec=DEFAULT):
+    if np.shape(delta) != (spec.width,) or not np.isfinite(delta).all() or np.max(np.abs(delta)) > 100:
         raise ValueError("无效的适配器更新。")
+    if spec.external:
+        return _header(spec) + np.asarray(delta, dtype="<f2").tobytes()
+    a = np.zeros((LANES, spec.width), dtype="<f2")
+    b = np.zeros((spec.vocab, LANES), dtype="<f2")
     a[0] = delta
-    b[YES, 0], b[NO, 0] = 0.5, -0.5
-    return _header() + a.tobytes() + b.tobytes()
+    b[spec.yes, 0], b[spec.no, 0] = 0.5, -0.5
+    return _header(spec) + a.tobytes() + b.tobytes()
 
 
-def decode(path, digest):
+def decode(path, digest, spec=DEFAULT):
     """A different adapter, including a mutation outside the two active rows, is never loaded."""
-    header = _header()
-    size = len(header) + 2 * LANES * (WIDTH + VOCAB)
+    header = _header(spec)
+    size = len(header) + (2 * spec.width if spec.external else 2 * LANES * (spec.width + spec.vocab))
     if path.is_symlink() or not path.is_file() or path.stat().st_size != size:
         raise ValueError("本地适配器不存在或大小不符。")
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("适配器指纹不匹配。")
-    delta = np.frombuffer(raw, dtype="<f2", count=WIDTH, offset=len(header)).astype(np.float64)
-    if encode(delta) != raw:
-        raise ValueError("适配器不是允许的双词元输出层更新。")
+    delta = np.frombuffer(raw, dtype="<f2", count=spec.width, offset=len(header)).astype(np.float64)
+    if encode(delta, spec) != raw:
+        raise ValueError("适配器与底座或允许的双词元输出层更新不匹配。")
     return delta

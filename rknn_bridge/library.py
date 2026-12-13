@@ -218,6 +218,21 @@ class Library:
                 "qwen-confirmation", "Qwen2.5 0.5B · 24 题独立复测",
                 {"rkllm": ("lab_rkllm.json + lab_rkllm_inputs.json + lab_records.json", new)},
             )
+            for key,title,digest in (
+                ("deepseek-r1","DeepSeek R1 蒸馏版 1.5B · 两档留出验收",
+                 "8c8a07ccc5e3c6dcf05c489ad27b37f9c78c36a6b8ced924d86947da607d466c"),
+                ("smollm2","SmolLM2 135M · W8A8 留出验收",
+                 "53a86c94a676f11c00f2c5839b1499c7fd40fc7ae9b2ac8fa6297cb9fe131dff"),
+            ):
+                filename="lab_"+key.replace("-","_")+".json"
+                example=read_json(Path(__file__).with_name(filename))
+                if canonical_digest(example)!=digest:
+                    raise ValueError("内置 RKLLM 试验的文件指纹不一致。")
+                report=validate_record(example["record"])
+                check_plan(report,example["plan"])
+                self.bundled[key]=make_record(key,title,{"rkllm":(filename,report)})
+            from .learning import explain
+            self.bundled["learning"]=make_record("learning","六款本地底座 · 实编对比与升级复验",explain.facts())
         self.paths = {}
         self._blocks = {}
 

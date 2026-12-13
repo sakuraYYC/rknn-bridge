@@ -1,0 +1,50 @@
+[
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat does CPU stand for?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "Central Processing Unit."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nHow many bits are in a byte?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "There are eight bits in a byte."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat color is a ripe banana?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A ripe banana is yellow."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nHow do you calculate the area of a square?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "Multiply the side length by itself."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is an audio sample?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "It is a measurement of a sound signal at a specific time."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is a tensor?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A tensor is a multidimensional array of numbers."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nName the smallest prime number.<|im_end|>\n<|im_start|>assistant\n",
+    "target": "The smallest prime number is 2."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is an image pixel?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A pixel is a single point in a digital image."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat does RGB mean?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "RGB stands for red, green, and blue."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is a compiler?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A compiler translates source code into another form."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nWhat is the purpose of a test set?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "A test set measures performance on unseen data."
+  },
+  {
+    "input": "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nHow do you find the mean of a list?<|im_end|>\n<|im_start|>assistant\n",
+    "target": "Add the values and divide by the number of values."
+  }
+]

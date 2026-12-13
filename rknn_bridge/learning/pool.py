@@ -3,6 +3,8 @@
 from contextlib import ExitStack, contextmanager
 from threading import RLock, Timer
 
+from . import models
+
 
 class Pool:
     """Only one llama-server, only in the supervising process. Never retains a training engine."""
@@ -38,6 +40,15 @@ class Pool:
     @contextmanager
     def use(self, engine, adapter, digest, expected, cancel):
         with self.lock:
+            if models.of(engine).kind == "ollama":
+                # A local tag can be replaced. Never retain the identity check or a GPU slot.
+                self._clear()
+                if engine.verify(cancel) != expected:
+                    raise ValueError("本机 Ollama 引擎与验收版本不同。")
+                with engine.open(adapter=adapter, cancel=cancel) as client:
+                    self.loads += 1
+                    yield client
+                return
             try:
                 self.generation += 1
                 if self.idle:

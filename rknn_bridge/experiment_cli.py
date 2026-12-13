@@ -104,23 +104,45 @@ def register(sub):
     p = command("compare-schedules", "复算交替运行的同核与分核调度，验证逐组日志及计划指纹")
     p.add_argument("fleet", type=Path, help="包含 same.json、schedule.json 和已验收模型的目录")
     p.add_argument("--runs", type=Path, help="板端交替复测日志，默认为模型目录下的 pairs")
-    p = command("rkllm", "独立 RKLLM 1.3.1 环境编译与留出文本逐 token 验收")
-    p.add_argument("model", type=Path, help="本机 HF 目录或 GGUF 模型")
-    p.add_argument("--reference", type=Path, help="GGUF 对应的原始浮点 HF 目录")
+    from .llm_preflight import TEMPLATES
+
+    p=command("rkllm-data","给原始问答套用固定对话模板，去重并冻结分区")
+    p.add_argument("--template",choices=TEMPLATES,required=True)
+    p.add_argument("--calibration",type=Path,required=True)
+    p.add_argument("--holdout",type=Path,required=True)
+    for name,title in (("rkllm-inspect","离线检查本地模型结构和可用混合比例，不调用编译器"),
+                       ("rkllm","独立 RKLLM 1.3.1 环境编译与留出文本逐 token 验收")):
+        p=command(name,title,output=name=="rkllm")
+        p.add_argument("model", type=Path, help="本机 HF 目录或 GGUF 模型")
+        p.add_argument("--reference", type=Path, help="GGUF 对应的原始浮点 HF 目录")
+        p.add_argument("--target", default="rk3588",type=str.lower)
+        p.add_argument("--quantized-dtype", dest="dtype", default="w8a8",type=str.lower)
+        p.add_argument("--num-npu-core", dest="cores", type=int, default=3)
+        p.add_argument("--hybrid-rate", dest="rates", type=float, action="append")
+        p.add_argument("--max-context", dest="context", type=int, default=512)
+        p.add_argument("--budget", type=int, default=2)
+        if name=="rkllm-inspect":
+            p.add_argument("-o","--output",type=Path)
     p.add_argument("--calibration", type=Path, required=True)
     p.add_argument("--holdout", type=Path, required=True)
-    p.add_argument("--target", default="rk3588")
-    p.add_argument("--quantized-dtype", dest="dtype", default="w8a8")
-    p.add_argument("--num-npu-core", dest="cores", type=int, default=3)
-    p.add_argument("--hybrid-rate", dest="rates", type=float, action="append")
-    p.add_argument("--max-context", dest="context", type=int, default=512)
-    p.add_argument("--budget", type=int, default=2)
+    p.add_argument("--skip-unsupported",action="store_true",help="只运行原预算内通过形状预检的比例，保存完整预检记录")
     for name in ("rkllm", "rkllm-preview"):
         if name == "rkllm-preview":
             p = command(name, "回放已有 RKLLM 分数，预览新门槛，不改变原结论")
             p.add_argument("path", type=Path)
         p.add_argument("--max-ppl", type=float, required=True)
         p.add_argument("--min-agreement", type=float, required=True)
+    p=command("rkllm-ship","核对模型、配方、问答、二进制后装配一档通过 PC 验收的 RKLLM")
+    p.add_argument("path",type=Path,help="已完成的 rkllm.json")
+    p.add_argument("--trial",required=True)
+    p.add_argument("--model",type=Path,required=True)
+    p.add_argument("--reference",type=Path)
+    p.add_argument("--calibration",type=Path,required=True)
+    p.add_argument("--holdout",type=Path,required=True)
+    p=command("check-rkllm-package","复核 RKLLM 部署目录与可选的板端驱动版本",output=False)
+    p.add_argument("package",type=Path)
+    p.add_argument("--driver",help="从目标板 /sys/module/rknpu/version 读取的版本号")
+    p.add_argument("-o","--output",type=Path)
     p = command("rkllm-board", "核对板端运行日志，出现驱动或计算错误时丢弃性能数字")
     p.add_argument("path", type=Path)
     p.add_argument("--trial", required=True)
@@ -157,6 +179,25 @@ def run(args):
         masks = [int(s, 0) for _, s, _ in items]
         budgets = [float(b) for _, _, b in items]
         value = scheduling.schedule(packages, masks, budgets, output, **kwargs)
+    elif command=="rkllm-inspect":
+        from .llm_preflight import inspect
+        kwargs["rates"]=kwargs["rates"] or [0.0,0.5]
+        value=inspect(**kwargs)
+        passed=value["passed"]
+        if output:
+            value=write_json_new(output,value)
+    elif command=="rkllm-data":
+        from .llm_preflight import prepare
+        value=prepare(output=output,**kwargs)
+    elif command=="rkllm-ship":
+        from .llm_package import ship
+        value=ship(output=output,**kwargs)
+    elif command=="check-rkllm-package":
+        from .llm_package import verify
+        value=verify(**kwargs)
+        passed=value["passed"]
+        if output:
+            value=write_json_new(output,value)
     elif command == "rkllm":
         kwargs["rates"] = kwargs["rates"] or [0.0, 0.5]
         value = llm_study.experiment(output=output, **kwargs)

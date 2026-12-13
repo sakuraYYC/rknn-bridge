@@ -1,0 +1,417 @@
+{
+  "plan": {
+    "kind": "rkllm",
+    "schema_version": 1,
+    "version": "1.3.1",
+    "model": "DeepSeek-R1-Distill-Qwen-1.5B",
+    "model_sha256": "128d59f07c6a84a1175549d6ff94a48e9130550035f851c251209300158a04fc",
+    "reference_sha256": "128d59f07c6a84a1175549d6ff94a48e9130550035f851c251209300158a04fc",
+    "datasets": {
+      "calibration": {
+        "samples": 12,
+        "removed": 0,
+        "sha256": "024a7b20d25de37cefb0a9ed9a1ff156508eaefbf4b175392239b8888961ae5f"
+      },
+      "holdout": {
+        "samples": 24,
+        "removed": 0,
+        "sha256": "0dec9490e6ec16b8ae0ac33d96073265c04ac2422cf1c5de98ac2435533a3f66"
+      }
+    },
+    "budget": 2,
+    "requested_rates": [
+      0.0,
+      0.5
+    ],
+    "limits": {
+      "max_perplexity": 60.0,
+      "min_token_agreement": 0.9
+    },
+    "reference": "Hugging Face float32 CPU",
+    "backend": "RKLLM get_logits PC",
+    "trials": [],
+    "recipe": {
+      "target": "rk3588",
+      "quantized_dtype": "w8a8",
+      "num_npu_core": 3,
+      "max_context": 512,
+      "format": "huggingface",
+      "quantized_algorithm": "normal",
+      "optimization_level": 1
+    }
+  },
+  "record": {
+    "kind": "rkllm",
+    "schema_version": 1,
+    "version": "1.3.1",
+    "model": "DeepSeek-R1-Distill-Qwen-1.5B",
+    "model_sha256": "128d59f07c6a84a1175549d6ff94a48e9130550035f851c251209300158a04fc",
+    "reference_sha256": "128d59f07c6a84a1175549d6ff94a48e9130550035f851c251209300158a04fc",
+    "datasets": {
+      "calibration": {
+        "samples": 12,
+        "removed": 0,
+        "sha256": "024a7b20d25de37cefb0a9ed9a1ff156508eaefbf4b175392239b8888961ae5f"
+      },
+      "holdout": {
+        "samples": 24,
+        "removed": 0,
+        "sha256": "0dec9490e6ec16b8ae0ac33d96073265c04ac2422cf1c5de98ac2435533a3f66"
+      }
+    },
+    "budget": 2,
+    "requested_rates": [
+      0.0,
+      0.5
+    ],
+    "limits": {
+      "max_perplexity": 60.0,
+      "min_token_agreement": 0.9
+    },
+    "reference": "Hugging Face float32 CPU",
+    "backend": "RKLLM get_logits PC",
+    "trials": [
+      {
+        "id": "L00",
+        "recipe": {
+          "target": "rk3588",
+          "quantized_dtype": "w8a8",
+          "num_npu_core": 3,
+          "max_context": 512,
+          "format": "huggingface",
+          "quantized_algorithm": "normal",
+          "optimization_level": 1,
+          "hybrid_rate": 0.0
+        },
+        "scores": [
+          {
+            "tokens": 16,
+            "matches": 15,
+            "float_nll": 40.54191970825195,
+            "quantized_nll": 44.27740478515625
+          },
+          {
+            "tokens": 14,
+            "matches": 12,
+            "float_nll": 48.81636428833008,
+            "quantized_nll": 52.102210998535156
+          },
+          {
+            "tokens": 24,
+            "matches": 23,
+            "float_nll": 33.178077697753906,
+            "quantized_nll": 34.48220443725586
+          },
+          {
+            "tokens": 20,
+            "matches": 18,
+            "float_nll": 26.874853134155273,
+            "quantized_nll": 34.293827056884766
+          },
+          {
+            "tokens": 15,
+            "matches": 11,
+            "float_nll": 48.069332122802734,
+            "quantized_nll": 48.96115493774414
+          },
+          {
+            "tokens": 10,
+            "matches": 10,
+            "float_nll": 3.6335883140563965,
+            "quantized_nll": 4.413246154785156
+          },
+          {
+            "tokens": 14,
+            "matches": 12,
+            "float_nll": 23.150915145874023,
+            "quantized_nll": 21.49648094177246
+          },
+          {
+            "tokens": 16,
+            "matches": 16,
+            "float_nll": 38.46415710449219,
+            "quantized_nll": 35.701011657714844
+          },
+          {
+            "tokens": 13,
+            "matches": 12,
+            "float_nll": 36.25422286987305,
+            "quantized_nll": 36.74566650390625
+          },
+          {
+            "tokens": 12,
+            "matches": 11,
+            "float_nll": 7.6756110191345215,
+            "quantized_nll": 9.741576194763184
+          },
+          {
+            "tokens": 18,
+            "matches": 14,
+            "float_nll": 43.0670166015625,
+            "quantized_nll": 51.678768157958984
+          },
+          {
+            "tokens": 12,
+            "matches": 9,
+            "float_nll": 68.40509033203125,
+            "quantized_nll": 67.21671295166016
+          },
+          {
+            "tokens": 12,
+            "matches": 12,
+            "float_nll": 36.112083435058594,
+            "quantized_nll": 33.46734619140625
+          },
+          {
+            "tokens": 13,
+            "matches": 10,
+            "float_nll": 24.282546997070312,
+            "quantized_nll": 26.222578048706055
+          },
+          {
+            "tokens": 18,
+            "matches": 15,
+            "float_nll": 50.534088134765625,
+            "quantized_nll": 47.48699951171875
+          },
+          {
+            "tokens": 9,
+            "matches": 9,
+            "float_nll": 20.99733543395996,
+            "quantized_nll": 17.875110626220703
+          },
+          {
+            "tokens": 16,
+            "matches": 14,
+            "float_nll": 27.678979873657227,
+            "quantized_nll": 29.295475006103516
+          },
+          {
+            "tokens": 14,
+            "matches": 13,
+            "float_nll": 32.41456985473633,
+            "quantized_nll": 32.0103874206543
+          },
+          {
+            "tokens": 13,
+            "matches": 13,
+            "float_nll": 24.16941261291504,
+            "quantized_nll": 25.246562957763672
+          },
+          {
+            "tokens": 12,
+            "matches": 10,
+            "float_nll": 49.468833923339844,
+            "quantized_nll": 43.16929626464844
+          },
+          {
+            "tokens": 14,
+            "matches": 10,
+            "float_nll": 35.05777359008789,
+            "quantized_nll": 30.37679672241211
+          },
+          {
+            "tokens": 20,
+            "matches": 18,
+            "float_nll": 55.17275619506836,
+            "quantized_nll": 55.05662155151367
+          },
+          {
+            "tokens": 15,
+            "matches": 12,
+            "float_nll": 36.02568054199219,
+            "quantized_nll": 31.56095314025879
+          },
+          {
+            "tokens": 13,
+            "matches": 11,
+            "float_nll": 35.508872985839844,
+            "quantized_nll": 38.13153839111328
+          }
+        ],
+        "artifact_sha256": "a4b0daff89918522dde59aaf3a59d2922b99958f2aa59396f99f39d2ef37f00b",
+        "tokens": 353,
+        "matches": 310,
+        "float_perplexity": 10.971898723039363,
+        "perplexity": 11.14279392881104,
+        "token_agreement": 0.8781869688385269,
+        "failures": [
+          "min_token_agreement"
+        ],
+        "passed": false
+      },
+      {
+        "id": "L01",
+        "recipe": {
+          "target": "rk3588",
+          "quantized_dtype": "w8a8",
+          "num_npu_core": 3,
+          "max_context": 512,
+          "format": "huggingface",
+          "quantized_algorithm": "normal",
+          "optimization_level": 1,
+          "hybrid_rate": 0.5
+        },
+        "scores": [
+          {
+            "tokens": 16,
+            "matches": 15,
+            "float_nll": 40.54191970825195,
+            "quantized_nll": 40.306060791015625
+          },
+          {
+            "tokens": 14,
+            "matches": 13,
+            "float_nll": 48.81636428833008,
+            "quantized_nll": 52.318729400634766
+          },
+          {
+            "tokens": 24,
+            "matches": 23,
+            "float_nll": 33.178077697753906,
+            "quantized_nll": 34.67854309082031
+          },
+          {
+            "tokens": 20,
+            "matches": 20,
+            "float_nll": 26.874853134155273,
+            "quantized_nll": 26.98741340637207
+          },
+          {
+            "tokens": 15,
+            "matches": 13,
+            "float_nll": 48.069332122802734,
+            "quantized_nll": 48.29092788696289
+          },
+          {
+            "tokens": 10,
+            "matches": 10,
+            "float_nll": 3.6335883140563965,
+            "quantized_nll": 3.221674919128418
+          },
+          {
+            "tokens": 14,
+            "matches": 11,
+            "float_nll": 23.150915145874023,
+            "quantized_nll": 24.86197853088379
+          },
+          {
+            "tokens": 16,
+            "matches": 15,
+            "float_nll": 38.46415710449219,
+            "quantized_nll": 37.32203674316406
+          },
+          {
+            "tokens": 13,
+            "matches": 13,
+            "float_nll": 36.25422286987305,
+            "quantized_nll": 37.2141227722168
+          },
+          {
+            "tokens": 12,
+            "matches": 12,
+            "float_nll": 7.6756110191345215,
+            "quantized_nll": 7.941596031188965
+          },
+          {
+            "tokens": 18,
+            "matches": 17,
+            "float_nll": 43.0670166015625,
+            "quantized_nll": 44.754268646240234
+          },
+          {
+            "tokens": 12,
+            "matches": 11,
+            "float_nll": 68.40509033203125,
+            "quantized_nll": 66.89661407470703
+          },
+          {
+            "tokens": 12,
+            "matches": 12,
+            "float_nll": 36.112083435058594,
+            "quantized_nll": 37.661380767822266
+          },
+          {
+            "tokens": 13,
+            "matches": 11,
+            "float_nll": 24.282546997070312,
+            "quantized_nll": 22.750804901123047
+          },
+          {
+            "tokens": 18,
+            "matches": 16,
+            "float_nll": 50.534088134765625,
+            "quantized_nll": 51.12076187133789
+          },
+          {
+            "tokens": 9,
+            "matches": 8,
+            "float_nll": 20.99733543395996,
+            "quantized_nll": 18.789382934570312
+          },
+          {
+            "tokens": 16,
+            "matches": 14,
+            "float_nll": 27.678979873657227,
+            "quantized_nll": 29.3850154876709
+          },
+          {
+            "tokens": 14,
+            "matches": 13,
+            "float_nll": 32.41456985473633,
+            "quantized_nll": 32.51252365112305
+          },
+          {
+            "tokens": 13,
+            "matches": 13,
+            "float_nll": 24.16941261291504,
+            "quantized_nll": 25.080036163330078
+          },
+          {
+            "tokens": 12,
+            "matches": 11,
+            "float_nll": 49.468833923339844,
+            "quantized_nll": 47.91358947753906
+          },
+          {
+            "tokens": 14,
+            "matches": 14,
+            "float_nll": 35.05777359008789,
+            "quantized_nll": 34.37586975097656
+          },
+          {
+            "tokens": 20,
+            "matches": 18,
+            "float_nll": 55.17275619506836,
+            "quantized_nll": 58.08632278442383
+          },
+          {
+            "tokens": 15,
+            "matches": 12,
+            "float_nll": 36.02568054199219,
+            "quantized_nll": 36.068946838378906
+          },
+          {
+            "tokens": 13,
+            "matches": 13,
+            "float_nll": 35.508872985839844,
+            "quantized_nll": 36.3536376953125
+          }
+        ],
+        "artifact_sha256": "18188918c3b7614f94c4d21be0144aa3ada1b4a8babafc7d558c70d0b2bf6da8",
+        "tokens": 353,
+        "matches": 328,
+        "float_perplexity": 10.971898723039363,
+        "perplexity": 11.266019194667885,
+        "token_agreement": 0.9291784702549575,
+        "failures": [],
+        "passed": true
+      }
+    ],
+    "accepted": [
+      "L01"
+    ],
+    "recommendation": "accepted",
+    "skipped": 0
+  }
+}

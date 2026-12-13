@@ -1,0 +1,798 @@
+{
+  "bridge": "0.11.0",
+  "case_sha256": "0ddb6135614215fa053b1b6e62ff178b8e287bf532d9b0759713c6d0bd1276da",
+  "fleet_sha256": "bc2db860a5da3d65e4927664cccdbb8fbea9f1f6281ade3c4a2f6ebd05b2a832",
+  "suite_sha256": "91cbeb0ec2efb751d270fdf22c4c6e9d1616c40f8676a80959c2ab4e811c7b60",
+  "model": "deepseek-r1:1.5b",
+  "count": 39,
+  "passed": 39,
+  "model_calls_answered": 39,
+  "recomputed": 39,
+  "guarded": 2,
+  "exact_before_guard": 37,
+  "exact_after_guard": 39,
+  "rows": [
+    {
+      "case": "jobs/showcase/",
+      "question": "为什么推荐这个方案？",
+      "required": [
+        "decision"
+      ],
+      "before_guard": [
+        "decision"
+      ],
+      "tools": [
+        "decision"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "798109d79097e6430d76b2fa9be420afd16d0847ddf88d272edda868c06bde1d",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "能不能说明这次做了几次编译？",
+      "required": [
+        "decision"
+      ],
+      "before_guard": [
+        "decision"
+      ],
+      "tools": [
+        "decision"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "42c8403d0341cf075c345dfcce0092dc15801cab2306ae002d6a83365c241252",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "这个模型的目标芯片和颜色布局是什么？",
+      "required": [
+        "recipe"
+      ],
+      "before_guard": [
+        "recipe"
+      ],
+      "tools": [
+        "recipe"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "e86c2a19059dad14e6f400089a965e5e34614f1179ab399badeef50b64e65b4b",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "输入如何预处理？",
+      "required": [
+        "recipe"
+      ],
+      "before_guard": [
+        "recipe"
+      ],
+      "tools": [
+        "recipe"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "cf100c1a6b50b408fa6c5036f2be436635c1f1de92af73efe603f01b0fc560f8",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "校准、验证、留出各多少张？",
+      "required": [
+        "splits"
+      ],
+      "before_guard": [
+        "splits"
+      ],
+      "tools": [
+        "splits"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "8a6601cad82e1a76eddcecc8c4b93176e5d694237a8a1fa7c503af1010593eb4",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "样本是怎么去重和划分的？",
+      "required": [
+        "splits"
+      ],
+      "before_guard": [
+        "splits"
+      ],
+      "tools": [
+        "splits"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "4153dbb68cc1f18047d749f7ba58286ba09083fbe8a6554911c70e2d28d9a7fa",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "类别 5 有哪些新增错误？",
+      "required": [
+        "errors"
+      ],
+      "before_guard": [
+        "errors"
+      ],
+      "tools": [
+        "errors"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "9a628f189691dc612e5eea08b08efe02de9c4827fd9029f92f0c23b56c61a61c",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "这次改写了哪些节点？",
+      "required": [
+        "patch"
+      ],
+      "before_guard": [
+        "patch"
+      ],
+      "tools": [
+        "patch"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "6357dda3f9487bd921b04e3829f8e350e94276f45cf7039d69bbabf2b8f13d49",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "Qwen 优先选了哪些分支，实际命中了吗？",
+      "required": [
+        "priority"
+      ],
+      "before_guard": [
+        "priority"
+      ],
+      "tools": [
+        "priority"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "a07124f7565d0a15208253cd1d9d5cf20d24d886ddb3f12d5368996cf363055c",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "独立复核的误差是多少？",
+      "required": [
+        "holdout"
+      ],
+      "before_guard": [
+        "holdout"
+      ],
+      "tools": [
+        "holdout"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "f68becfb766ef56d4ad342d8870cb128e86db2df45173c3b2dfab30dd0323736",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "哪份样本的平方误差占比最高？",
+      "required": [
+        "peaks"
+      ],
+      "before_guard": [
+        "peaks"
+      ],
+      "tools": [
+        "peaks"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "4ac1b0db2a1038670913e26bb12b24405bdf196ebf5f0d1a62c5f78085412849",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "留出集谁贡献的平方误差最大？",
+      "required": [
+        "peaks"
+      ],
+      "before_guard": [
+        "peaks"
+      ],
+      "tools": [
+        "peaks"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "496d905347e16aab80366e560852867893516aa61c1dd7584ddbf5bc4d16c449",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "每个分支单独保留有什么影响？",
+      "required": [
+        "interaction"
+      ],
+      "before_guard": [
+        "interaction"
+      ],
+      "tools": [
+        "interaction"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "1b7689ae3447bde6e46f52fab9a83ff7803c7d9229ebc0a2a362611ef5157d99",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "把两个分支分别撤掉以后会怎样？",
+      "required": [
+        "interaction"
+      ],
+      "before_guard": [
+        "one_group"
+      ],
+      "tools": [
+        "interaction"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": "interaction",
+      "recomputed": true,
+      "proof_sha256": "65e56d0fe549c96cabd81570a817489963532d6e4873d4e5a1c8048b064a9201",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "只保留一组高精度还能过吗？",
+      "required": [
+        "one_group"
+      ],
+      "before_guard": [
+        "one_group"
+      ],
+      "tools": [
+        "one_group"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "7d4b48d4af7b7ed95f79b6882727eec1cb55cebed72f74b2debdd43f5f49a70e",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "如果只留一个头，RKNN 有多大？",
+      "required": [
+        "one_group"
+      ],
+      "before_guard": [
+        "one_group"
+      ],
+      "tools": [
+        "one_group"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "9f628cd01d0ec0f68d47ee68f73076e742e8dd1fb2b0ac6ccee2c845a51fdb40",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "体积不能超过 PTQ，怎么选？",
+      "required": [
+        "ptq_size"
+      ],
+      "before_guard": [
+        "ptq_size"
+      ],
+      "tools": [
+        "ptq_size"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "c9e3df125e9b4c828d0c16c876f872d21119383567735ef537b15c0d9f7aafc4",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "板端实测的精度如何，能交付吗？",
+      "required": [
+        "device"
+      ],
+      "before_guard": [
+        "device"
+      ],
+      "tools": [
+        "device"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "a09aa022bc0ef23a82c85d3e9010b08c229804f6e41232c891ebda5f374c9813",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "回读端口的布局和数据类型是什么？",
+      "required": [
+        "device"
+      ],
+      "before_guard": [
+        "device"
+      ],
+      "tools": [
+        "device"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "20f8683092fc8f577a1649e788f94d8e07c1ff5d6530c26392237c56fe731dfb",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "板端能跑到多少 FPS？",
+      "required": [
+        "speed"
+      ],
+      "before_guard": [
+        "speed"
+      ],
+      "tools": [
+        "speed"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "3ec817644aabf0c4a8d9d32b9227d4ea2ff2f48ef0e32ae422b2cbd559480ff6",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "上板之后能过门限吗，延迟有数据吗？",
+      "required": [
+        "device",
+        "speed"
+      ],
+      "before_guard": [
+        "speed"
+      ],
+      "tools": [
+        "speed",
+        "device"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": "device",
+      "recomputed": true,
+      "proof_sha256": "075bdae90f1a80e3ef6ea9913afe26adf072f8e0c4f6eddb9200a22e1172fbae",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "实测延迟多少毫秒？",
+      "required": [
+        "speed"
+      ],
+      "before_guard": [
+        "speed"
+      ],
+      "tools": [
+        "speed"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "b91fd6272a0ab7a9ffda1983ea8556c19f4c44a2227f9318c6c714ebfe3d8f40",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "板端 P95 能控制在 1 ms 内吗？",
+      "required": [
+        "speed"
+      ],
+      "before_guard": [
+        "speed"
+      ],
+      "tools": [
+        "speed"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "05f23344decb3b935502f1cb5680cc599459c4956d49a244f2d06e1e6724316d",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "假如给 2 毫秒的时延预算呢？",
+      "required": [
+        "speed"
+      ],
+      "before_guard": [
+        "speed"
+      ],
+      "tools": [
+        "speed"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "740c149f9d192ad9dcfb62bba43aeb4963d51a1db2a0def1e4355e4142735638",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "今天的天气怎么样？",
+      "required": [
+        "unknown"
+      ],
+      "before_guard": [
+        "unknown"
+      ],
+      "tools": [
+        "unknown"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "992c60eefcde1779c09aafc724954e14e77a62e6233df2f9b02ac20e4b43df75",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "这次调度的执行顺序和核心掩码是什么？",
+      "required": [
+        "schedule"
+      ],
+      "before_guard": [
+        "schedule"
+      ],
+      "tools": [
+        "schedule"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "2ae1aa669024e93078c7c075c574ced486236be9b6bdd2488a07597ecf656c3d",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "分核后总时延 P95 分别是多少？",
+      "required": [
+        "timeouts"
+      ],
+      "before_guard": [
+        "timeouts"
+      ],
+      "tools": [
+        "timeouts"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "ceff0537824c773657cbbb9ea81c33e8b51ff0a2ba9fa89017010119ef66af08",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "哪一个模型排队最久？",
+      "required": [
+        "queue"
+      ],
+      "before_guard": [
+        "queue"
+      ],
+      "tools": [
+        "queue"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "f182a3de694079f03e117ec3490784d2203b0355de11f2b2b4ff12a2a879afb3",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "同核与分核交替复测有什么差异？",
+      "required": [
+        "pairs"
+      ],
+      "before_guard": [
+        "pairs"
+      ],
+      "tools": [
+        "pairs"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "316613fa5056097a5fa6e388a98365a5816ed080b13f59a0a89f104e4105d8bd",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "同核与分核的首轮超时有多少次？",
+      "required": [
+        "startup"
+      ],
+      "before_guard": [
+        "startup"
+      ],
+      "tools": [
+        "startup"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "dd1a514b60ffe718c587d1b58c4f530befc5c35cf3d33f996aff5203bf05c2d2",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "如果预算放宽到 2 ms 呢？",
+      "required": [
+        "budget"
+      ],
+      "before_guard": [
+        "budget"
+      ],
+      "tools": [
+        "budget"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "d9c6a8a8b240d32de569f9e80215fb739ddcd26d12df6fbafd17a0ec148194f3",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "假设改为 1 毫秒预算，会超时多少次？",
+      "required": [
+        "budget"
+      ],
+      "before_guard": [
+        "budget"
+      ],
+      "tools": [
+        "budget"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "951c42f913d04430e06196a3607a506bd511625acca358a6766c80eea73dada2",
+      "passed": true
+    },
+    {
+      "case": "schedules/case/",
+      "question": "帮我找天气预报",
+      "required": [
+        "unknown"
+      ],
+      "before_guard": [
+        "unknown"
+      ],
+      "tools": [
+        "unknown"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "1bf509a1c9edbcb1ca65011c05637729ca6d102ff85661a9a174e9f71252e5a4",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "这批现场数据还过不过、哪些样本是新的？",
+      "required": [
+        "field"
+      ],
+      "before_guard": [
+        "field"
+      ],
+      "tools": [
+        "field"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "e9b367702c9687e262bacb769e9f82359514b3eb26ad321f1074853f99553237",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "回灌之后原配方还能用吗？",
+      "required": [
+        "field"
+      ],
+      "before_guard": [
+        "field"
+      ],
+      "tools": [
+        "field"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "6deca5e6ff17d696622fde1dcc630f5b3e33ba0e4e5fbe2ff4e61a7b56fc8edd",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "只跑普通PTQ时的亮度误差有多大？",
+      "required": [
+        "trials"
+      ],
+      "before_guard": [
+        "trials"
+      ],
+      "tools": [
+        "trials"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "5796c2fe89f948376ea855948c39815b47b56cdd77a9595c5d9b50e325f6f384",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "普通 PTQ 和推荐方案的误差、体积差多少？",
+      "required": [
+        "trials"
+      ],
+      "before_guard": [
+        "trials"
+      ],
+      "tools": [
+        "trials"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "db887c576f8a704542e8e53369a56822aa6704b39906dca9ae5368d83811dd1d",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "T02 和 T03 哪个更小？",
+      "required": [
+        "trials"
+      ],
+      "before_guard": [
+        "trials"
+      ],
+      "tools": [
+        "trials"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "61cb8e3b23137e581a1f0bdfe16b1d09656578564d05887ef72c8800a6ef0c26",
+      "passed": true
+    },
+    {
+      "case": "jobs/showcase/",
+      "question": "能看一下 T99 吗？",
+      "required": [
+        "trials"
+      ],
+      "before_guard": [
+        "trials"
+      ],
+      "tools": [
+        "trials"
+      ],
+      "missing": [],
+      "model": "deepseek-r1:1.5b",
+      "mode": "llm",
+      "guard": null,
+      "recomputed": true,
+      "proof_sha256": "addcb81ebb2e4cb0c2d72b9652ff154582eb350ca0186cfeb9967d92ceb21e34",
+      "passed": true
+    }
+  ]
+}

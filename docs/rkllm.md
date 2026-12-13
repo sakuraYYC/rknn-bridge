@@ -1,5 +1,61 @@
 # 用独立浮点参考验收 RKLLM
 
+## DeepSeek R1 与 SmolLM2 实测
+
+被测语言模型与解释模型分开。可在实验库选择 [DeepSeek 两档](http://127.0.0.1:8766/lab#records/deepseek-r1) 或 [SmolLM2 单档](http://127.0.0.1:8766/lab#records/smollm2)。本次用 Qwen3 8B 解读 DeepSeek，用 DeepSeek R1 1.5B 解读 SmolLM2，两份问答均通过独立复算。没有本地模型时也能使用规则查看记录。
+
+使用固定的 [Rockchip RKLLM](https://github.com/airockchip/rknn-llm) 1.3.1、RK3588、W8A8、3 核、最大上下文 512。每个任务有两次预算，困惑度上限 60，逐 token 一致率下限 90%。先在 CPU 计算 Hugging Face FP32 参考，再用 `get_logits()` 比较相同的目标位置。下表记录各自留出问题的实际结果。
+
+| 模型与权重来源 | hybrid_rate | 一致的 token | 量化困惑度 | PC 验收 |
+| --- | ---: | ---: | ---: | --- |
+| [DeepSeek R1 Distill Qwen 1.5B](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B/tree/ad9f0ae0864d7fbcd1cd905e3c6c5b069cc8b562) | 0 | 310 / 353，87.82% | 11.1428 | 一致率不足 |
+| 同一底座、相同问答 | 0.5 | 328 / 353，92.92% | 11.2660 | 通过 |
+| [SmolLM2 135M Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/tree/12fd25f77366fa6b3b4b768ec3050bf629380bac) | 0 | 131 / 141，92.91% | 4.6901 | 通过 |
+
+DeepSeek 使用 12 条校准、24 条留出，浮点困惑度 10.9719。第二档的困惑度略升，一致率提高了 18 个 token，满足两条门槛。不同模型的分词器和样本不同，请在同一任务内比较。数据见 [DeepSeek 输入与计划](../examples/rkllm/deepseek-r1)、[逐题分数](../rknn_bridge/lab_deepseek_r1.json)、[SmolLM2 输入与计划](../examples/rkllm/smollm2) 和[逐题分数](../rknn_bridge/lab_smollm2.json)。
+
+### 按同一计划重跑
+
+先准备下文的独立镜像、对应本地 HF 目录与足够的磁盘。示例问答已经套用模板，可直接使用。临时目录和输出目录均由本机管理，运行中不向公网发送问题。输出目录必须尚不存在。
+
+```console
+rknn-bridge rkllm-inspect ./models/DeepSeek-R1-Distill-Qwen-1.5B --hybrid-rate 0 --hybrid-rate 0.5
+rknn-bridge rkllm ./models/DeepSeek-R1-Distill-Qwen-1.5B --calibration examples/rkllm/deepseek-r1/calibration.json --holdout examples/rkllm/deepseek-r1/holdout.json --target rk3588 --quantized-dtype w8a8 --num-npu-core 3 --hybrid-rate 0 --hybrid-rate 0.5 --budget 2 --max-context 512 --max-ppl 60 --min-agreement 0.9 -o build/deepseek
+rknn-bridge rkllm-ship build/deepseek/rkllm.json --trial L01 --model ./models/DeepSeek-R1-Distill-Qwen-1.5B --calibration examples/rkllm/deepseek-r1/calibration.json --holdout examples/rkllm/deepseek-r1/holdout.json -o build/ship-deepseek
+rknn-bridge check-rkllm-package build/ship-deepseek
+```
+
+另一个可复现的案例是 SmolLM2 隐藏层宽度 576，在此版 SDK 与芯片组合下，非零混合比例的尝试中途退出，进程返回 0 但没有 `scores.json`。现在会在编译前标出该限制，默认中止。显式指定 `--skip-unsupported` 后只运行原预算内通过预检的档位。`preflight.json` 保留原始次序和被跳过的比例，不会递补预算外的候选。
+
+```console
+rknn-bridge rkllm ./models/SmolLM2-135M-Instruct --calibration examples/rkllm/smollm2/calibration.json --holdout examples/rkllm/smollm2/holdout.json --hybrid-rate 0 --hybrid-rate 0.5 --skip-unsupported --min-agreement 0.9 -o build/smollm2
+```
+
+使用自有问答时，先为校准与留出各准备一个原始 JSON 数组，每条形如 `{"input":"什么是量化？","target":"用低精度表示数值。" }`。`rkllm-data` 只接收未套模板的原文，预设 `plain`、`chatml`、`deepseek-r1`、`smollm2`，不会运行外部模板代码。对照去重时去掉已知聊天包装，统一全半角、大小写和空白。推理保留所选模板和答案原文。
+
+```console
+rknn-bridge rkllm-data --template deepseek-r1 --calibration ./cal.json --holdout ./held.json -o build/my-qa
+```
+
+浮点参考不完整、进程失败、缺少二进制或逐题分数无效时，`failure.json` 记录失败档位和已消耗预算。已产生的文件可用于排查，未完成的实验不会生成可验收报告。
+
+### 从验收记录装配到板端
+
+`rkllm-ship` 复核原始计划、模型目录指纹、两份问答、逐题分数及各次编译的二进制。未通过的 L00 不能装配。目录包含被选中的 `model.rkllm`、配方、报告、验收戳、C++ 源文件与 CMake 配置。请使用可信来源的包和运行时，校验和只能检查一致性。
+
+在 Linux 板上准备 C++17、CMake、OpenSSL、JsonCpp、pkg-config 和含 `rkllm.h`、`librkllmrt.so` 的 RKLLM 目录。在包外构建。
+
+```console
+cmake -S build/ship-deepseek -B build/text -DRKLLM_ROOT=/opt/rkllm
+cmake --build build/text --target bridge-text
+build/text/bridge-text check build/ship-deepseek
+build/text/bridge-text --check-driver
+```
+
+本轮在 Orange Pi 5 Plus 上编译运行器并分别检查了两个实际包。文件校验通过，板端驱动为 0.8.8，运行前检查要求至少 0.9.7，两个包均在模型初始化前停止。也可用 `check-rkllm-package build/ship-deepseek --driver 0.8.8` 重现退出码 3。`--driver` 只比较传入版本，不能代替板上实跑。**尚无有效的语言模型板端速度和内存成绩。** [图 1105 的板端数字](local-models.md)仅属于 RKNN 小图。
+
+## Qwen2.5 基准
+
 本例的被测模型是 [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/7ae557604adf67be50417f59c2c2f167def9a775)，工作台的解释模型是本机 Ollama 上的 Qwen3 8B。解释端只选择读取哪一份记录，指标由 Python 复算。被测对象的 logits 不交给解释模型。若服务返回与被测模型相同的标准化模型名，问答会退回规则。换名部署时仍需操作者核实权重身份。
 
 ## 先查看实测结论

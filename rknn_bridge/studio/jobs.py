@@ -131,6 +131,7 @@ class Jobs:
         self.closing = False
         self.learning_events = None
         self.priority_pool = None
+        self.priority_store = None
         self.unreadable = 0
         for project in projects.iterdir():
             if not ID.fullmatch(project.name):
@@ -355,7 +356,7 @@ class Jobs:
         jid = item["id"]
         learning = None
         if item["action"] == "tune" and state(task, "job")["config"]["strategy"] == "sensitivity":
-            learning = store.home(self.projects.parent)
+            learning = self.priority_store if self.priority_store is not None else store.home(self.projects.parent)
         with (tempfile.TemporaryDirectory(dir=task, prefix=".worker-") as temp,
               guide.listen(learning, temp, self.priority_pool) as channel):
             env = dict(

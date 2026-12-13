@@ -7,9 +7,10 @@ from ..json_input import canonical_digest, parse_json
 from ..studio.bundle import artifact_path
 from ..studio.files import ID, local, now, state
 from ..study import validate_study
-from . import benchmark, guide, insights, runtime, samples
+from . import benchmark, guide, insights, models, runtime, samples
 from .pool import Pool
-from .store import Store, _read, home
+from .registry import Registry
+from .store import _read, home
 
 
 def _phase(status="idle", **kwargs):
@@ -25,10 +26,21 @@ def _note(exc):
 class Learning:
     def __init__(self, workspace):
         self.workspace = workspace
-        self.store = Store(home(workspace.root))
+        self.unavailable = ""
+        try:
+            self.registry = Registry(home(workspace.root))
+            self.store = self.registry.store()
+        except (OSError, ValueError, KeyError, IndexError, TypeError):
+            self.unavailable = (
+                "暂时无法读取学习底座清单。请检查 RKNN_LEARN_HOME 和 registry.json，修复后重启。"
+                "已暂停本次会话的采集和学习排序，仍可使用普通搜索。"
+            )
+            self.store = None
+        workspace.jobs.priority_store = self.store if self.store is not None else False
         self.pool = Pool()
         workspace.jobs.priority_pool = self.pool
         self.lock = threading.RLock()
+        self.controls = threading.Lock()
         self.access = threading.Lock()
         self.queue = queue.Queue()
         self.cancel = threading.Event()
@@ -40,11 +52,12 @@ class Learning:
         self.thread = threading.Thread(target=self._loop, name="rknn-local-learning", daemon=True)
         self.thread.start()
         # put_nowait does not acquire the workspace lock or touch the learning store.
-        workspace.jobs.learning_events = self.queue
+        workspace.jobs.learning_events = self.queue if not self.unavailable else None
 
     def close(self):
         self.workspace.jobs.learning_events = None
         self.workspace.jobs.priority_pool = None
+        self.workspace.jobs.priority_store = None
         with self.lock:
             self.closing = True
             self.cancel.set()
@@ -63,7 +76,7 @@ class Learning:
                 return None
 
         return (stamp("catalog.json"),) + tuple(
-            stamp("runs", active, name) for name in ("adapter.gguf", "report.json") if active
+            stamp("runs", active, name) for name in (self.store.spec.artifact, "report.json") if active
         )
 
     def _snapshot(self):
@@ -92,19 +105,25 @@ class Learning:
             }
 
     def view(self):
-        summary = self._snapshot()
-        try:
-            runtime.Runtime.locate()
-            reason = ""
-        except (OSError, ValueError) as exc:
-            reason = _note(exc)
+        if self.unavailable:
+            return {"unavailable": self.unavailable}
+        with self.lock:
+            summary = self._snapshot()
+            progress = self.progress()
+            try:
+                self.store.engine()
+                reason = ""
+            except (OSError, ValueError) as exc:
+                reason = _note(exc)
+            catalog = self.registry.available()
         return {
             **summary,
+            "catalog": catalog,
             "runtime_error": reason,
             "benchmark": benchmark.history(),
             "live": benchmark.prospective(),
             "recent": self._recent(),
-            **self.progress(),
+            **progress,
         }
 
     def _recent(self):
@@ -173,7 +192,7 @@ class Learning:
                 or not any(row["id"] == version for row in self._snapshot()["versions"])
             ):
                 raise ValueError("请选择本机已保存且可核实的学习版本。")
-            runtime.Runtime.locate()
+            self.store.engine()
             self.busy = True
             self.cancel.clear()
             self.activity = _phase("queued", phase=action)
@@ -194,6 +213,23 @@ class Learning:
         return {"added": added}
 
     def post(self, action, data):
+        if self.unavailable:
+            raise ValueError(self.unavailable)
+        # Bind the browser's base_id and its mutation in one serialized operation.
+        if not self.controls.acquire(blocking=False):
+            raise ValueError("另一窗口正在更新学习库，请稍后重试。")
+        try:
+            return self._post(action,data)
+        finally:
+            self.controls.release()
+
+    def _post(self, action, data):
+        if not isinstance(data, dict):
+            raise ValueError("学习操作需要 JSON 对象。")
+        if "base_id" in data:
+            data = dict(data)
+            if data.pop("base_id") != self.store.spec.key:
+                raise ValueError("其他窗口已切换学习底座。请刷新后再操作。")
         fields = set(data)
         if action == "cancel" and not fields:
             with self.lock:
@@ -209,6 +245,36 @@ class Learning:
         with self.lock:
             if self.busy or self.closing:
                 raise ValueError("请等待当前学习任务结束。")
+        if action == "discover" and not fields:
+            from ..studio.local_models import installed
+
+            return {"models": installed(include_embedding=True)}
+        if action == "select" and fields == {"id", "current"}:
+            return self._select(data["id"], data["current"])
+        if action == "register" and fields == {"name", "digest", "mode"}:
+            from .ollama import binding
+
+            if (
+                data["mode"] not in ("auto", "head", "lora", "embed")
+                or not isinstance(data["digest"], str)
+                or not samples.SHA.fullmatch(data["digest"])
+            ):
+                raise ValueError("请从本机清单中选择模型及训练方式。")
+            self.pool.release()
+            model = binding(data["name"], data["digest"], data["mode"])
+            if model.spec.key == self.store.spec.key and model != self.store.binding:
+                # Same content at a new local path, without changing the selected data partition.
+                with self.workspace.lock, self.lock, self.access:
+                    self._switchable()
+                    value = self.registry.register(model)
+                    self._bind(self.registry.store(model.spec.key))
+                    return value
+            return self.registry.register(model)
+        if action == "copy-data" and fields == {"source"}:
+            result = self.registry.copy_data(data["source"], self.store.spec.key)
+            with self.lock:
+                self.last_import = {"added": result["added"], "at": now()}
+            return result
         if action == "settings":
             self.store.configure(data)
             return {"saved": True}
@@ -236,6 +302,29 @@ class Learning:
             return self._added((data["partition"], read(x)) for x in raw)
         raise ValueError("请检查学习操作及参数。")
 
+    def _switchable(self):
+        if self.busy or self.closing or self.queue.unfinished_tasks or self.workspace.jobs.active():
+            raise ValueError("请等待编译、采集或训练完成后再切换学习底座。")
+
+    def _bind(self, store):
+        self.pool.release()
+        self.store = store
+        self.workspace.jobs.priority_store = store
+        self.activity = _phase()
+        self.cached = self.last_import = None
+
+    def _select(self, key, current):
+        with self.workspace.lock, self.lock, self.access:
+            self._switchable()
+            if current != self.store.spec.key:
+                raise ValueError("学习库已在另一窗口切换，请刷新。")
+            selected, _ = self.registry.read()
+            if selected != current and key != selected:
+                raise ValueError("命令行已更新默认选择，请先切换到清单中的新默认底座。")
+            store = self.registry.use(key, current=selected)
+            self._bind(store)
+            return store.binding.public()
+
     def _progress(self, phase, i, n):
         with self.lock:
             self.activity.update(phase=phase, completed=i, total=n)
@@ -247,11 +336,20 @@ class Learning:
             runtime.interrupted(self.cancel)
             self.pool.release()
             if action == "doctor":
-                evidence = runtime.diagnose(self.cancel)
+                evidence = (
+                    runtime.diagnose(self.cancel)
+                    if self.store.binding == models.LEGACY
+                    else runtime.diagnose(self.cancel, self.store.binding)
+                )
                 value = _phase(
                     "success",
                     phase="doctor",
-                    message="底座、词表、特征和概率验证通过。",
+                    message="底座与临时权重联测通过。"
+                    + (
+                        f"预期变化 {evidence['expected_shift']:.4f}，实测 {evidence['actual_shift']:.4f}。"
+                        if "actual_shift" in evidence
+                        else ""
+                    ),
                     engine=evidence["engine_sha256"],
                 )
             elif action == "retest":
@@ -292,16 +390,19 @@ class Learning:
             self.activity = value
 
     def _loop(self):
-        while (message := self.queue.get()) is not None:
-            if self.closing:
-                return
-            action, jid = message
-            if action != "collect":
-                self._run(action, jid)
-                continue
+        while True:
+            message = self.queue.get()
             try:
+                if message is None or self.closing:
+                    return
+                action, jid = message
+                if action != "collect":
+                    self._run(action, jid)
+                    continue
                 if self._snapshot()["settings"]["collect"]:
                     self._added([("auto", self._from_job(jid))])
             except Exception as exc:  # noqa: BLE001 - isolate rejected imports from the compiler
                 with self.lock:
                     self.last_import = {"skipped": _note(exc), "at": now()}
+            finally:
+                self.queue.task_done()

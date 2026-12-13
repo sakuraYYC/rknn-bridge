@@ -727,7 +727,7 @@ function limits(p, d, update) {
             '搜索策略',
             select(
               [
-                ['sensitivity', '敏感度搜索 · 可用时启用 Qwen'],
+                ['sensitivity', '敏感度搜索 · 可用时启用学习排序'],
                 ['sensitivity_only', '仅按敏感度搜索（对照）'],
                 ['greedy', '贪心搜索'],
               ],

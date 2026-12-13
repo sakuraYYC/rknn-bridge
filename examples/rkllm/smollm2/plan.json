@@ -1,0 +1,40 @@
+{
+  "kind": "rkllm",
+  "schema_version": 1,
+  "version": "1.3.1",
+  "model": "SmolLM2-135M-Instruct",
+  "model_sha256": "0cc4c8d447e29bb2c7415be3684ad4f6b0db8a85f51a144bc4635528a64dede7",
+  "reference_sha256": "0cc4c8d447e29bb2c7415be3684ad4f6b0db8a85f51a144bc4635528a64dede7",
+  "datasets": {
+    "calibration": {
+      "samples": 12,
+      "removed": 0,
+      "sha256": "38c5b9f1b6233a7517b05e9b6661fc1a2fd4ca12cc5b7f37b686a922f6539097"
+    },
+    "holdout": {
+      "samples": 16,
+      "removed": 0,
+      "sha256": "a78f04be60a648da19f8fd57ab19b7b5ba2f6cd24674d42f80bae579335290a3"
+    }
+  },
+  "budget": 2,
+  "requested_rates": [
+    0.0
+  ],
+  "limits": {
+    "max_perplexity": 60.0,
+    "min_token_agreement": 0.9
+  },
+  "reference": "Hugging Face float32 CPU",
+  "backend": "RKLLM get_logits PC",
+  "trials": [],
+  "recipe": {
+    "target": "rk3588",
+    "quantized_dtype": "w8a8",
+    "num_npu_core": 3,
+    "max_context": 512,
+    "format": "huggingface",
+    "quantized_algorithm": "normal",
+    "optimization_level": 1
+  }
+}

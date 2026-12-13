@@ -2,6 +2,56 @@
   min-width: 0;
   gap: 18px;
 }
+.learn-model-pick {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.learn-bench {
+  border-top: 1px solid #dbe9e1;
+  padding-top: 16px;
+}
+.learn-bench[hidden] {
+  display: none;
+}
+.learn-matrix {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.learn-matrix > details > summary {
+  color: var(--dark);
+  font-weight: 650;
+}
+.benchmark-body > .stack + .stack {
+  border-top: 1px solid #dbe9e1;
+  padding-top: 18px;
+}
+.bench-hit {
+  display: grid;
+  gap: 4px;
+  min-width: 82px;
+  font-variant-numeric: tabular-nums;
+}
+.bench-hit meter {
+  width: 100%;
+  max-width: 125px;
+  accent-color: var(--green);
+}
+.bench-select {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+@media (max-width: 850px) {
+  .bench-select {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.gain-workspace .mono,
+.learn-bench .learn-pick {
+  overflow-wrap: anywhere;
+}
 .gain-summary,
 .gain-columns {
   display: grid;
@@ -150,6 +200,41 @@
   .gain-line {
     gap: 5px;
     grid-template-columns: 74px minmax(14px, 1fr) 60px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .gain-workspace :is(.learn-matrix, .learn-gate, .learn-bench) :is(table, tbody, tr) {
+    display: block;
+    min-width: 0;
+  }
+  .gain-workspace :is(.learn-matrix, .learn-gate, .learn-bench) thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .gain-workspace :is(.learn-matrix, .learn-gate, .learn-bench) tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--light);
+  }
+  .gain-workspace :is(.learn-matrix, .learn-gate, .learn-bench) td {
+    display: grid;
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+    justify-items: start;
+    border: 0;
+    padding: 5px 0;
+    max-width: none;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .gain-workspace :is(.learn-matrix, .learn-gate, .learn-bench) td::before {
+    content: attr(data-label);
+    color: var(--muted);
     font-size: 12px;
   }
 }

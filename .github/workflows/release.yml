@@ -62,6 +62,9 @@ jobs:
           assert len(bundled().documents) >= 4 and len(bundled().scale_pages) == 8
           assert len(digits("32")[1]["comparison"]["methods"]) == 4
           from rknn_bridge.library import Library
+          from rknn_bridge.learning import matrix
+          assert matrix.bundled()["board"]["timing"]["calls"] == 768
+          assert Library().get("deepseek-r1") and Library().get("smollm2")
           from rknn_bridge.record_tools import ask_record, check_record
           for item in ("lab_ui/study.js", "lab_ui/sweep.js", "lab_ui/study.css", "lab_contract.json", "lab_digits.json",
                        "lab_mnist.json", "lab_records.json", "lab_ui/library.js", "environments/rkllm/Dockerfile",

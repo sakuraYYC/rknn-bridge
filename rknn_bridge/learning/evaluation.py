@@ -2,8 +2,10 @@
 
 import math
 
+from ..fingerprints import file_digest
+from . import models
 from .corpus import sufficient
-from .head import statistics
+from .head import decode, statistics
 from .samples import control, coverage, pattern
 
 MIN_BALANCED = 0.65
@@ -72,6 +74,24 @@ def _policy(part, scores, arms, support=None, previous_support=None):
 
 def measure(runtime, part, adapters, progress, cancel):
     results = {key: {} for key in part.examples}
+    spec = models.of(runtime)
+    if spec.external:
+        # Re-extract each held-out vector in the real backend. There is no validation cache.
+        deltas = {
+            arm: decode(path, file_digest(path), spec) if path else None for arm, path in adapters.items()
+        }
+        keys = list(results)
+        progress("candidate", 0, len(keys))
+        with runtime.open(embeddings=True, cancel=cancel) as engine:
+            for start in range(0, len(keys), 4):
+                batch = keys[start : start + 4]
+                vectors = engine.features([part.examples[k].prompt for k in batch])
+                for key, x in zip(batch, vectors, strict=True):
+                    results[key] = {
+                        arm: float(x @ d) if d is not None else 0.0 for arm, d in deltas.items()
+                    }
+                progress("candidate", start + len(batch), len(keys))
+        return results
     for name, path in adapters.items():
         progress(name, 0, len(results))
         with runtime.open(adapter=path, cancel=cancel) as engine:

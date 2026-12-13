@@ -8,7 +8,7 @@ from pathlib import Path
 from ..deployment import directory
 from ..json_input import canonical_digest, read_json
 from ..studio.files import ID, MIB, Lease, atomic, default_workspace, local, now, space
-from . import corpus, evaluation, head, insights, rounds, runtime, samples
+from . import corpus, evaluation, head, insights, models, rounds, runtime, samples
 
 DEFAULTS = {"collect": False, "auto_train": False, "minimum": 8}
 LIMIT = 256
@@ -84,7 +84,14 @@ def _check_index(state):
     for row in state["versions"]:
         if (
             not isinstance(row, dict)
-            or set(row) != {"id", "sha256", "created", "data"}
+            or set(row) - {"paired"} != {"id", "sha256", "created", "data"}
+            or "paired" in row
+            and (
+                not isinstance(row["paired"], list)
+                or not 1 <= len(row["paired"]) <= 16
+                or any(not isinstance(d, str) or not samples.SHA.fullmatch(d) for d in row["paired"])
+                or len(set(row["paired"])) != len(row["paired"])
+            )
             or not _valid_id(row["id"])
             or row["id"] in seen
             or not isinstance(row["sha256"], str)
@@ -161,10 +168,21 @@ def _automatic(dataset, data):
 
 
 class Store:
-    def __init__(self, root):
+    def __init__(self, root, binding=models.LEGACY):
+        self.binding = binding
+        self.spec = binding.spec
         self.root = Path(root).absolute()
         local(self.root.parent, self.root.name, exists=False)
         self.index = local(self.root, "catalog.json", exists=False)
+
+    def engine(self, supplied=None):
+        if supplied is None:
+            supplied = (
+                runtime.Runtime.locate()
+                if self.binding == models.LEGACY
+                else runtime.Runtime.locate(self.binding)
+            )
+        return models.require_match(supplied, self.spec)
 
     def read(self):
         path = local(self.root, "catalog.json", exists=False)
@@ -231,6 +249,8 @@ class Store:
         report = _read(local(folder, "report.json"))
         if canonical_digest(report) != versions[i]["sha256"] or report["data"] != versions[i]["data"]:
             raise ValueError("学习报告内容与索引指纹不符。")
+        if models.from_report(report) != self.spec:
+            raise ValueError("学习版本来自其他底座。")
         if report["parent"]:
             index = _position(versions, report["parent"])
             if index >= i or (
@@ -240,7 +260,7 @@ class Store:
                 raise ValueError("学习版本的父子关系无效。")
         if replay:
             rounds.verify(state["dataset"], report, versions[i - 1]["data"]["check"] if i else [])
-            head.decode(local(folder, "adapter.gguf"), report["adapter_sha256"])
+            head.decode(local(folder, self.spec.artifact), report["adapter_sha256"], self.spec)
         return report
 
     def checked(self, version):
@@ -281,14 +301,14 @@ class Store:
             report = self._load(state, version)
             snapshot = corpus.subset(state["dataset"], report["data"])
             _, check = corpus.split(snapshot)
-            engine = engine or runtime.Runtime.locate()
+            engine = self.engine(engine)
             if engine.verify(cancel) != report["engine_sha256"]:
                 raise ValueError("当前引擎与验收时不同。请保留原引擎或在新学习库中重新训练。")
             arms = {"base": None}
             if report["parent"]:
                 self._load(state, report["parent"])
-                arms["previous"] = local(self._folder(report["parent"]), "adapter.gguf")
-            arms["candidate"] = local(self._folder(version), "adapter.gguf")
+                arms["previous"] = local(self._folder(report["parent"]), self.spec.artifact)
+            arms["candidate"] = local(self._folder(version), self.spec.artifact)
             measured = evaluation.measure(engine, check, arms, progress, cancel)
             runtime.interrupted(cancel)
             progress("verify", 0, 1)
@@ -301,6 +321,7 @@ class Store:
             previous = state["versions"][index - 1]["data"]["check"] if index else []
             repeated = rounds.receipt(
                 snapshot,
+                spec=self.spec,
                 parent=report["parent"],
                 measured=measured,
                 adapter_sha=report["adapter_sha256"],
@@ -352,24 +373,41 @@ class Store:
             raise ValueError("当前适配器未通过独立验收。")
         return report
 
+    def _release(self, state, version):
+        from .challenge import registered
+
+        report = self._eligible(state, version)
+        row = state["versions"][_position(state["versions"], version)]
+        if any(not batch["passed"] for batch in registered(self, row, report)):
+            raise HistoryRejected("该候选已登记的配对实编有退步，保留原版本。")
+        return report
+
     def _current(self, state):
         version = state["active"]
         if not version:
             return None
-        report = self._eligible(state, version)
-        return version, local(self._folder(version), "adapter.gguf"), report["adapter_sha256"]
+        report = self._release(state, version)
+        return version, local(self._folder(version), self.spec.artifact), report["adapter_sha256"]
 
     def current(self):
         return self._current(self.read())
 
-    def switch(self, version, *, protect_history=False):
+    def switch(self, version, *, protect_history=False, paired=None):
         if type(protect_history) is not bool or (protect_history and not version):
             raise ValueError("历史保护只能在启用版本时使用布尔值。")
         with self._writer() as state:
             if version != "":
                 if not _valid_id(version):
                     raise ValueError("请选择通过验收的版本。")
-                report = self._eligible(state, version)
+                report = self._release(state, version)
+                if paired is not None:
+                    from .challenge import evaluate
+
+                    if not state["active"] or report["parent"] != state["active"]:
+                        raise HistoryRejected("配对实编须与当前启用的直接父版本比较。")
+                    gate = evaluate(self, version, *paired)
+                    if not gate["passed"]:
+                        raise HistoryRejected("配对实编未通过。" + "".join(gate["reasons"]))
                 if protect_history:
                     if report["parent"] != state["active"] or (
                         not report["parent"] and _position(state["versions"], version)
@@ -383,12 +421,15 @@ class Store:
             self._save(state)
 
     def status(self):
+        from .challenge import registered
+
         state = self.read()
         rows = []
         errors = []
         for i, row in enumerate(reversed(state["versions"])):
             try:
                 report = self._load(state, row["id"], replay=state["active"] == row["id"])
+                paired = registered(self, row, report)
             except (OSError, ValueError, KeyError, TypeError, IndexError):
                 errors.append(row["id"])
                 continue
@@ -400,10 +441,12 @@ class Store:
                     "parent": report["parent"],
                     "adapter_sha256": report["adapter_sha256"],
                     "evaluation": report["evaluation"],
+                    "paired": paired,
                 }
             )
         train, check = corpus.split(state["dataset"])
         return {
+            "model": self.binding.public(),
             "active": state["active"],
             "settings": state["settings"],
             "versions": rows,
@@ -424,10 +467,10 @@ class Store:
         destination = local(self.root, "runs", version, exists=False)
         if not destination.exists():
             with directory(destination) as stage:
-                head.decode(path, report["adapter_sha256"])
-                artifact = stage / "adapter.gguf"
+                head.decode(path, report["adapter_sha256"], self.spec)
+                artifact = stage / self.spec.artifact
                 artifact.write_bytes(path.read_bytes())
-                head.decode(artifact, report["adapter_sha256"])
+                head.decode(artifact, report["adapter_sha256"], self.spec)
                 atomic(stage / "report.json", report)
         state["versions"].append(
             {"id": version, "sha256": digest, "created": now(), "data": report["data"]}
@@ -448,7 +491,7 @@ class Store:
             parent_training = (
                 self._load(state, previous[0], replay=False)["data"]["train"] if previous else None
             )
-            engine = engine or runtime.Runtime.locate()
+            engine = self.engine(engine)
             space(self.root, 64 * MIB)
             cache = local(self.root, "cache", exists=False)
             with tempfile.TemporaryDirectory(prefix=".fit-", dir=self.root) as work:
@@ -466,4 +509,4 @@ class Store:
                 )
                 runtime.interrupted(cancel)
                 progress("publish", 0, 1)
-                return self._publish(state, report, Path(work) / "adapter.gguf")
+                return self._publish(state, report, Path(work) / self.spec.artifact)

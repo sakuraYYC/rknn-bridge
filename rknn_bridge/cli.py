@@ -115,7 +115,7 @@ def main(argv=None):
     tune.add_argument("--group", action="append", default=[], help="分支名或前缀*，可重复，省略时按 SDK 层名分组")
     tune.add_argument("--adapt", action="store_true", help="在搜索前强制运行受支持的图适配和浮点对照")
     tune.add_argument("--preprocess", type=Path, help="冻结 prepare-media 使用的前处理合同")
-    tune.add_argument("--learning-store", type=Path, help="使用该学习库已启用的 Qwen 适配器排序首个双组")
+    tune.add_argument("--learning-store", type=Path, help="使用该学习库所选底座的已启用版本排序首个双组")
     tune.add_argument("--resize", action="store_true", help="允许拉伸验证与复核图片，校准须与 SDK 预处理一致")
     tune.add_argument("-o", "--output", type=Path, required=True, help="新的实验目录")
     review = sub.add_parser("review-study", help="离线复算混合精度实验，变更条件仅用于预览")

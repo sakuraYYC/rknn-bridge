@@ -155,6 +155,59 @@ def test_learning_is_private_opt_in_and_path_free(client, monkeypatch):
     assert client.call("learning/activity")["activity"] == state["activity"]
 
 
+def test_broken_learning_registry_does_not_disable_studio(tmp_path,monkeypatch):
+    bank=tmp_path/"local"
+    monkeypatch.setenv("RKNN_LEARN_HOME",str(bank))
+    bank.mkdir()
+    (bank/"registry.json").write_text("invalid",encoding="utf8")
+    with create_server(tmp_path/"workspace",port=0,model="") as server:
+        assert "registry.json" in server.learning.view()["unavailable"]
+        assert server.workspace.jobs.learning_events is None and server.workspace.jobs.priority_store is False
+        with pytest.raises(ValueError,match="registry"):
+            server.learning.post("bootstrap",{"stage":1})
+        assert not (bank/"catalog.json").exists()
+
+
+def test_multiple_learning_banks_and_optimistic_switch(client, monkeypatch, tmp_path):
+    from test_local_bases import fake_gguf
+
+    from rknn_bridge.learning import ollama, registry
+    from rknn_bridge.studio import local_models
+
+    model = registry.file_binding(
+        fake_gguf(tmp_path / "local-secret.gguf", markers=True), "deepseek-r1:1.5b"
+    )
+    entry = {"digest": "b" * 64, "name": model.name, "bytes": model.spec.size}
+    monkeypatch.setattr(local_models, "installed", lambda **kwargs: [entry])
+    monkeypatch.setattr(ollama, "binding", lambda name, digest, mode: model)
+    assert client.call("learning/discover", {}) == {"models": [entry]}
+    bad = {"name": model.name, "digest": "b" * 64, "mode": "auto", "path": str(model.path)}
+    client.call("learning/register", bad, expected=422)
+    client.call("learning/register", {**bad, "mode": "cloud"}, expected=422)
+    client.call("learning/select", {"id": "../../", "current": "default"}, expected=422)
+    bad.pop("path")
+    assert client.call("learning/register", bad) == model.public()
+    assert client.call("learning/models")["selected"] == "default"
+    client.call("learning/bootstrap", {"stage": 1})
+    select = {"id": model.spec.key, "current": "default"}
+    assert client.call("learning/select", select) == model.public()
+    client.call("learning/select", select, expected=422)
+    changed = client.call("learning")
+    assert "local-secret" not in json.dumps(changed)
+    assert changed["train"]["pairs"] == 0 and changed["model"]["style"] == "deepseek-r1"
+    client.call("learning/bootstrap", {"stage": 1, "base_id": "default"}, expected=422)
+    assert client.call("learning/copy-data", {"source": "default", "base_id": model.spec.key})["added"] == {
+        "train": 175,
+        "check": 175,
+    }
+    assert client.call("learning/compare")["groups"] == []
+    service = client.server.learning
+    assert client.server.workspace.jobs.priority_store is service.store
+    with monkeypatch.context() as guard:
+        guard.setattr(service.workspace.jobs, "active", lambda: [{}])
+        client.call("learning/select", {"id": "default", "current": model.spec.key}, expected=422)
+
+
 def test_learning_demo_is_local_and_supports_a_baseline_control(client):
     from rknn_bridge.studio.settings import checked
 
@@ -418,9 +471,7 @@ def test_api_rejects_truncated_content_and_invalid_preview(client):
     client.call(route + "/preview", dict(request, id="not-found"), expected=422)
     client.call(route + "/preview", dict(request, revision=0), expected=422)
     client.upload(route + "/samples", "bad.wav", b"bad", 422)
-    client.call(
-        route + "/jobs", {"revision": p["revision"], "action": "tune", "config": {}}, expected=422
-    )
+    client.call(route + "/jobs", {"revision": p["revision"], "action": "tune", "config": {}}, expected=422)
     assert client.call(route)["revision"] == p["revision"]
 
 
@@ -546,9 +597,7 @@ def measured(client, monkeypatch, tmp_path, request):
         client.upload(route + "/samples", f"{n}.npy", raw.getvalue())
     p = client.call(route)
     image = {"ready": True, "image_id": "sha256:" + "a" * 64}
-    monkeypatch.setattr(
-        pipeline, "diagnose", lambda: {"linux_engine": True, "images": {"toolkit2": image}}
-    )
+    monkeypatch.setattr(pipeline, "diagnose", lambda: {"linux_engine": True, "images": {"toolkit2": image}})
 
     def metrics(value):
         return {"samples": 2, "outputs": [{"name": "y", "mae": value, "rmse": value, "worst_sample": 1}]}
@@ -680,9 +729,7 @@ def _batch_payload(values, *, budget=0, name="现场.npy", threshold=3.0):
         parts.append(raw.getvalue())
         files.append({"name": f"{i}-{name}", "bytes": len(parts[-1])})
     return (
-        json.dumps(dict(files=files, budget=budget, threshold=threshold)).encode()
-        + b"\n"
-        + b"".join(parts)
+        json.dumps(dict(files=files, budget=budget, threshold=threshold)).encode() + b"\n" + b"".join(parts)
     )
 
 
@@ -769,9 +816,7 @@ def test_field_replay_is_disjoint_and_a_later_success_cannot_override_a_failure(
     last = submit([(10.0, 80.0)])
     assert last["verdict"] == "field_passed"
     assert len(client.call(endpoint + "/edge")["field"]) == 3
-    answer = client.call(endpoint + "/ask", {"question": "回灌 " + batch + " 的结论？"})["proof"][
-        "answer"
-    ]
+    answer = client.call(endpoint + "/ask", {"question": "回灌 " + batch + " 的结论？"})["proof"]["answer"]
     assert batch + " 未通过" in answer and "禁止交付" in answer
     assert "现场回灌" in client.call(endpoint + "/files/summary.html").decode()
     assert client.call("projects/" + p["id"])["samples"] == p["samples"] and seen == [1, 2, 1]
@@ -912,8 +957,7 @@ def test_baseline_only_runs_validation_in_order_and_binds_each_answer(
     proof = client.call(route + "/ask", prompt)["proof"]
     assert "#2" in proof["answer"] and "1/2" in proof["answer"]
     assert (
-        "没有量化预测"
-        in client.call(route + "/ask", dict(question="新增错例有哪些？"))["proof"]["answer"]
+        "没有量化预测" in client.call(route + "/ask", dict(question="新增错例有哪些？"))["proof"]["answer"]
     )
     doc = json.loads(client.call(route + "/files/summary.json"))
     assert doc["baseline"]["correct"] == 1 and "predictions" not in doc["baseline"]
@@ -1160,9 +1204,7 @@ def test_schedules_reverify_live_stamps_logs_and_pair_order(client, measured, tm
     assert result["summary"]["timeouts"] == 2
     assert client.call(route + "/files/schedule-run.json") == raw
     (kit / "observed.json").write_bytes(raw)
-    assert (
-        scheduling.summarize_schedule(kit / "schedule.json", kit / "observed.json") == result["summary"]
-    )
+    assert scheduling.summarize_schedule(kit / "schedule.json", kit / "observed.json") == result["summary"]
     client.upload(route + "/result", "a.json", raw, 422)
     assert len(client.call(route + "/files/timings.csv").splitlines()) == 5
     assert "2/4" in client.call(route + "/ask", prompt)["proof"]["answer"]

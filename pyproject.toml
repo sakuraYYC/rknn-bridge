@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rknn-bridge"
-version = "0.10.0"
+version = "0.11.0"
 description = "Convert ONNX to RKNN, search mixed precision and verify the result on independent data."
 readme = "README.md"
 requires-python = ">=3.10"

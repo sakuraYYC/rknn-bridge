@@ -5,15 +5,50 @@ import json
 import os
 import re
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from .json_input import parse_json
 from .knowledge_base import bundled
 
 MAX_RESPONSE = 2 * 1024 * 1024
+_subject = ContextVar("review_subject", default="")
 
 
 class ModelUnavailable(RuntimeError):
     """A short local diagnostic that can be displayed alongside retrieved sources."""
+
+
+def model_key(name):
+    value = name.lower().rsplit("/", 1)[-1].removesuffix(".gguf")
+    value = re.sub(r"^(deepseek[-_]r1)[-_]distill[-_](?:qwen|llama)(?=[-_:])", r"\1", value)
+    value = re.split(r"[-_:](?:instruct|chat|q[0-9]|latest|fp16|bf16)", value)[0]
+    return re.sub(r"[^a-z0-9.]", "", value)
+
+
+@contextmanager
+def reviewing(name):
+    """Identify the measured model for this request only, including concurrent Studio clients."""
+    token = _subject.set(model_key(name))
+    try:
+        yield
+    finally:
+        _subject.reset(token)
+
+
+def _check_reviewer(model, details):
+    subject = _subject.get()
+    if not subject:
+        return
+    info = details.get("model_info", {})
+    if not isinstance(info, dict):
+        raise ModelUnavailable("无法核对解释模型的元数据。")
+    labels = [model, info.get("general.name", "")]
+    base, size = info.get("general.basename"), info.get("general.size_label")
+    if isinstance(base, str) and isinstance(size, str):
+        labels.append(f"{base}-{size}")
+    if any(isinstance(name, str) and model_key(name) == subject for name in labels):
+        raise ModelUnavailable("本机模型元数据与被测模型重合，请改用独立的解释模型。")
 
 
 def _retrieve(question, *, titles=None):
@@ -90,18 +125,38 @@ def _chat(model, system, prompt, schema=None):
     capabilities = details.get("capabilities")
     if not is_local(details) or not isinstance(capabilities, list) or "completion" not in capabilities:
         raise ModelUnavailable("仅使用已确认的本地文本生成模型。本次未发送问题。")
+    _check_reviewer(model, details)
     body = {"model": model, "stream": False, "options": {"temperature": 0, "num_predict": 256},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
-    # Qwen3 otherwise spends the small structured-response budget on thinking.
-    if model.split(":", 1)[0].lower() in {"qwen3", "qwen3.5"}:
+    # Keep the structured-response budget for the answer, including on renamed local R1 models.
+    family = model.rsplit("/", 1)[-1].split(":", 1)[0].lower()
+    if family in {"qwen3", "qwen3.5"} or ("thinking" in capabilities and family != "gpt-oss"):
         body["think"] = False
     if schema is not None:
         body["format"] = schema
         body["options"]["num_predict"] = 180
+    # Some R1 templates always prefill an open thinking block, even with think=false.
+    # Use the tokenizer's role markers only when the installed local template confirms both.
+    template = details.get("template")
+    raw_r1 = (
+        "thinking" in capabilities and isinstance(template, str)
+        and all(marker in template for marker in ("<｜User｜>", "<｜Assistant｜>"))
+    )
+    route = "/api/chat"
+    if raw_r1:
+        route = "/api/generate"
+        body.pop("messages")
+        body.pop("think", None)
+        def escape(text):
+            return text.replace("<｜", "＜｜").replace("<think>", "＜think＞").replace("</think>", "＜/think＞")
+        body.update(raw=True, prompt=(
+            "<｜User｜>" + escape(system) + "\n" + escape(prompt)
+            + "<｜Assistant｜><think>\n\n</think>\n\n"
+        ))
     started = time.perf_counter()
     conn = http.client.HTTPConnection("127.0.0.1", _port(), timeout=120)
     try:
-        conn.request("POST", "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
+        conn.request("POST", route, json.dumps(body).encode(), {"Content-Type": "application/json"})
         response = conn.getresponse()
         if response.status == 404:
             raise ModelUnavailable(f"请用 ollama list 检查本机是否已安装 {model}。")
@@ -113,13 +168,18 @@ def _chat(model, system, prompt, schema=None):
         data = parse_json(raw)
         if not is_local(data):
             raise ModelUnavailable("本机服务返回了远程模型标记，已丢弃结果。")
-        content = data["message"]["content"]
+        content = data["response"] if raw_r1 else data["message"]["content"]
         name = data["model"]
         if (data.get("done") is not True or data.get("done_reason") == "length"
                 or not isinstance(name, str) or not name.strip()):
             raise ValueError("模型响应缺少完成标记或模型名。")
         if not isinstance(content, str) or not content.strip():
             raise ValueError("模型返回空文本。")
+        if name not in (model, model + ":latest"):
+            raise ValueError("响应模型与选择的本机模型不一致。")
+        content = re.sub(r"^\s*<think>.*?</think>\s*", "", content, count=1, flags=re.S)
+        if not content.strip() or re.search(r"</?think>", content, re.I):
+            raise ValueError("本机模型没有返回完整的最终答案。")
         (name + content).encode("utf-8")
         return {"mode": "llm", "answer": content.strip(), "model": name,
                 "elapsed_ms": round((time.perf_counter() - started) * 1000)}

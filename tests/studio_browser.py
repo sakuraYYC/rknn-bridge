@@ -53,6 +53,22 @@ def exercise(browser, url, learner):
     expect(loc(".gain-chart")).to_contain_text("15 / 28")
     expect(loc(".learn-evidence")).to_contain_text("13 / 28")
     expect(loc(".learn-evidence")).to_contain_text("少于当前适配器")
+    loc(".learn-matrix summary").first.click()
+    expect(loc(".benchmark-models tbody tr")).to_have_count(6, timeout=15000)
+    expect(loc(".benchmark-models tbody tr").first).to_contain_text("17 / 28")
+    expect(loc(".benchmark-change")).to_contain_text("14 → 13 / 28")
+    page.get_by_text("逐图核对分支与误差", exact=True).click()
+    page.get_by_label("模型与批次").select_option("6")
+    page.get_by_label("实编对照", exact=True).select_option("parent")
+    page.get_by_label("筛选实编图").select_option("lost")
+    expect(loc(".benchmark-graphs tbody tr")).to_have_count(5)
+    mobile()
+    page.set_viewport_size({"width": 320, "height": 812})
+    assert loc(".learn-matrix .table-wrap").evaluate_all(
+        "els => els.every(x => x.scrollWidth <= x.clientWidth + 1)"
+    )
+    page.set_viewport_size({"width": 1440, "height": 980})
+    loc(".learn-matrix summary").first.click()
     click("逐图复盘")
     expect(loc(".learn-decisions")).to_contain_text("失去命中 2 个")
     expect(loc(".learn-decisions tbody tr")).to_have_count(2)
@@ -343,9 +359,7 @@ def main():
         finally:
             server.shutdown()
             thread.join(5)
-    print(
-        "Studio imports, splits, preview, worker, trace, answers, downloads, archive and mobile views OK"
-    )
+    print("Studio imports, splits, preview, worker, trace, answers, downloads, archive and mobile views OK")
 
 
 if __name__ == "__main__":

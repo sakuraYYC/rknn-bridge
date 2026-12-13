@@ -4,10 +4,10 @@ import hashlib
 from pathlib import Path
 
 from ..json_input import canonical_digest
-from . import corpus, evaluation, features, head, runtime, samples, selection
+from . import corpus, evaluation, features, head, models, runtime, samples, selection
 
 
-def template_digest():
+def template_digest(spec=models.DEFAULT):
     """Bind versions to the actual prompt transformation and target, not to a filesystem path."""
     base = {"bytes": 100, "rmse": [0.1234567]}
     row = {"bytes": 111, "rmse": [0.111111]}
@@ -15,10 +15,11 @@ def template_digest():
     return canonical_digest(
         [
             samples.VERSION,
-            samples._prompt(3, base, [summary, summary]),
+            models.render(samples._prompt(3, base, [summary, summary]), spec),
             samples.ROLES,
             samples.GAIN,
             features.FEATURE_VERSION,
+            *([] if spec == models.DEFAULT else [spec.record(), "rank-v1"]),
         ]
     )
 
@@ -87,8 +88,12 @@ def fresh_ids(check, previous):
     return sorted(fresh)
 
 
-def receipt(dataset, *, parent, measured, adapter_sha, signature, training, previous_checks):
+def receipt(
+    dataset, *, parent, measured, adapter_sha, signature, training, previous_checks, spec=models.DEFAULT
+):
     train, check = corpus.split(dataset)
+    if spec.external and any(row.get("base") != 0 for row in measured.values()):
+        raise ValueError("独立排序层必须使用零分对照。")
     if (
         not isinstance(training, dict)
         or not all(
@@ -124,10 +129,11 @@ def receipt(dataset, *, parent, measured, adapter_sha, signature, training, prev
     assessment = _check_scope(train, check, fresh, measured, parent, previous_support)
     return {
         "kind": "rknn-bridge.quantization-learning",
-        "schema_version": 1,
-        "base_sha256": runtime.BASE_SHA,
+        "schema_version": 1 if spec == models.DEFAULT else 2,
+        **({} if spec == models.DEFAULT else {"model": spec.record()}),
+        "base_sha256": spec.sha256,
         "engine_sha256": signature,
-        "template_sha256": template_digest(),
+        "template_sha256": template_digest(spec),
         "adapter_sha256": adapter_sha,
         "parent": parent,
         "data": corpus.manifest(dataset),
@@ -146,6 +152,7 @@ def verify(dataset, report, previous_checks):
     snapshot = corpus.subset(dataset, report["data"])
     rebuilt = receipt(
         snapshot,
+        spec=models.from_report(report),
         parent=report["parent"],
         measured=report["scores"],
         adapter_sha=report["adapter_sha256"],
@@ -175,11 +182,12 @@ def train_round(
     corpus.sufficient(training, check)
     progress("verify", 0, 1)
     signature = engine.verify(cancel)
+    spec = models.of(engine)
     prior = None
     parent = ""
     if previous:
         parent, prior_path, prior_hash = previous
-        prior = head.decode(prior_path, prior_hash)
+        prior = head.decode(prior_path, prior_hash, spec)
     rows = list(training.examples.values())
     activations, z = features.training_inputs(cache, engine, signature, rows, progress, cancel)
     cv = (
@@ -200,12 +208,12 @@ def train_round(
     history["selection"] = cv
     if parent_training:
         history["parent_training"] = parent_training
-    artifact = Path(output) / "adapter.gguf"
-    raw = head.encode(delta)
+    artifact = Path(output) / spec.artifact
+    raw = head.encode(delta, spec)
     digest = hashlib.sha256(raw).hexdigest()
     with artifact.open("xb") as stream:
         stream.write(raw)
-    head.decode(artifact, digest)
+    head.decode(artifact, digest, spec)
     arms = {"base": None}
     if previous:
         arms["previous"] = prior_path
@@ -217,10 +225,11 @@ def train_round(
     if engine.verify(cancel) != signature:
         raise ValueError("复测期间本机推理引擎已变化。")
     if previous:
-        head.decode(prior_path, prior_hash)
-    head.decode(artifact, digest)
+        head.decode(prior_path, prior_hash, spec)
+    head.decode(artifact, digest, spec)
     return receipt(
         dataset,
+        spec=spec,
         parent=parent,
         measured=measured,
         adapter_sha=digest,

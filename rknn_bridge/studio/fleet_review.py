@@ -24,6 +24,10 @@ P95 = r"p\s*95|95\s*分位"
 
 
 def _route(question, model):
+    from . import compact_router
+
+    if compact_router.enabled(model):
+        return compact_router.route(question, model, TOOLS, [_rule(question)], multiple=False)
     schema = {
         "type": "object",
         "additionalProperties": False,
