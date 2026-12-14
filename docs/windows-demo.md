@@ -1,5 +1,7 @@
 # RKNN Bridge 0.11.0 · Windows x64
 
+本页介绍公开引擎的 Windows 构建。如需使用训练工坊、专用助手或独立桌面窗口，请看 [Studio 0.15.0 下载与启动](desktop.md)。
+
 ## 完整版，解压后双击
 
 1. 从 [Host tests](https://github.com/sakuraYYC/rknn-bridge/actions/workflows/tests.yml) 的 main 成功构建下载 `rknn-bridge-windows-x64`。先解开 GitHub 打包的外层 ZIP。应能看到 `rknn-bridge-0.11.0-windows-x64.zip`、同名的 `.zip.sha256` 和 Python wheel。若下载的是发布构建，使用随包的 `SHA256SUMS`。

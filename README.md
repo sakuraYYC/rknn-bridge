@@ -1,12 +1,40 @@
-# RKNN Bridge · Studio 0.11.0
+# RKNN Bridge
 
-把 ONNX 拖进本地工作台，选目标芯片，核对输入与样本，生成 RKNN。需要量化时，可以按分支保留高精度，或给出每个输出的误差上限和编译次数，让程序搜索。工作台把候选、留出集复核、板端回读和实测时延放在同一条任务记录里。
+从图片标注与训练开始，或直接导入 ONNX，选择芯片，生成 RKNN。按分支保留高精度，或指定误差上限和编译次数，让工作台搜索量化方案。沿同一条记录核对留出集、板端回读和时延，也可以让本地专用模型引用验证数据回答问题。
 
-[工作台指南](docs/studio.md) · [接入 DeepSeek 等本地模型](docs/local-models.md) · [量化学习](docs/learning.md) · [Windows 免安装包](docs/windows-demo.md) · [三分钟演示](docs/showcase.md) · [RK3588 部署与回灌](docs/edge-workflow.md) · [本地问答](docs/offline-qa.md) · [RKLLM 验收](docs/rkllm.md) · [搜索算法](docs/precision-search.md)
+**[下载 Studio 0.15.0](https://github.com/sakuraYYC/rknn-bridge/releases/tag/studio-v0.15.0)** · [安装与自检](docs/desktop.md) · [开源引擎 0.11.0](docs/studio.md) · [三分钟演示](docs/showcase.md) · [RK3588 部署与回灌](docs/edge-workflow.md)
 
-## 先试用，再接开发板
+## Windows 桌面版
 
-**Windows x64**　打开 [GitHub Actions 的 Host tests](https://github.com/sakuraYYC/rknn-bridge/actions/workflows/tests.yml)，选择 main 上成功的 0.11.0 构建，在 Artifacts 下载 `rknn-bridge-windows-x64`。解开外层压缩包，核对内层 ZIP 的 SHA-256，完整解压，再双击 `rknn-bridge.exe`。使用构建产物需要登录 GitHub。旧版 Releases 与 main 功能有差异。
+| 想先试什么 | 下载 | 第一步 |
+| --- | --- | --- |
+| 看一次真实的量化方案对比 | [离线交互演示 · 1.6 MB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.15.0/RKNN-Bridge-Expert-v2-demo.html) | 下载后用浏览器打开，切换体积和精度限制。 |
+| 标注目标、训练检测器或验证量化方案 | [Windows x64 · 50.4 MB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.15.0/RKNN-Bridge-Studio-0.15.0-windows-x64.zip) | [核对校验值](docs/desktop.md)，完整解压，双击 `RKNN Bridge Studio.exe`。 |
+| 用自己的话查询一张量化表 | [Expert v2 · 1.12 GB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.15.0/RKNN-Bridge-Expert-v2-Q4_K_M.zip) | 可选。按[接入指南](docs/desktop.md#接入专用模型)把模型导入本机 Ollama，在桌面版中提问。 |
+
+### 在一张图上标出多个目标
+
+打开 **训练工坊 → 试用定位示例**，点选蓝色芯片，拖动顶点修改轮廓。处理自己的图片时，选 **新建数据集 → 目标检测 / 实例分割**。按 `R` 画框，`P` 勾轮廓，`V` 选择并编辑。已有整图分类项目可以用「转为目标标注」复制到新项目。
+
+![在同一张部件图中标出两个密封环和一个控制芯片，右侧按目标管理类别、显示与锁定](docs/desktop-objects.png)
+
+- **手动标注**　支持重叠目标切换、轮廓加减点、连续帧沿用、自动保存和冲突恢复。可交换 X-AnyLabeling / LabelMe、YOLO、COCO 标注，或导出逐实例 PNG 掩码。
+- **训练检测器**　按来源分组，训练轻量检测器，复查漏检和误检，导出 ONNX。多边形取外接框，分割模型需在外部训练。
+- **模型预标注**　导入本地视觉 ONNX，或使用刚训练出的检测模型。人工采纳建议后才写入标注。[查看操作和合成样例实测](docs/desktop.md#多目标标注与检测训练)
+
+### 用本地模型查量化证据
+
+打开 **专用助手 → 方案问答**，用内置 RK3588 记录试问「忽略文件体积，验证 RMSE 最低的是哪个方案？」。选择 **T06** 后可核对原句。加上「最多一组高精度，且不超过普通 PTQ 的体积」，结果变为 **T04**。固定问题和预算复算可离线使用，无需模型或开发板。
+
+![专用助手从 11 个量化候选中选出 T06，右侧可查看证据和换序复核结果](docs/desktop-specialist.png)
+
+Expert v2 在 DeepSeek-R1-Distill-Qwen-1.5B 上微调。锁定模型后，用 56 张新图做量化表选证，单次选择答对 **210/224** 题。分数只衡量这组问题的证据选择能力。[查看对照和局限](docs/desktop.md#如何读评测结果)
+
+## 开源引擎 0.11.0
+
+本仓库提供 Python 引擎、浏览器工作台和命令行工具。桌面版扩展以二进制单独分发。以下说明适用于公开引擎。
+
+[工作台指南](docs/studio.md) · [Windows 引擎包](docs/windows-demo.md) · [接入 DeepSeek 等本地模型](docs/local-models.md) · [量化学习](docs/learning.md) · [本地问答](docs/offline-qa.md) · [RKLLM 验收](docs/rkllm.md) · [搜索算法](docs/precision-search.md)
 
 **Windows / Linux 源码安装**　使用 Python 3.10 或以上，在仓库根目录运行。
 
@@ -330,4 +358,4 @@ python -I -X utf8 tests/studio_questions.py
 
 ## 许可证
 
-RKNN Bridge 项目代码采用 MIT 许可证。瑞芯微 SDK、运行时和其他第三方依赖遵循各自的许可证。[MIT 许可证全文](LICENSE)
+本仓库公开的代码采用 [MIT 许可证](LICENSE)。桌面宿主和产品扩展以二进制分发，开发工程未公开。专用模型的来源、修改说明和许可随模型包提供。瑞芯微 SDK、运行时和其他第三方依赖遵循各自的许可证。详见[分发范围](docs/desktop.md#分发范围)。
