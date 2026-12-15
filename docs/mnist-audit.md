@@ -90,4 +90,4 @@ python -m rknn_bridge check-answer rknn-answer-mnist.json --knowledge-dir local-
 
 也可直接在内置报告里下载案例。把 `.case.md` 单独放入本地资料目录，重启工作台后选择“本地知识库”。`MnistTest12` 是两个对照的带标签评估，`MNIST12` 是脚本写出的独立复核案例。两个名字对应不同数据，只有导入相应案例才可检索。
 
-[离线问答与证据校验](offline-qa.md) · [面试演示](showcase.md) · [量化搜索算法](precision-search.md)
+[离线问答与证据校验](offline-qa.md) · [混合精度排查](showcase.md) · [量化搜索算法](precision-search.md)

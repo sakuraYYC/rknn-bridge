@@ -43,7 +43,7 @@ function buildRows(data, method) {
         ' 次。',
     ),
     grid(
-      ['模型与方式', '实编命中', '预算内误差比 ↓', '更好 / 持平 / 更差', '用时'],
+      ['模型与方式', '编译命中', '预算内误差比 ↓', '更好 / 持平 / 更差', '用时'],
       first.map((r) => [
         div(
           'learn-pick',
@@ -53,7 +53,7 @@ function buildRows(data, method) {
         div(
           'bench-hit',
           h('strong', {}, hits(r)),
-          h('meter', { min: 0, max: r.models, value: r.guided.hits, 'aria-label': r.name + ' 实编命中' }),
+          h('meter', { min: 0, max: r.models, value: r.guided.hits, 'aria-label': r.name + ' 编译命中' }),
         ),
         number(r.guided.mean_best_relative),
         [r.better, r.equal, r.worse].join(' / '),
@@ -88,7 +88,7 @@ function changes(data) {
         child.validation_hits.previous +
         ' 次变成 ' +
         child.validation_hits.candidate +
-        ' 次。再用两批新图实编，要求每批首组命中数不减且平均误差比不升。',
+        ' 次。再用两批新图进行编译，要求每批首组命中数不减且平均误差比不升。',
     ),
     grid(
       ['批次', '命中变化', '预算内误差比', '丢失命中的图号', '结论'],
@@ -96,7 +96,7 @@ function changes(data) {
         const row = batch.rows.find((r) => r.parent);
         const u = row.upgrade;
         return [
-          i ? '独立复验' : '首批实编',
+          i ? '独立复验' : '首批编译',
           u.previous.hits + ' → ' + u.candidate.hits + ' / ' + batch.count,
           number(u.previous.mean_best_relative) + ' → ' + number(u.candidate.mean_best_relative),
           row.lost_seeds.join('、') || '无',
@@ -106,7 +106,7 @@ function changes(data) {
       'benchmark-change',
     ),
     txt(
-      '该结论只适用于这两个版本和两批合成图。实编结果不参加训练，不代表其他模型或真实任务的准确率。',
+      '该结论只适用于这两个版本和两批合成图。编译结果不参加训练，不代表其他模型或真实任务的准确率。',
       'hint',
     ),
   );
@@ -149,7 +149,7 @@ function drill(data, baseId) {
   const model = select(
     all.map((r, index) => [
       String(index),
-      label(r) + (index >= data.rows.length ? ' · 独立复验' : ' · 首批实编'),
+      label(r) + (index >= data.rows.length ? ' · 独立复验' : ' · 首批编译'),
     ]),
     String(all.indexOf(selected)),
     update,
@@ -172,7 +172,7 @@ function drill(data, baseId) {
     ],
     'control',
     update,
-    { 'aria-label': '实编对照' },
+    { 'aria-label': '编译对照' },
   );
   function update() {
     const chosen = all[Number(model.value)];
@@ -237,8 +237,8 @@ function drill(data, baseId) {
     div(
       'bench-select',
       field('模型与批次', model),
-      field('实编对照', reference),
-      field('筛选实编图', filter),
+      field('编译对照', reference),
+      field('筛选模型图', filter),
     ),
     output,
   );
@@ -251,13 +251,13 @@ export function showBenchmark(baseId, method) {
   async function load() {
     if (loading || !details.open || content.dataset.ready) return;
     loading = true;
-    content.replaceChildren(txt('正在核对版本、复算实编记录和板端输出…'));
+    content.replaceChildren(txt('正在核对版本、复算编译记录和板端输出…'));
     try {
       const data = await api('learning/benchmark');
       content.replaceChildren(
         div(
           'row',
-          h('a', { href: '/lab#records/learning', class: 'text-link' }, '问实编记录', icon('arrow', 16)),
+          h('a', { href: '/lab#records/learning', class: 'text-link' }, '问编译记录', icon('arrow', 16)),
           h(
             'a',
             { href: '/lab#records/deepseek-r1', class: 'text-link' },
@@ -276,7 +276,7 @@ export function showBenchmark(baseId, method) {
             'a',
             { class: 'text-link', href: base + 'learning/benchmark', download: 'paired-learning.json' },
             icon('download', 16),
-            '导出实编对照 JSON',
+            '导出编译对照 JSON',
           ),
         ),
       );

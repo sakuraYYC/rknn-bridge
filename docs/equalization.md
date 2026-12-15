@@ -91,4 +91,4 @@ python examples/equalize_sweep.py scales -o balanced-scales --verify-only
 
 上述均衡对照是在观察原有压力结果后追加的探索实验。样本在搜索阶段互相隔离，追加分析重复使用了原测试集。这里没有新的盲测结论。`evaluate --against` 继续要求同一份 ONNX，跨图的对比由上述专用脚本独立校验。结果来自 RK3588 的 PC 模拟器，跨层均衡在真实部署模型上的收益需要另行测量。
 
-[均衡代码](../rknn_bridge/equalize.py) · [边界测试](../tests/test_equalize.py) · [原始四方案数据](../rknn_bridge/lab_digits.json) · [三分钟演示](showcase.md)
+[均衡代码](../rknn_bridge/equalize.py) · [边界测试](../tests/test_equalize.py) · [原始四方案数据](../rknn_bridge/lab_digits.json) · [混合精度排查](showcase.md)

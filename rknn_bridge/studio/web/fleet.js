@@ -113,7 +113,7 @@ function catalog(data) {
             div(
               'row',
               link('#jobs', '查看任务记录', 'outline', 'tasks'),
-              link('#schedules/case', '先体验交替复测', 'text-link', 'play'),
+              link('#schedules/case', '查看交替复测示例', 'text-link', 'play'),
             ),
           ),
         ),

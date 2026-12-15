@@ -1,13 +1,13 @@
 # RKNN Bridge 0.11.0 · Windows x64
 
-本页介绍公开引擎的 Windows 构建。如需使用训练工坊、专用助手或独立桌面窗口，请看 [Studio 0.15.0 下载与启动](desktop.md)。
+本页介绍公开引擎的 Windows 构建。如需使用训练工坊、专用助手或独立桌面窗口，请看 [Studio 0.16.1 下载与启动](desktop.md)。
 
 ## 完整版，解压后双击
 
 1. 从 [Host tests](https://github.com/sakuraYYC/rknn-bridge/actions/workflows/tests.yml) 的 main 成功构建下载 `rknn-bridge-windows-x64`。先解开 GitHub 打包的外层 ZIP。应能看到 `rknn-bridge-0.11.0-windows-x64.zip`、同名的 `.zip.sha256` 和 Python wheel。若下载的是发布构建，使用随包的 `SHA256SUMS`。
 2. 在 PowerShell 执行 `Get-FileHash .\rknn-bridge-0.11.0-windows-x64.zip -Algorithm SHA256`，对照所下载清单中同名文件的哈希。此版本没有 Windows 代码签名。请检查上传者、构建来源和文件完整性。
 3. 将内层 ZIP 全部解压到本机普通目录，保留 `_internal` 文件夹，双击 `rknn-bridge.exe`。使用期间保留控制台窗口。没有自动打开浏览器时访问 [127.0.0.1:8766](http://127.0.0.1:8766/)。结束服务按 Ctrl+C。
-4. 点击「试用示例项目」和「先在 CPU 上试跑」。再到「实机回放」看双输出、512 × 512 大张量与同芯调度。已有实测可离线查看，不需要额外安装 Python。
+4. 点击「创建图像示例」和「先在 CPU 上试跑」。再到「实机回放」看双输出、512 × 512 大张量与同芯调度。已有实测可离线查看，不需要额外安装 Python。
 
 在「量化学习」中可离线复算两轮候选和真实编译对照。安装包不含大模型权重、个人适配器或推理服务。另见[六款底座实测与本地模型接入](local-models.md)。
 
@@ -38,7 +38,7 @@ python -m rknn_bridge studio --probe ./rknn-audio-probe.exe --open
 python -m rknn_bridge voice-lab --probe ./rknn-audio-probe.exe
 ```
 
-打开终端显示的本机网址。无需开发板或 Docker 即可演示。先点「实验库」，查看 MNIST 的 8 组干预和板端错例，切换到 RK3588 分核调度，拖动滑块逐轮查看排队与超时。Qwen2.5 0.5B 案例保留了两档量化的独立验收结果。
+打开终端显示的本机网址。查看已有记录无需开发板或 Docker。先点「实验库」，查看 MNIST 的 8 组干预和板端错例，切换到 RK3588 分核调度，拖动滑块逐轮查看排队与超时。Qwen2.5 0.5B 案例保留了两档量化的独立验收结果。
 
 想查看自己的记录，可在启动命令后加上 `--library 目录`。内置案例只读，生成调度计划需要两个同级且带有效验收戳的本机部署包。[部署与回灌](https://github.com/sakuraYYC/rknn-bridge/blob/main/docs/edge-workflow.md)
 

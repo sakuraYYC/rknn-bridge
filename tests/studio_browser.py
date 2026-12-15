@@ -47,8 +47,42 @@ def exercise(browser, url, learner):
         )
 
     page.goto(url)
-    expect(loc("#content")).to_contain_text("试用示例项目")
+    expect(loc("#content")).to_contain_text("创建图像示例")
+    expect(loc(".example").first).to_be_hidden()
+    expect(loc(".project-examples summary")).to_be_visible()
     mobile()
+
+    # A delayed import must not navigate away from another view or open its error dialog there.
+    demo_path = "**/api/studio/demo"
+    for status, data, notice in (
+        (200, {"id": "delayed", "samples": 32}, "示例项目已就绪"),
+        (422, {"error": "输入为空"}, "未能创建项目。输入为空"),
+    ):
+        pending = []
+        page.route(demo_path, lambda route: pending.append(route), times=1)
+        with page.expect_request(demo_path):
+            click("创建图像示例")
+        page.goto(url + "#help")
+        expect(loc("h1")).to_have_text("使用指南")
+        assert len(pending) == 1
+        pending.pop().fulfill(status=status, json=data)
+        expect(loc("#toast")).to_contain_text(notice)
+        expect(loc("#modal")).to_be_hidden()
+        expect(loc("h1")).to_have_text("使用指南")
+        page.goto(url + "#home")
+        expect(loc("h1")).to_have_text("模型项目")
+
+    # Failure to refresh a saved project should never suggest importing it twice.
+    page.route(demo_path, lambda route: route.fulfill(json={"id": "saved", "samples": 32}), times=1)
+    page.route(
+        "**/api/studio/home",
+        lambda route: route.fulfill(status=503, json={"error": "列表暂不可用"}),
+        times=1,
+    )
+    click("创建图像示例")
+    expect(loc("#toast")).to_contain_text("无需重新导入")
+    expect(loc("#modal")).to_be_hidden()
+    expect(loc(".upload-status")).to_have_count(0)
     loc('a[href="#learning"]').first.click()
     expect(loc(".gain-chart")).to_contain_text("15 / 28")
     expect(loc(".learn-evidence")).to_contain_text("13 / 28")
@@ -59,8 +93,8 @@ def exercise(browser, url, learner):
     expect(loc(".benchmark-change")).to_contain_text("14 → 13 / 28")
     page.get_by_text("逐图核对分支与误差", exact=True).click()
     page.get_by_label("模型与批次").select_option("6")
-    page.get_by_label("实编对照", exact=True).select_option("parent")
-    page.get_by_label("筛选实编图").select_option("lost")
+    page.get_by_label("编译对照", exact=True).select_option("parent")
+    page.get_by_label("筛选模型图").select_option("lost")
     expect(loc(".benchmark-graphs tbody tr")).to_have_count(5)
     mobile()
     page.set_viewport_size({"width": 320, "height": 812})
@@ -137,8 +171,8 @@ def exercise(browser, url, learner):
     expect(loc(".gain-workspace")).to_contain_text("手动学习")
     mobile()
     page.goto(url + "#home")
-    expect(loc("#content")).to_contain_text("试用示例项目")
-    click("试用示例项目")
+    expect(loc("#content")).to_contain_text("创建图像示例")
+    click("创建图像示例")
     expect(loc(".recipe-side")).to_contain_text("32 份")
     project = page.url
     expect(loc("#content")).to_contain_text("NCHW")
@@ -191,6 +225,9 @@ def exercise(browser, url, learner):
     assert "配方已生成" in content and "<script" not in content
     page.keyboard.press("Escape")
     mobile()
+    page.goto(url + "#home")
+    page.get_by_label("筛选项目").fill("active-project-filter")
+    expect(loc(".project-row")).to_have_count(0)
     page.goto(project)
     step("data")
     upload("选择固定划分清单", "split.json", split)
@@ -201,7 +238,16 @@ def exercise(browser, url, learner):
     click("归档项目")
     loc("#modal .primary").click()
     expect(loc("h1")).to_have_text("模型项目")
+    # Active project filters do not hide an unrelated record in the archive.
     page.goto(url + "#archive")
+    expect(page.get_by_label("筛选项目")).to_have_value("")
+    expect(loc(".project-row")).to_have_count(1)
+    page.get_by_label("筛选项目").fill("no-such-project")
+    expect(loc(".project-row")).to_have_count(0)
+    page.goto(url + "#home")
+    page.goto(url + "#archive")
+    expect(page.get_by_label("筛选项目")).to_have_value("no-such-project")
+    page.get_by_label("筛选项目").fill("")
     click("恢复 双输出示例")
     loc("#modal .primary").click()
     expect(loc(".recipe-side")).to_contain_text("查看最近任务")
@@ -236,6 +282,7 @@ def exercise(browser, url, learner):
     mobile()
 
     page.goto(url + "#home")
+    loc(".project-examples summary").click()
     loc(".example").nth(1).click()
     expect(loc("h1")).to_contain_text("帧能量")
     step("data")
@@ -243,6 +290,7 @@ def exercise(browser, url, learner):
     expect(loc("#modal .wave canvas")).to_have_count(1)
     page.keyboard.press("Escape")
     page.goto(url + "#home")
+    loc(".project-examples summary").click()
     loc(".example").nth(2).click()
     expect(loc("#recordSelect")).to_have_value("mnist")
     expect(loc("#studioHome")).to_be_visible()
@@ -254,6 +302,7 @@ def exercise(browser, url, learner):
     expect(loc(".language-review")).to_contain_text("330 / 353")
     loc("#studioHome").click()
     expect(loc("h1")).to_have_text("模型项目")
+    loc(".project-examples summary").click()
     loc(".example").nth(3).click()
     expect(loc(".profile-budget")).to_contain_text("39 / 768")
     loc(".profile-budget input").fill("2")

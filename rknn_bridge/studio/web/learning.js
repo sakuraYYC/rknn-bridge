@@ -516,7 +516,7 @@ function history(data, example, id, act, reviews) {
           'row',
           h('h3', {}, '第 ' + number + ' 轮'),
           tag(
-            rejected ? '实编拒绝' : ev.passed ? '允许启用' : '未通过验收',
+            rejected ? '编译复核未通过' : ev.passed ? '允许启用' : '未通过验收',
             ev.passed && !rejected ? 'ok' : 'warn',
           ),
           !example && selectedId === data.active && tag('使用中', 'info'),
@@ -535,8 +535,8 @@ function history(data, example, id, act, reviews) {
       batches.length > 0 &&
         div(
           'stack learn-gate',
-          h('h3', {}, '已登记的配对实编'),
-          rejected && note('warn', '该版本通过离线复测，但未通过全部实编批次，不能启用或导出部署。'),
+          h('h3', {}, '已登记的配对编译'),
+          rejected && note('warn', '该版本通过离线复测，但未通过全部编译批次，不能启用或导出部署。'),
           grid(
             ['前缀指纹', '父版 → 候选', '误差比变化', '丢失命中的图号', '结论'],
             batches.map((b) => [
@@ -630,7 +630,7 @@ function importPanel(d, act) {
         btn('导入 study.json', () => file.click(), 'outline', 'upload'),
       ),
       fold(
-        '从内置实测开始',
+        '参考测量记录',
         div(
           'stack',
           txt(
@@ -860,7 +860,7 @@ function matched(rows) {
   };
   return div(
     'stack learn-decisions',
-    h('h3', {}, '同预算实编对照'),
+    h('h3', {}, '同预算编译对照'),
     grid(
       ['敏感度任务', '学习排序任务', '编译预算', '首个双组误差', '预算内最低误差'],
       pairs.map(({ id, paired: p }) => [
@@ -913,7 +913,7 @@ function liveEvidence(live) {
   const rate = (n) => n + ' / ' + live.models;
   const seconds = (n) => n.toFixed(1) + ' 秒';
   return fold(
-    '实编对照 · 首轮适配器在 ' + live.models + ' 个新图上的收益与耗时',
+    '编译对照 · 首轮适配器在 ' + live.models + ' 个新图上的收益与耗时',
     div(
       'stack',
       txt(
@@ -1112,7 +1112,7 @@ function modelPanel(d, act, refreshView) {
                 r.log_loss.toFixed(4),
                 size(r.bytes),
                 tag(
-                  r.passed ? (r.active ? '已启用' : '通过') : r.offline_passed ? '实编拒绝' : '拒绝',
+                  r.passed ? (r.active ? '已启用' : '通过') : r.offline_passed ? '编译复核未通过' : '拒绝',
                   r.passed ? 'ok' : 'warn',
                 ),
               ]),
@@ -1219,7 +1219,7 @@ export async function learning(rev, id, focus = false, reviews = new Map()) {
   render(
     head(
       '量化学习',
-      '用真实编译误差训练双分支排序。先定底座，再用独立数据检验第一次选择是否更好。',
+      '用真编译译误差训练双分支排序。先定底座，再用独立数据检验第一次选择是否更好。',
       btn(
         '创建三分支示例',
         async () => {

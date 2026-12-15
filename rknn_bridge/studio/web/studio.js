@@ -56,6 +56,7 @@ const tools = [
   ['audio', '音频对比', 'audio'],
 ];
 let query = '',
+  archiveQuery = '',
   order = 'time',
   reloading = false;
 
@@ -122,8 +123,8 @@ function sidebar() {
         span('', 'dot ' + (ready ? 'live' : status ? 'off' : 'checking')),
         div(
           'grow',
-          h('strong', {}, status ? (ready ? '编译环境可用' : '本机离线模式') : '正在检查环境'),
-          span(status ? ready + ' / 2 个 SDK 已就绪' : '正在检查 Docker'),
+          h('strong', {}, status ? (ready ? '编译环境可用' : '编译环境待准备') : '正在检查环境'),
+          span(status ? ready + ' / ' + Object.keys(status.images).length + ' 个 SDK 已就绪' : '正在检查 Docker'),
         ),
         icon('right', 15),
       ),
@@ -238,25 +239,42 @@ function handleData(file) {
 }
 async function create(file, kind = 'image') {
   if (app.upload) return;
+  const revision = app.revision;
   app.upload = true;
   const message = file ? '正在读取模型并计算 SHA-256…' : '正在本机生成模型与样本…';
   const box = div('upload-status', span('', 'spinner'), message);
+  box.setAttribute('role', 'status');
   $('content').prepend(box);
   try {
     const item = file ? await api('models', null, file) : await api('demo', { kind });
-    query = '';
-    await refresh();
-    go('project/' + item.id);
+    try {
+      await refresh();
+    } catch {
+      toast('模型已保存，项目列表刷新失败。请刷新页面查看，无需重新导入。', true);
+      return;
+    }
+    if (revision === app.revision) {
+      query = '';
+      go('project/' + item.id);
+    }
     toast(
       file ? '已导入模型，原文件保持不变。' : '示例项目已就绪，包含 ' + item.samples + ' 份本地生成的样本。',
     );
   } catch (e) {
+    if (revision !== app.revision) {
+      toast('未能创建项目。' + e.message, true);
+      return;
+    }
+    if (!file) {
+      modal('未能创建示例项目', txt(e.message, 'error-text'));
+      return;
+    }
     modal(
       '导入未完成',
       div(
         'stack',
         txt(e.message, 'error-text'),
-        txt('模型需内含权重，保留图输入和输出声明。仅导入你信任且有权使用的模型。'),
+        txt('请使用包含权重和输入输出声明的单文件 ONNX。'),
       ),
       '重新选择',
       () => {
@@ -271,19 +289,17 @@ async function create(file, kind = 'image') {
 function dropZone() {
   const box = div(
     'dropzone',
+    div('tile', icon('upload', 19)),
     div(
       'drop-copy',
-      div('eyebrow', icon('lock', 14), '本机处理'),
       h('h2', {}, '导入 ONNX 模型'),
-      txt('将模型拖到这里，自动识别输入布局、维度和算子。'),
-      div(
-        'row drop-actions',
-        btn('选择模型', pickModel, 'primary', 'upload'),
-        btn('试用示例项目', () => create(null), 'outline', 'play'),
-      ),
-      span('单文件 ONNX，最大 ' + size(app.home.limits.model) + '。请只导入可信模型。', 'hint'),
+      txt('拖入包含权重的单文件 ONNX，最大 ' + size(app.home.limits.model) + '。请仅导入可信模型。'),
     ),
-    h('img', { src: '/silicon.svg', class: 'silicon', alt: '' }),
+    div(
+      'row drop-actions',
+      btn('选择模型', pickModel, 'primary', 'upload'),
+      btn('创建图像示例', () => create(null), 'outline', 'play'),
+    ),
   );
   box.ondragover = (e) => {
     e.preventDefault();
@@ -404,7 +420,7 @@ function gallery() {
     );
   return div(
     'examples',
-    card('image', '图像双分支', '比较亮度与边缘输出，试一次混合精度搜索。', '生成模型和 32 张图像', () =>
+    card('image', '图像双分支', '比较亮度和边缘输出的混合精度误差。', '生成模型和 32 张图像', () =>
       create(null),
     ),
     card('audio', '音频帧能量', '从 PCM16 音频生成张量，检查输入和量化误差。', '生成模型和 8 段音频', () =>
@@ -425,7 +441,7 @@ function gallery() {
 function home(archived = false) {
   const rows = archived ? app.home.archive : app.home.projects;
   const area = div('list-holder'),
-    search = h('input', { type: 'search', value: query, placeholder: '筛选项目', 'aria-label': '筛选项目' });
+    search = h('input', { type: 'search', value: archived ? archiveQuery : query, placeholder: '筛选项目', 'aria-label': '筛选项目' });
   const sort = h(
     'select',
     { 'aria-label': '排序', value: order },
@@ -434,11 +450,11 @@ function home(archived = false) {
     h('option', { value: 'bytes' }, '模型大小'),
   );
   const draw = () => {
-    const items = filterProjects(rows, query);
+    const items = filterProjects(rows, search.value);
     if (order === 'bytes') items.sort((a, b) => b.bytes - a.bytes);
     if (order === 'name') items.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
     area.replaceChildren();
-    if (!items.length) area.append(empty('search', '没有匹配的项目', '试试其他名称或模型指纹。'));
+    if (!items.length) area.append(empty('search', '没有匹配的项目', '请更换名称或模型指纹后重试。'));
     else
       area.append(
         div(
@@ -453,7 +469,8 @@ function home(archived = false) {
       );
   };
   search.oninput = () => {
-    query = search.value;
+    if (archived) archiveQuery = search.value;
+    else query = search.value;
     draw();
   };
   sort.onchange = () => {
@@ -472,28 +489,26 @@ function home(archived = false) {
         area,
       )
     : archived
-      ? empty('archive', '归档为空', '归档的项目会留在这里，直到你恢复或永久删除它。')
+      ? empty('archive', '归档为空', '已归档的项目可在此恢复。')
       : null;
   render(
     head(
       archived ? '已归档' : '模型项目',
       archived
         ? '归档保留数据。永久删除才会释放磁盘空间。'
-        : '管理模型、准备校准数据，在本机编译和验证 RKNN。',
+        : null,
     ),
     app.home.unreadable > 0 &&
       txt('有 ' + app.home.unreadable + ' 个项目无法读取，请检查工作目录权限或恢复项目备份。', 'error-text'),
     !archived && dropZone(),
     list,
     !archived &&
-      div(
-        'stack',
-        div(
-          'section-head',
-          h('h2', {}, '快速体验'),
-          link('#showcase/spatial', '512 × 512 性能优化复测', 'text-link', 'precision'),
-        ),
+      h(
+        'details',
+        { class: 'project-examples' },
+        h('summary', {}, '示例与实机记录'),
         gallery(),
+        link('#showcase/spatial', '512 × 512 大张量性能复测', 'text-link', 'precision'),
       ),
   );
 }
@@ -504,7 +519,7 @@ function assistantControls() {
     message = h('div', { 'aria-live': 'polite' });
   async function activate(model) {
     const choice = { name: model?.name || '', digest: model?.digest || '', current: app.home.model || '' };
-    message.replaceChildren(txt(model ? '正在试问固定问题，首次加载权重可能需要一点时间。' : '正在切换…'));
+    message.replaceChildren(txt(model ? '正在验证模型。首次加载可能需要一些时间。' : '正在切换…'));
     try {
       const r = await api('assistant/select', choice);
       app.home.model = r.model;
@@ -544,7 +559,7 @@ function assistantControls() {
         refreshActive();
         if (!r.models.length) {
           message.replaceChildren(
-            note('warn', '没有找到本机文本模型。请先在 Ollama 中准备本地权重，或继续用规则分析。'),
+            note('warn', '没有找到本机文本模型。请在本机 Ollama 中导入文本模型，或继续使用规则分析。'),
           );
           return;
         }
@@ -657,7 +672,7 @@ function environment() {
 function help() {
   const step = (n, title, desc) => div('learn', span(n, 'num'), div('min0', h('h3', {}, title), txt(desc)));
   render(
-    head('使用指南', '先用示例熟悉流程，再处理自己的模型。'),
+    head('使用指南', '导入、转换、验收与常见问题。'),
     panel(
       '一次完整的转换',
       null,
@@ -667,7 +682,7 @@ function help() {
         step(
           '2',
           '划分数据',
-          '选择图片、NPY 或单声道 WAV。样本会按实际输入张量去重。校准用于定量化参数，验证用于选优，留出只用于最后复核。',
+          '选择图片、NPY 或单声道 WAV。样本会按实际输入张量去重。校准用于确定量化参数，验证用于选优，留出只用于最后复核。',
         ),
         step(
           '3',

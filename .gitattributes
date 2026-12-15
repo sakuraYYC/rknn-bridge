@@ -2,3 +2,5 @@
 docs/benchmarks/*.csv text eol=lf
 rknn_bridge/lab_board.csv text eol=lf
 rknn_bridge/studio/case/** text eol=lf
+# The standalone installer is also distributed as a byte-identical release asset.
+tools/install_expert.py text eol=lf
