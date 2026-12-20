@@ -13,6 +13,17 @@ from .knowledge_base import bundled
 
 MAX_RESPONSE = 2 * 1024 * 1024
 _subject = ContextVar("review_subject", default="")
+_diagnostic = ContextVar("diagnostic_call", default=None)
+
+
+@contextmanager
+def diagnostic_call(scope):
+    """Bind one synchronous diagnostic request, never the workspace or the process."""
+    token = _diagnostic.set(scope)
+    try:
+        yield
+    finally:
+        _diagnostic.reset(token)
 
 
 class ModelUnavailable(RuntimeError):
@@ -103,6 +114,9 @@ def is_local(entry):
 
 def chat(model, system, prompt, schema=None):
     from .learning import handoff
+    call = _diagnostic.get()
+    if call is not None and call.connection is not None:
+        return call.stream(model, system, prompt, schema)
     if not handoff.shared():
         return _chat(model, system, prompt, schema)
     if not handoff.SLOT.acquire(blocking=False):
@@ -156,6 +170,9 @@ def _chat(model, system, prompt, schema=None):
     started = time.perf_counter()
     conn = http.client.HTTPConnection("127.0.0.1", _port(), timeout=120)
     try:
+        call = _diagnostic.get()
+        if call is not None:
+            call.sent()
         conn.request("POST", route, json.dumps(body).encode(), {"Content-Type": "application/json"})
         response = conn.getresponse()
         if response.status == 404:
@@ -181,6 +198,8 @@ def _chat(model, system, prompt, schema=None):
         if not content.strip() or re.search(r"</?think>", content, re.I):
             raise ValueError("本机模型没有返回完整的最终答案。")
         (name + content).encode("utf-8")
+        if call is not None:
+            call.usage(data.get("prompt_eval_count"), data.get("eval_count"))
         return {"mode": "llm", "answer": content.strip(), "model": name,
                 "elapsed_ms": round((time.perf_counter() - started) * 1000)}
     finally:

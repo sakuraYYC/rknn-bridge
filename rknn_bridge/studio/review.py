@@ -558,7 +558,7 @@ def checked_records(task, result):
     return cfg, study, edge
 
 
-def evidence(task, result, question, ops, kb, *, historical=None):
+def evidence(task, result, question, ops, kb, *, historical=None, inquiry=None):
     if (
         not isinstance(ops, list)
         or not 1 <= len(ops) <= 3
@@ -577,13 +577,13 @@ def evidence(task, result, question, ops, kb, *, historical=None):
         elif op == "trials":
             message, extra["comparison"] = compare_trials(study, question)
             answer.append(message)
-            if edge and edge.get("blocked") and not {"device", "decision"}.intersection(ops):
+            if inquiry is None and edge and edge.get("blocked") and not {"device", "decision"}.intersection(ops):
                 answer.append("当前交付已被阻止，比较结果不能解除限制。")
         else:
             answer.append(_answer(op, question, kb, result, cfg, edge, study))
-    if "decision" in ops and "device" not in ops and edge and edge.get("package"):
+    if inquiry is None and "decision" in ops and "device" not in ops and edge and edge.get("package"):
         answer.append(_device(edge))
-    if historical is not None:
+    if historical is not None and inquiry is None:
         answer.insert(0, "以下为内置案例的历史实测回放，不能据此交付本机模型。")
     entries = [
         {"name": v["name"], "sha256": v["sha256"]}
@@ -610,7 +610,7 @@ def evidence(task, result, question, ops, kb, *, historical=None):
         from .showcase import PINNED
 
         entries.append({"name": "timings.csv", "sha256": PINNED["timings.csv"]})
-    return {
+    proof = {
         "kind": "studio_review",
         "schema_version": 1,
         "operations": ops,
@@ -621,3 +621,8 @@ def evidence(task, result, question, ops, kb, *, historical=None):
         "sources": sources(kb, ops, baseline="baseline" in result),
         **extra,
     }
+    if inquiry is not None:
+        from .observations import findings
+
+        return findings(proof, inquiry, question, result, cfg, study, edge, answer, historical is not None)
+    return proof

@@ -37,11 +37,13 @@ import { jobsPage, tick, detailPage, comparePage } from './results.js';
 import { showcase, spatial } from './showcase.js';
 import { schedules } from './fleet.js';
 import { learning } from './learning.js';
+import { diagnosticsPage } from './diagnostics.js';
 
 const labels = {
   home: '模型项目',
   jobs: '任务记录',
   environment: '运行环境',
+  diagnostics: '诊断评测',
   archive: '已归档',
   help: '使用指南',
   showcase: '实机回放',
@@ -110,6 +112,7 @@ function sidebar() {
       { 'aria-label': '诊断与分析' },
       span('分析工具', 'nav-title'),
       nav('showcase', 'play'),
+      nav('diagnostics', 'check'),
       tools.map(([key, label, ic]) =>
         h('a', { class: 'nav-item', href: '/lab#' + key }, icon(ic), label, icon('open', 14)),
       ),
@@ -766,6 +769,7 @@ async function route() {
   try {
     if (name === 'home' || name === 'archive') home(name === 'archive');
     else if (name === 'environment') environment();
+    else if (name === 'diagnostics') await diagnosticsPage(rev);
     else if (name === 'showcase' && id === 'spatial') await spatial(rev, () => create(null, 'spatial'));
     else if (name === 'showcase') await showcase(rev);
     else if (name === 'schedules') await schedules(id, rev);

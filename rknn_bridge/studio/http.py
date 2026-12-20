@@ -35,6 +35,7 @@ STATIC = {
     "/fleet.js": ("fleet.js", "text/javascript"),
     "/fieldwork.js": ("fieldwork.js", "text/javascript"),
     "/review.js": ("review.js", "text/javascript"),
+    "/diagnostics.js": ("diagnostics.js", "text/javascript"),
     "/trace.js": ("trace.js", "text/javascript"),
     "/showcase.js": ("showcase.js", "text/javascript"),
     "/learning.js": ("learning.js", "text/javascript"),
@@ -275,13 +276,23 @@ class Handler(lab_server._Handler):
                     return space.upload(parts[1], name, BytesIO(content), len(content))
                 finally:
                     self.server.ingress.release()
-            case ["assistant", "models" | "select"]:
-                from . import local_models
+            case ["assistant", "models" | "select" | "serving" | "evaluate" | "cases"]:
+                from . import agent_eval, local_models, serving
 
                 data = self._read_json(4096)
                 if not self.server.question_slot.acquire(blocking=False):
                     raise _Problem(429, "本地问答正在处理其他请求，请稍后重试。")
                 try:
+                    if parts[1] == "serving":
+                        return serving.configure(self.server, data)
+                    if parts[1] == "cases":
+                        if data:
+                            raise ValueError("评测使用固定的实机回放题目。")
+                        return agent_eval.catalog()
+                    if parts[1] == "evaluate":
+                        if data.get("index") == 0 and data.get("mode") != "facts":
+                            self.server.learning.pool.release()
+                        return agent_eval.evaluate(self.server, data)
                     if parts[1] == "models":
                         return {"models": local_models.installed(), "model": self.server.model or ""}
                     return local_models.activate(self.server, data)
@@ -396,6 +407,40 @@ class Handler(lab_server._Handler):
             raise _Problem(429, "正在处理另一个本地诊断问题，请稍后重试。")
         try:
             with self._review_source(jid, schedule) as (task, result, historical):
+                supplied = data.get("proof")
+                if (action == "ask" and "assistant" in data) or (
+                    action == "verify-answer" and isinstance(supplied, dict) and supplied.get("schema_version") == 2
+                ):
+                    from . import inquiry
+
+                    def observe(ops, view):
+                        if not self.server.edge_slot.acquire(timeout=READ_WAIT):
+                            raise _Problem(429, "设备记录正在更新，请稍后重试。")
+                        try:
+                            kb = self.server.knowledge
+                            if schedule:
+                                return review.evidence(task, result, question, ops, kb)
+                            return review.evidence(
+                                task, result, question, inquiry.projected(ops), kb,
+                                historical=historical, inquiry=(ops, view),
+                            )
+                        finally:
+                            self.server.edge_slot.release()
+
+                    if action == "verify-answer":
+                        if schedule:
+                            raise ValueError("请使用调度问答的证明记录。")
+                        proof = observe(supplied.get("operations"), supplied.get("view"))
+                        return {
+                            "passed": canonical_digest(proof) == canonical_digest(supplied),
+                            "context_sha256": proof["context_sha256"],
+                            "scope": "evidence_and_calculation",
+                        }
+                    self.server.learning.pool.release()
+                    return inquiry.ask(
+                        self.server, jid, question, data["assistant"], observe,
+                        schedule=schedule, historical=historical is not None, result=result,
+                    )
                 if action == "verify-answer":
                     supplied = data.get("proof")
                     if not isinstance(supplied, dict):

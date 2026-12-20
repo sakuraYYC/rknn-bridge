@@ -7,6 +7,7 @@ import {
   link,
   txt,
   tag,
+  select,
   panel,
   api,
   note,
@@ -15,6 +16,7 @@ import {
   asyncAction,
   grid,
 } from './ui.js';
+import { diagnosticModes, diagnosticDefault, diagnosticOptions, traceUsage } from './diagnostics.js';
 
 const names = {
   schedule: '调度计划',
@@ -39,7 +41,9 @@ const names = {
   field: '现场回灌',
   device: '板端证据',
   speed: '性能依据',
-  unknown: '证据不足',
+  rounds: '逐轮计时',
+  method: '方法检索',
+  unknown: '记录范围',
 };
 function comparisonTable(data) {
   if (data?.status !== 'measured') return span('', 'hidden');
@@ -84,80 +88,196 @@ function saveRecord(question, proof) {
   h('a', { href: url, download: 'review-' + proof.context_sha256.slice(0, 10) + '.json' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+function modelName(name) {
+  return (
+    { 'rknn-bridge:expert-v2': 'Expert v2', 'rknn-bridge:expert3-lite': 'Expert 3 · 4B', 'qwen3:8b': 'Qwen3 8B' }[
+      name
+    ] || name
+  );
+}
+function canvasFor(el) {
+  return (el.closest('.case-layout') || el.closest('#content'))?.querySelector('canvas[data-review-calls]');
+}
+function locate(output, timing) {
+  const chart = canvasFor(output);
+  if (!chart || !timing) return null;
+  const seek = (index, label) =>
+    btn(label, () => chart.dispatchEvent(new CustomEvent('review-call', { detail: index })), 'text-link small');
+  if (timing.point) return seek(timing.point.global_call, '在图中定位 #' + timing.point.global_call);
+  if (timing.late_calls?.length) {
+    return div('row inquiry-jumps', span('定位超时', 'hint'), timing.late_calls.map((n) => seek(n, '#' + n)));
+  }
+  if (timing.streak) {
+    const { start, count } = timing.streak;
+    return seek(start, '定位连续超时 #' + start + '–' + (start + count - 1));
+  }
+  return null;
+}
+function budgetInput(el) {
+  const scope = el.closest('.case-layout') || el.closest('#content');
+  return scope?.querySelector('.timing-control input[type=number], .profile-budget input[type=number]');
+}
+function applyBudget(output, value) {
+  const input = budgetInput(output);
+  if (!input || input.valueAsNumber === value) return null;
+  const button = btn(
+    '在图中试算 ' + value + ' ms',
+    () => {
+      input.value = String(value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.scrollIntoView({ block: 'nearest' });
+      button.remove();
+    },
+    'text-link small inquiry-apply',
+  );
+  return button;
+}
+function timings(output, timing) {
+  if (!timing || !timing.caps_ms.length) return null;
+  return div(
+    'inquiry-timing',
+    span((timing.run ? '第 ' + timing.run + ' 轮 · ' : '') + '实测 P95 ' + timing.p95_ms + ' ms'),
+    ...timing.caps_ms.map((cap, i) =>
+      div(
+        'inquiry-limit',
+        span('试算 ' + cap + ' ms'),
+        span('超时 ' + timing.timeouts[i] + '/' + timing.calls + ' 次'),
+        applyBudget(output, cap),
+      ),
+    ),
+  );
+}
+function trace(answer) {
+  const { proof, analysis } = answer;
+  const events = (answer.steps || []).map((s) => {
+    const step = { tool: '模型选择', focus: '问题约束', next: '模型补查', cite: '模型解读' }[s.step];
+    const target = s.tool === 'finish' ? '证据已足够' : names[s.tool] || s.tool;
+    const action = s.rejected ? '未采用' : step;
+    return div(
+      'citation',
+      span(action + ' · ' + target),
+      s.ms != null && span((s.ms / 1000).toFixed(2) + ' s', 'hint'),
+    );
+  });
+  return div(
+    'stack inquiry-trace',
+    proof.headline && h('strong', {}, '复算结论 · ' + proof.headline),
+    events.length > 0 && div('inquiry-log', events),
+    traceUsage(answer.inference),
+    (proof.observations || []).map((f) =>
+      div(
+        'inquiry-fact',
+        h('strong', {}, names[f.tool] || f.tool, f.tool === analysis?.citation ? ' · 引用' : ''),
+        txt(f.title + f.lines.join('')),
+      ),
+    ),
+    !proof.observations && txt(proof.answer),
+    proof.citations.map((v) =>
+      div('citation', span(v.name), h('code', { title: v.sha256 }, v.sha256.slice(0, 16) + '…')),
+    ),
+    proof.sources.map((v) =>
+      div(
+        'source',
+        h('strong', {}, v.title),
+        txt(v.excerpt),
+        txt(v.document + (v.page ? ' · 第 ' + v.page + ' 页' : ''), 'hint'),
+      ),
+    ),
+    txt('复算与导出只包含问题和证据。模型解读不会写入验收结果。', 'hint'),
+    txt('上下文 SHA-256', 'hint'),
+    code(proof.context_sha256),
+  );
+}
+function answerBody(output, answer) {
+  const { proof, analysis } = answer;
+  // Give the model the foreground. The independently calculated decision stays in the evidence.
+  let heading = proof.headline || '';
+  let body = analysis?.text || proof.answer;
+  if (analysis) {
+    const start = body.match(/^.{1,44}?[。！？]/u);
+    heading = start ? start[0] : '';
+  }
+  if (heading && body.startsWith(heading)) body = body.slice(heading.length).trim();
+  return div(
+    'inquiry-answer',
+    heading && h('strong', { class: 'inquiry-headline' }, heading),
+    body && h('p', { class: 'answer' }, body),
+    timings(output, proof.timing),
+    locate(output, proof.timing),
+  );
+}
 function show(output, question, answer, endpoint) {
-  const { proof } = answer,
-    confirmed = div('min0');
+  const { proof } = answer;
+  const confirmed = div('min0');
+  const generated = Boolean(answer.mode === 'llm' && answer.analysis?.text);
   const check = btn(
     '复算回答',
     async () => {
       const result = await api(endpoint + 'verify-answer', { question, proof });
       confirmed.replaceChildren(
         result.passed
-          ? note('ok', '复算一致。已根据当前任务重新计算所选工具的结果，未再次调用模型。')
-          : note('warn', '回答与当前数据不一致。设备记录或知识库可能已更新，请重新提问。'),
+          ? note('ok', '复算一致。已核对数据与判定，未再次调用模型。')
+          : note('warn', '回答与当前记录不一致。请重新提问。'),
       );
     },
     'outline small',
     'refresh',
   );
   output.replaceChildren(
+    txt(question, 'inquiry-question'),
     div(
-      'row',
-      tag(answer.mode === 'llm' ? answer.model : '本地规则', answer.mode === 'llm' ? 'ok' : 'neutral'),
-      proof.operations.map((op) => tag(names[op])),
+      'row inquiry-source',
+      generated
+        ? h('span', { class: 'badge neutral', title: answer.model }, modelName(answer.model) + ' · 模型解读')
+        : tag('本机复算'),
+      proof.historical && tag('历史实测'),
     ),
-    answer.guard
-      ? txt(
-          (answer.proposed_tools
-            ? '模型原选择「' + answer.proposed_tools.map((k) => names[k]).join('、') + '」。'
-            : '') +
-            '程序根据问题校正了工具选择 · ' +
-            (answer.guards || [answer.guard]).map((k) => names[k]).join('、'),
-          'hint',
-        )
-      : span('', 'hidden'),
-    answer.fallback_reason ? note('warn', answer.fallback_reason + ' 已使用本地规则。') : span('', 'hidden'),
-    h('p', { class: 'answer' }, proof.answer),
+    answerBody(output, answer),
+    ...(answer.fallback_reason ? [txt(answer.fallback_reason + ' 已显示可复算的结果。', 'hint')] : []),
     comparisonTable(proof.comparison),
-    fold(
-      '证据与来源',
-      div(
-        'stack',
-        txt('当前任务的文件指纹可用于核对证据。JSON 含问题与本地资料摘录，请谨慎分享。', 'hint'),
-        proof.citations.map((v) =>
-          div('citation', span(v.name), h('code', { title: v.sha256 }, v.sha256.slice(0, 16) + '…')),
-        ),
-        proof.sources.length > 0 && txt('方法参考 · 本次数值由上方记录计算。', 'hint'),
-        proof.sources.map((v) =>
-          div(
-            'source',
-            h('strong', {}, v.title),
-            txt(v.excerpt),
-            txt(v.document + (v.page ? ' · 第 ' + v.page + ' 页' : ''), 'hint'),
-          ),
-        ),
-        txt('上下文 SHA-256', 'hint'),
-        code(proof.context_sha256),
-      ),
-    ),
-    div(
-      'row',
-      check,
-      btn('保存证据 JSON', () => saveRecord(question, proof), 'text-link', 'download'),
-    ),
+    fold('证据与调用记录 · ' + proof.operations.length + ' 项', trace(answer)),
+    div('row', check, btn('保存证据 JSON', () => saveRecord(question, proof), 'text-link', 'download')),
     confirmed,
   );
+}
+
+function currentBudget(form, job) {
+  if (job.schedule) return;
+  const box = budgetInput(form);
+  if (box && box.valueAsNumber > 0 && box.valueAsNumber <= 600000) return box.valueAsNumber;
 }
 export function review(j) {
   const endpoint = (j.schedule ? 'schedules/' : 'jobs/') + j.id + '/',
     field = h('input', {
       type: 'text',
       maxlength: 1000,
-      placeholder: j.schedule ? '询问本次调度、排队或超时' : '询问本次数据、误差、分支或设备实测',
       'aria-label': '询问本次任务',
     });
   const output = div('answer-box');
-  output.setAttribute('aria-live', 'polite');
+  const status = h('div', { class: 'inquiry-progress', role: 'status' });
+  const previous = div('inquiry-previous');
+  const history = [];
+  const firstHint = j.schedule ? '询问调度结果' : '问这份记录，或分析下一步';
+  field.placeholder = firstHint;
+  let conversation = null;
+  function clear() {
+    conversation = null;
+    history.length = 0;
+    previous.replaceChildren();
+    follow.replaceChildren();
+    output.replaceChildren();
+    status.replaceChildren();
+    field.placeholder = firstHint;
+    field.value = '';
+    field.focus({ preventScroll: true });
+  }
+  const reset = btn('新对话', clear, 'text-link small', 'refresh');
+  const mode = select(
+    diagnosticModes(modelName),
+    diagnosticDefault(),
+    clear,
+    { 'aria-label': '诊断模式' },
+  );
   const start = btn(
     '提问',
     async () => {
@@ -166,15 +286,41 @@ export function review(j) {
         field.focus();
         return;
       }
-      field.disabled = true;
-      output.replaceChildren(txt(app.home.model ? '正在选择分析工具并核对数据…' : '正在核对数据…'));
+      const assistant = { ...diagnosticOptions(mode.value), budget_ms: currentBudget(form, j), conversation };
+      field.disabled = reset.disabled = mode.disabled = picker.disabled = true;
+      output.setAttribute('aria-busy', 'true');
+      output.replaceChildren();
+      follow.replaceChildren();
+      status.replaceChildren(txt(mode.value === 'facts' ? '正在复算…' : '正在查证并分析…', 'hint'));
+      if (history.length) {
+        previous.replaceChildren(
+          fold(
+            '上文 · ' + history.length + ' 条',
+            div(
+              'inquiry-log',
+              history.map((turn) =>
+                div('inquiry-fact', h('strong', {}, turn.question), txt(turn.text)),
+              ),
+            ),
+          ),
+        );
+      }
       try {
-        const result = await api(endpoint + 'ask', { question });
+        const result = await api(endpoint + 'ask', { question, assistant });
         show(output, question, result, endpoint);
+        followups(result.proof);
+        conversation = result.conversation;
+        status.replaceChildren();
+        const { proof, analysis } = result;
+        history.push({ question, text: analysis?.text || proof.answer });
+        if (history.length > 3) history.shift();
+        field.value = '';
+        field.placeholder = conversation ? '继续追问…' : firstHint;
       } catch (e) {
-        output.replaceChildren(note('warn', e.message));
+        status.replaceChildren(note('warn', e.message));
       } finally {
-        field.disabled = false;
+        field.disabled = reset.disabled = mode.disabled = picker.disabled = false;
+        output.removeAttribute('aria-busy');
       }
     },
     'primary',
@@ -218,6 +364,24 @@ export function review(j) {
     suggestions.unshift('这批现场数据还过不过、哪些样本是新的？');
   if (j.result.validation || j.result.holdout) suggestions.push('哪份样本的平方误差占比最高？');
   if (j.result.acceptance_sha256 || j.id === 'showcase') suggestions.push('板端 P95 能控制在 1 ms 内吗？');
+  if (j.id === 'showcase') suggestions.unshift('哪一轮超时最多，先排查什么？');
+  const follow = div('chips inquiry-follow');
+  function followups(proof) {
+    const timing = proof.timing;
+    const questions = [];
+    if (timing && !timing.simulation && timing.caps_ms.length === 1) {
+      if (timing.p95_ms > timing.caps_ms[0]) questions.push('只修最慢一次，P95 能过吗？');
+      if (timing.timeouts[0] > 0 && timing.timeouts[0] <= 5 && !timing.points) questions.push('具体哪几次超时了？');
+      if (timing.timeouts[0] && timing.p95_ms <= timing.caps_ms[0]) questions.push('为什么 P95 通过了还有超时？');
+      if (timing.runs && !timing.samples) questions.push('哪份样本的 P95 最高？');
+    }
+    follow.replaceChildren(...questions.slice(0, 2).map((q) => btn(q, () => {
+      if (!start.disabled) {
+        field.value = q;
+        start.click();
+      }
+    }, 'outline small')));
+  }
   const entries = {
     'study.json': '搜索详情',
     'report.json': '评估报告',
@@ -232,6 +396,7 @@ export function review(j) {
     if (file.size > 2 * 1024 * 1024) throw Error('回答证据超过 2 MiB。');
     const raw = JSON.parse(await file.text());
     const checked = await api(endpoint + 'verify-answer', { question: raw.question, proof: raw.proof });
+    clear();
     output.replaceChildren(
       checked.passed
         ? div(
@@ -243,13 +408,17 @@ export function review(j) {
     );
   });
   return panel(
-    '本地诊断',
-    app.home.model
-      ? '模型按问题选择只读工具，数值由本机程序复算。'
-      : '按任务证据回答。可在运行环境中选择本机 Ollama 模型。',
+    '诊断助手',
+    '',
     div(
-      'stack',
+      'stack inquiry',
+      div('inquiry-controls', mode, reset),
+      mode.options.length === 1 && link('#environment', '连接本机模型，启用分析与建议', 'text-link'),
       form,
+      status,
+      previous,
+      output,
+      follow,
       div(
         'chips',
         suggestions.map((q) =>
@@ -265,7 +434,6 @@ export function review(j) {
           ),
         ),
       ),
-      output,
       div(
         'row',
         files.map((f) => link('/lab#run/' + j.id + '/' + f.name, entries[f.name], 'text-link', 'open')),
@@ -281,6 +449,6 @@ export function review(j) {
         ),
       ),
     ),
-    link('#environment', app.home.model || '本地规则', 'badge neutral'),
+    link('#diagnostics', '诊断评测', 'text-link small'),
   );
 }

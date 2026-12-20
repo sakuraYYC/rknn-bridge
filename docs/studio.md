@@ -23,7 +23,7 @@ python -m rknn_bridge studio --open
 | 加装 `[experiment]` 或使用 Windows 完整版 | 用 ONNX Runtime 在 CPU 上试跑浮点模型、核对改图误差和设备输出 |
 | 本机 Linux Docker 引擎和对应 SDK 镜像 | 转换、量化、搜索、独立模拟器复核与现场回灌 |
 | 带运行库和头文件的目标板 | 端口回读、装配、数值回放、实机时延与 RK3588 同芯调度 |
-| 本机已有 Ollama 权重 | 选择分析工具、引用本地资料，导出结构化回答并独立复算 |
+| 本机已有 Ollama 权重 | 用本地模型查询记录、补查证据和解释结论，导出测量依据并独立复算 |
 
 ### 三个离线入口
 
@@ -32,6 +32,27 @@ python -m rknn_bridge studio --open
 - [同核与分核](http://127.0.0.1:8766/#schedules/case)展示 6,400 次实机调用。先看总超时，再单独看每次启动的第一轮。
 
 ![双输出模型在 RK3588 的实测回放，含阈值试算与本地问答](studio-rk3588.png)
+
+## 连续追问一份记录
+
+在「运行环境」启用本机模型，打开「实机回放」。把左侧预算设为 1 ms，在右侧「诊断助手」连续提问。
+
+| 提问 | 可以在实测记录中核对什么 |
+| --- | --- |
+| 实机验证通过了吗？ | 板端精度复核通过 8/8 份。768 次的 P95 为 1.005363 ms，超过试算预算 |
+| 那改成 2 毫秒呢？ | 同一批调用的 P95 达标，仍有 2 次超时 |
+| 哪两次？ | 第 3 轮的第 21、27 次，在全部调用中编号为 533、539 |
+| 为什么还会超时？ | 升序第 730 个耗时决定这批计时的 P95。若要求全部达标，需检查最大值 |
+
+问题里写明的预算只影响试算。点「在图中试算」即可同步图表。继续追问会沿用试算值，调整页面预算或问「按页面当前预算呢」可切回页面值。点「新对话」可重置上下文。工作台在本次进程内保留最近三轮，用于理解指代。闲置 30 分钟、切换任务或记录内容变化后，需开始新对话。
+
+「自动选择本机模型」在当前使用 Expert v2 时优先选已安装的 Qwen3 8B，其次是 Expert 3 Lite，再使用当前模型。纯 CPU 模式保留当前模型。选「仅用」可以固定当前模型，选「仅复算」可跳过模型调用。
+
+模型先选工具，读到结果后可补查，再撰写解释。展开「证据与调用记录」能看到实际采用的工具和数据。「模型解读」显示回答所用模型。「本机复算」表示当前显示的是程序算出的事实，可能是未启用模型、服务离线或解读未通过校验。保存的证据只包含问题和本地复算依据。复算不验证模型的建议，也不会修改验收结论。
+
+### 比较诊断模型
+
+在「诊断评测」上用同一份 RK3588 回放比较本机复算、Ollama 和本机 vLLM。支持按题检查证据、模型解读和回退原因。命令行复验和字段定义见[诊断评测](diagnostic-evaluation.md)。
 
 ## 从一个模型开始
 
@@ -177,6 +198,17 @@ answer = call(path + "ask", prompt)
 print(answer["proof"]["answer"])
 print(call(path + "verify-answer", {**prompt, "proof": answer["proof"]}))
 
+conversation = None
+for question in ("实机验证通过了吗？", "如果改成 2 毫秒呢？", "哪两次？"):
+    assistant = {"mode": "auto", "budget_ms": 1, "conversation": conversation}
+    reply = call(path + "ask", {"question": question, "assistant": assistant})
+    conversation = reply["conversation"]
+    if reply["mode"] == "llm":
+        print(reply["model"], reply["analysis"]["text"], reply["analysis"]["citation"])
+    else:
+        print(reply.get("fallback_reason", "本机复算"), reply["proof"]["answer"])
+    print(call(path + "verify-answer", {"question": question, "proof": reply["proof"]}))
+
 reply = call(path + "ask", {"question": "T02 和 T03 哪个更小？"})
 table = reply["proof"]["comparison"]
 if table["status"] == "measured":
@@ -191,7 +223,7 @@ if table["status"] == "measured":
 | `POST models`、`POST projects/{id}/samples` | 单文件原始字节，媒体类型 `application/octet-stream`，`X-File-Name` 填 UTF-8 百分号编码后的文件名 |
 | `POST projects/{id}/jobs` | 读取当前项目的 `revision` 再提交。动作可用 `plan`、`baseline`、`layers`、`convert`、`evaluate`、`tune` |
 | `GET jobs/{id}/files/{file}` | 按任务可用文件下载，例如 `summary.json`、`summary.html`、`bundle.zip` |
-| `POST jobs/{id}/ask`、`POST jobs/{id}/verify-answer` | 请求带 `question`，复算时另带原 `proof`。调度用 `schedules/{id}` 前缀 |
+| `POST jobs/{id}/ask`、`POST jobs/{id}/verify-answer` | 提问带 `question`，可加 `assistant` 启用追问与解读。模式为 `auto`、`selected` 或 `facts`，省略整个 `assistant` 保留原接口。复算时只带问题和原 `proof`。调度用 `schedules/{id}` 前缀 |
 
 所有 Studio 写入请求使用 `X-RKNN-Session`。遇到 403 时确认本机来源并刷新页面，422 时按错误内容修正输入，429 时等待当前操作结束。模型选择、文件下载、SDK 编译和离线复算不需要公有模型 API。[本地模型与知识库](offline-qa.md)
 
