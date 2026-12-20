@@ -1,35 +1,38 @@
-# RKNN Bridge Studio 0.16.1
+# RKNN Bridge Studio 0.18.0
 
-[发行页](https://github.com/sakuraYYC/rknn-bridge/releases/tag/studio-v0.16.1) · [启动桌面版](#启动桌面版) · [目标标注](#多目标标注与检测训练) · [接入专用模型](#接入专用模型) · [问答自检](#问答自检) · [分发范围](#分发范围)
+[发行页](https://github.com/sakuraYYC/rknn-bridge/releases/tag/studio-v0.18.0) · [启动桌面版](#启动桌面版) · [设备同步](device-sync.md) · [目标标注](#多目标标注与检测训练) · [接入专用模型](#接入专用模型) · [问答自检](#问答自检) · [分发范围](#分发范围)
 
 ## 选择下载内容
 
-首次使用只需桌面 ZIP。标注、CPU 训练、ONNX 检查和离线回放均可独立运行。
+两个 Windows ZIP 任选其一。标注、CPU 训练、ONNX 检查和离线回放均可独立运行。需要配对设备或体验完整演练时，直接选同步套件。
 
 | 文件 | 用途 |
 | --- | --- |
-| [Studio 0.16.1 · Windows x64 · 50.5 MB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.16.1/RKNN-Bridge-Studio-0.16.1-windows-x64.zip) | EXE、使用指南、示例和 Codex Skill |
+| [Studio 0.18.0 · Windows x64 · 51.7 MB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.18.0/RKNN-Bridge-Studio-0.18.0-windows-x64.zip) | EXE、使用指南、示例和 Codex Skill |
+| [同步套件 0.18.0 · Windows x64 · 51.9 MB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.18.0/RKNN-Bridge-Sync-0.18.0-windows-x64.zip) | 完整桌面版、连接工具、板端程序装配脚本和两份合成视觉示例。真机首次连接前需[准备运行库](device-sync.md#准备板端程序) |
+| [0.18.0 校验清单](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.18.0/SHA256SUMS.txt) · [PC 验证摘要](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.18.0/PC-verification-0.18.0.json) | 两个 ZIP 与验证摘要的 SHA-256，另附视觉和语言模型复核数据 |
 | [Expert 3 4B · 2.55 GiB](expert-4b.md) | 可选的量化记录问答模型。通过桌面版下载，或手动获取六个分卷 |
 | [install_expert.py](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.16.1/install_expert.py) | 其他平台使用的独立安装工具，需 Python 3.10 或以上 |
-| [SHA256SUMS.txt](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.16.1/SHA256SUMS.txt) | 桌面 ZIP、安装工具和每个分卷的 SHA-256 |
+| [4B 模型校验清单](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.16.1/SHA256SUMS.txt) | 4B 权重与独立安装工具沿用 0.16.1 的发布文件 |
 
 GitHub 自动生成的 Source code 压缩包只包含公开仓库。桌面程序未做 Windows 代码签名。请确认来源为 `sakuraYYC/rknn-bridge`，在下载目录用 PowerShell 核对文件。
 
 ```powershell
-Get-FileHash .\RKNN-Bridge-Studio-0.16.1-windows-x64.zip -Algorithm SHA256 | Format-List Hash
+Get-FileHash .\RKNN-Bridge-*-0.18.0-windows-x64.zip -Algorithm SHA256 | Format-List Path, Hash
 ```
 
 | 文件 | SHA-256 |
 | --- | --- |
-| 桌面 ZIP | `307d77e32b9ed1a329f8b02dc9265861af5ea6fe873cf7727849cc7b171792e5` |
-| 解压后的 EXE | `e0a253ad68bc52a4fe6f3187507c9ef8bff2b668e3f9d0be0aac017f1e13d696` |
+| 桌面 ZIP | `b689f24efcf02656a71adc2acb991b39f883e9cf3d28e2d4a5628c3bf5c1ec1c` |
+| 同步套件 ZIP | `7369f5d9baec098c85fe7a0a2431343c341d864f706f0f2e3016d664fadef138` |
+| RKNN Bridge Studio.exe | `b2da4b3d3a26198a5728050280b67f96bf76d33782406e43facfeef2525f3b1c` |
 | 独立安装工具 | `c9cd729908d2d19a8f18433a83f8974c444c465da85a54187437158482e450ed` |
 
 另可下载 [Expert v2 · 1.12 GB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.15.0/RKNN-Bridge-Expert-v2-Q4_K_M.zip) 或[离线交互回放](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.15.0/RKNN-Bridge-Expert-v2-demo.html)。这两份文件沿用 [0.15.0 的校验清单](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.15.0/SHA256SUMS.txt)。
 
 ## 启动桌面版
 
-1. 将桌面 ZIP 完整解压到本机可写目录，双击 **RKNN Bridge Studio.exe**。首次使用会校验并展开组件，程序需要约 300 MB 可用空间。项目和模型另计。
+1. 将 ZIP 完整解压到本机可写目录，双击 **RKNN Bridge Studio.exe**。同步套件中的程序位于 `Desktop-0.18.0`，请保留旁边的 `Node-0.18.0`。首次使用会校验并展开组件，程序需要约 300 MB 可用空间。项目和模型另计。
 2. 已有模型时在「模型项目」导入 ONNX。处理图片时打开「训练工坊」。内置记录可在「示例项目」中选择，打开示例不会替换已保存的项目。
 3. 「运行环境」显示可用的工具链和工作区位置。编译 RKNN 另需 Linux Docker 引擎与对应工具包，实机复核需要目标开发板。
 
@@ -46,7 +49,17 @@ $studio = (Resolve-Path '.\RKNN Bridge Studio.exe').Path
 '{"demo":true,"intent":"both"}' | & $studio --agent rknn_trial_answer | Out-Host
 ```
 
-自检应返回 `verified: true`、桌面版本 `0.16.1` 和引擎版本 `0.11.0`。第二条命令读取历史评测，第三条复算示例约束并返回 T04。三项检查都不调用语言模型。
+自检应返回 `verified: true`、桌面版本 `0.18.0` 和引擎版本 `0.11.0`。第二条命令读取历史评测，第三条复算示例约束并返回 T04。三项检查都不调用语言模型。
+
+## 配对与部署
+
+第一次使用同步套件时，在「设备同步」创建本机账号。从「添加模型 → 已验收包」选择分类或检测示例，再启动「本机演练」。在设备页面登录，回到电脑核对编号并批准连接。下载、校验和回执可以在没有开发板的情况下验证。
+
+连接 RK3588 前，按[板端程序准备步骤](device-sync.md#准备板端程序)装配客户端。训练工坊的分类与检测模型可选 INT8 或 FP16。语言模型需提供合并后的权重和相互独立的校准、留出问答。设备发起转换后，电脑执行工具链和留出复核。详见[训练后转换与共享范围](device-sync.md#选择要同步的内容)。
+
+## 诊断评测
+
+在侧栏「诊断评测」选择本机复算、Ollama 或本机 vLLM。把一轮结果设为对照，再切换模型，按问题比较证据、生成回答和耗时。离线复算不需要模型。见[命令行复现与评分规则](diagnostic-evaluation.md)。
 
 ## 多目标标注与检测训练
 
@@ -175,5 +188,6 @@ Expert 3 的历史数据见「专用助手 → 评测资料 → 4B 与 27B」。
 
 - 公开仓库提供采用 [MIT 许可](../LICENSE) 的 0.11.0 引擎、浏览器工作台、命令行和测试。其 Windows 构建见[公开引擎包指南](windows-demo.md)。
 - 桌面宿主和产品扩展随 EXE 分发。压缩包还包含示例、Skill 和组件声明。桌面开发工程、语言模型微调工程、私有实验数据和厂商 SDK 未公开。
+- 同步套件提供客户端组件与[装配工具](../tools/prepare_node.py)。Rockchip ARM64 运行库由使用者按对应许可单独取得。大模型权重、个人工作区、Docker 镜像和板卡驱动均不随此套件分发。
 - Expert 3 4B 基于 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)。模型包附带 Apache 2.0 许可原文和修改说明。
 - Expert v2 的上游涉及 [DeepSeek](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B) 和 [Qwen2.5-Math-1.5B](https://huggingface.co/Qwen/Qwen2.5-Math-1.5B)。声明见包内 `LICENSE.txt`、`Apache-2.0.txt` 和 `NOTICE.txt`。两个包均提供合并后的推理权重，不含单独的 LoRA 适配器或训练语料。
