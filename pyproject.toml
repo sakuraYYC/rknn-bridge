@@ -22,6 +22,9 @@ benchmark = ["scikit-learn>=1.4,<2", "onnxruntime>=1.18,<2"]
 equalize = ["onnxruntime>=1.18,<2"]
 experiment = ["onnxruntime>=1.18,<2"]
 pdf = ["pypdf>=5,<8"]
+# The Windows archive includes typing_extensions' license even when ONNX
+# no longer installs the package as a transitive dependency.
+windows-build = ["pyinstaller>=6.14,<7", "typing-extensions>=4.12,<5"]
 
 [project.scripts]
 rknn-bridge = "rknn_bridge.cli:run"

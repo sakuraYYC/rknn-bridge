@@ -97,7 +97,7 @@ jobs:
       - run: python -m pip wheel --no-deps --wheel-dir dist .
       - run: |
           $wheel = (Get-ChildItem 'dist/*.whl').FullName
-          python -m pip install "$wheel[experiment,pdf]" "pyinstaller>=6.14,<7"
+          python -m pip install "${wheel}[experiment,pdf,windows-build]"
       - run: cmake -S rknn_bridge/native_audio -B build/voice -A x64
       - run: cmake --build build/voice --config Release
       - run: ctest --test-dir build/voice -C Release --output-on-failure
