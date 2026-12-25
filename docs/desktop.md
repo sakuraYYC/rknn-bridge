@@ -1,6 +1,6 @@
-# RKNN Bridge Studio 0.18.0
+# RKNN Bridge Studio 0.20.0
 
-[发行页](https://github.com/sakuraYYC/rknn-bridge/releases/tag/studio-v0.18.0) · [启动桌面版](#启动桌面版) · [设备同步](device-sync.md) · [目标标注](#多目标标注与检测训练) · [接入专用模型](#接入专用模型) · [问答自检](#问答自检) · [分发范围](#分发范围)
+[发行页](https://github.com/sakuraYYC/rknn-bridge/releases/tag/studio-v0.20.0) · [启动桌面版](#启动桌面版) · [设备同步](device-sync.md) · [目标标注](#多目标标注与检测训练) · [接入专用模型](#接入专用模型) · [问答自检](#问答自检) · [分发范围](#分发范围)
 
 ## 选择下载内容
 
@@ -8,9 +8,9 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| [Studio 0.18.0 · Windows x64 · 51.7 MB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.18.0/RKNN-Bridge-Studio-0.18.0-windows-x64.zip) | EXE、使用指南、示例和 Codex Skill |
-| [同步套件 0.18.0 · Windows x64 · 51.9 MB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.18.0/RKNN-Bridge-Sync-0.18.0-windows-x64.zip) | 完整桌面版、连接工具、板端程序装配脚本和两份合成视觉示例。真机首次连接前需[准备运行库](device-sync.md#准备板端程序) |
-| [0.18.0 校验清单](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.18.0/SHA256SUMS.txt) · [PC 验证摘要](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.18.0/PC-verification-0.18.0.json) | 两个 ZIP 与验证摘要的 SHA-256，另附视觉和语言模型复核数据 |
+| [Studio 0.20.0 · Windows x64 · 51.7 MB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.20.0/RKNN-Bridge-Studio-0.20.0-windows-x64.zip) | EXE、使用指南、示例和 Codex Skill |
+| [同步套件 0.20.0 · Windows x64 · 51.9 MB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.20.0/RKNN-Bridge-Sync-0.20.0-windows-x64.zip) | 完整桌面版、连接工具、板端程序装配脚本和两份合成视觉示例。真机首次连接前需[准备运行库](device-sync.md#准备板端程序) |
+| [0.20.0 校验清单](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.20.0/SHA256SUMS.txt) · [PC 验证摘要](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.20.0/PC-verification-0.20.0.json) | 两个 ZIP 与验证摘要的 SHA-256，附本版界面检查和 0.18.0 的转换数据 |
 | [Expert 3 4B · 2.55 GiB](expert-4b.md) | 可选的量化记录问答模型。通过桌面版下载，或手动获取六个分卷 |
 | [install_expert.py](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.16.1/install_expert.py) | 其他平台使用的独立安装工具，需 Python 3.10 或以上 |
 | [4B 模型校验清单](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.16.1/SHA256SUMS.txt) | 4B 权重与独立安装工具沿用 0.16.1 的发布文件 |
@@ -18,27 +18,27 @@
 GitHub 自动生成的 Source code 压缩包只包含公开仓库。桌面程序未做 Windows 代码签名。请确认来源为 `sakuraYYC/rknn-bridge`，在下载目录用 PowerShell 核对文件。
 
 ```powershell
-Get-FileHash .\RKNN-Bridge-*-0.18.0-windows-x64.zip -Algorithm SHA256 | Format-List Path, Hash
+Get-FileHash .\RKNN-Bridge-*-0.20.0-windows-x64.zip -Algorithm SHA256 | Format-List Path, Hash
 ```
 
 | 文件 | SHA-256 |
 | --- | --- |
-| 桌面 ZIP | `b689f24efcf02656a71adc2acb991b39f883e9cf3d28e2d4a5628c3bf5c1ec1c` |
-| 同步套件 ZIP | `7369f5d9baec098c85fe7a0a2431343c341d864f706f0f2e3016d664fadef138` |
-| RKNN Bridge Studio.exe | `b2da4b3d3a26198a5728050280b67f96bf76d33782406e43facfeef2525f3b1c` |
+| 桌面 ZIP | `c0eaf74cc8338b187d9fbda83e4a06e59589618f25a38f6f97c340e9014f789e` |
+| 同步套件 ZIP | `6692f1f28743440ec21294129a379133bbb8f1f238ffeec158eb455c4e664ef1` |
+| RKNN Bridge Studio.exe | `5b0356bfc0f89a7e35391032de564d868223b9d6b2f64e9efdcfdd04442ec98d` |
 | 独立安装工具 | `c9cd729908d2d19a8f18433a83f8974c444c465da85a54187437158482e450ed` |
 
 另可下载 [Expert v2 · 1.12 GB](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.15.0/RKNN-Bridge-Expert-v2-Q4_K_M.zip) 或[离线交互回放](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.15.0/RKNN-Bridge-Expert-v2-demo.html)。这两份文件沿用 [0.15.0 的校验清单](https://github.com/sakuraYYC/rknn-bridge/releases/download/studio-v0.15.0/SHA256SUMS.txt)。
 
 ## 启动桌面版
 
-1. 将 ZIP 完整解压到本机可写目录，双击 **RKNN Bridge Studio.exe**。同步套件中的程序位于 `Desktop-0.18.0`，请保留旁边的 `Node-0.18.0`。首次使用会校验并展开组件，程序需要约 300 MB 可用空间。项目和模型另计。
+1. 将 ZIP 完整解压到本机可写目录，双击 **RKNN Bridge Studio.exe**。同步套件中的程序位于 `Desktop-0.20.0`，请保留旁边的 `Node-0.20.0`。首次使用会校验并展开组件，程序需要约 300 MB 可用空间。项目和模型另计。
 2. 已有模型时在「模型项目」导入 ONNX。处理图片时打开「训练工坊」。内置记录可在「示例项目」中选择，打开示例不会替换已保存的项目。
 3. 「运行环境」显示可用的工具链和工作区位置。编译 RKNN 另需 Linux Docker 引擎与对应工具包，实机复核需要目标开发板。
 
 桌面窗口使用 .NET Framework 4.8 和 WebView2 Runtime。组件缺失时请参考随包的 `使用指南.md`。默认工作区为 `%LOCALAPPDATA%\RKNN Bridge\Desktop\Workspace`，升级前可备份该目录。运行样例无需安装 Python。
 
-Windows 路径过深时，保存配对记录可能失败。可在 EXE 所在目录执行 `& '.\RKNN Bridge Studio.exe' --workspace 'D:\RKNN'` 使用较短的本机目录。切换目录不会自动迁移旧项目。
+Windows 工作区路径过深时，保存设备配对或量化学习对照记录可能失败。建议将工作区放在较短的路径下。可在 EXE 所在目录执行 `& '.\RKNN Bridge Studio.exe' --workspace 'D:\RKNN'` 使用较短的本机目录。切换目录不会自动迁移旧项目。
 
 在 EXE 所在目录也可以检查运行组件和内置评测记录。
 
@@ -49,7 +49,27 @@ $studio = (Resolve-Path '.\RKNN Bridge Studio.exe').Path
 '{"demo":true,"intent":"both"}' | & $studio --agent rknn_trial_answer | Out-Host
 ```
 
-自检应返回 `verified: true`、桌面版本 `0.18.0` 和引擎版本 `0.11.0`。第二条命令读取历史评测，第三条复算示例约束并返回 T04。三项检查都不调用语言模型。
+自检应返回 `verified: true`、桌面版本 `0.20.0` 和引擎版本 `0.11.0`。第二条命令读取历史评测，第三条复算示例约束并返回 T04。三项检查都不调用语言模型。
+
+## 工作区和工具箱
+
+![模型项目首页](desktop-workspace.png)
+
+首次打开时可以拖入 ONNX，或点「从图像开始」去标注。已有项目时，首页优先显示最近结论或待继续的项目。点「新建项目」导入下一个模型，展开下方「示例项目」可以再次进入内置示例。
+
+**常用入口**　「模型项目」管理转换和配置，「训练工坊」按目标标注、整图分类区分数据集，「任务记录」查看进度，「专用助手」按量化记录提问。窄屏上点左上角打开菜单，按 Esc 收起。项目页的配方栏收起时，点芯片和量化方式所在的横条即可编辑。
+
+| 工具组 | 包含的工具 |
+| --- | --- |
+| 实验与分析 | 实验库、精度实验、量化报告、量化学习、音频对比 |
+| 部署与设备 | 交付检查、RK3588 部署、设备同步、实机回放、同芯调度 |
+| 模型与评测 | 模型接入、提示词中心、诊断评测、底座对比、语言模型验收 |
+
+点「工具箱 → 全部」打开完整目录。用图钉把最多三项固定到侧栏，再点一次取消。桌面版在本机保留选择，普通浏览器按站点保存。
+
+![按用途搜索工具并固定到侧栏](desktop-tools.png)
+
+按 `Ctrl+K` 可查找项目、任务、训练数据集、实验记录和工具。例如输入「配对」进入设备同步，输入「P95」进入实机回放。用方向键选择，按 Enter 打开。只想看某类结果时切换搜索范围。
 
 ## 配对与部署
 
@@ -59,7 +79,7 @@ $studio = (Resolve-Path '.\RKNN Bridge Studio.exe').Path
 
 ## 诊断评测
 
-在侧栏「诊断评测」选择本机复算、Ollama 或本机 vLLM。把一轮结果设为对照，再切换模型，按问题比较证据、生成回答和耗时。离线复算不需要模型。见[命令行复现与评分规则](diagnostic-evaluation.md)。
+在侧栏「模型与评测 → 诊断评测」选择本机复算、Ollama 或本机 vLLM。把一轮结果设为对照，再切换模型，按问题比较证据、生成回答和耗时。离线复算不需要模型。见[命令行复现与评分规则](diagnostic-evaluation.md)。
 
 ## 多目标标注与检测训练
 
@@ -155,7 +175,9 @@ ollama list
 
 ## 问答自检
 
-在「专用助手 → 方案问答」选择 RK3588 示例记录的「输出 1」。没有任务时点「查看示例记录」。逐条输入下列问题并点「查找证据」。通过回答的模型标识、证据原句和换序复核状态确认接入。
+没有自己的量化记录时，进入「专用助手」直接点击「只留一组高精度，选哪个？」。内置示例的结果应为 **T03**。未启用模型时，页面显示「本地复算」。选择其他常用问题或展开「更多可复算问题」，图中会同步标出对应候选。
+
+在「专用助手 → 方案问答」选择 RK3588 示例记录的「输出 1」。没有任务时点「查看示例记录」。启用模型后可逐条输入下列问题并点「查找证据」。未启用时点选相应的常用问题。通过回答的模型标识、证据原句和换序复核状态确认接入。
 
 | 问题 | 预期候选 | 验证 RMSE | 文件字节数 |
 | --- | --- | ---: | ---: |
@@ -183,6 +205,8 @@ Expert 3 的历史数据见「专用助手 → 评测资料 → 4B 与 27B」。
 | 同一图四题全对 | 0/56 | 2/56 | 42/56 |
 
 结构题检查指定字段及引用。量化表训练用 48 张图，锁定模型后用 56 张新图做选证测试，每图四问，包含一道缺证题。问法有复用，同图问题相关。示例记录不用于这项留出评分。该评测未覆盖通用聊天和板端运行速度。请在「训练与验收」查看错题及对照。
+
+独立的工程研判助手和板端加速试验有各自的版本与测量环境。参见[训练与端侧测试](assistant-studies.md)。
 
 ## 分发范围
 

@@ -1,4 +1,4 @@
-"""Build the checksum-pinned Studio 0.18.0 RK3588 node on the user's PC.
+"""Build the checksum-pinned Studio 0.20.0 RK3588 node on the user's PC.
 
 Uses only the standard library. The public kit supplies node-core.zip.
 Vendor runtimes come from the user's own copies or an explicit download.
@@ -102,9 +102,9 @@ def prepare(folder, runtime_dir=None, online=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="准备或校验 Studio 0.18.0 的 RK3588 设备程序。")
+    parser = argparse.ArgumentParser(description="准备或校验 Studio 0.20.0 的 RK3588 设备程序。")
     parser.add_argument("--node-dir", type=Path, default=Path(__file__).resolve().parent,
-                        help="解压的 Node-0.18.0 目录，默认使用脚本所在目录")
+                        help="解压的 Node-0.20.0 目录，默认使用脚本所在目录")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="只校验已生成的 RKNN-Node.pyz")
     mode.add_argument("--runtime-dir", type=Path, help="本地两份 Linux ARM64 运行库所在目录")

@@ -363,8 +363,17 @@ export function review(j) {
   if (j.result.acceptance_sha256 && app.home.jobs.some((v) => v.parent === j.id && v.status === 'finished'))
     suggestions.unshift('这批现场数据还过不过、哪些样本是新的？');
   if (j.result.validation || j.result.holdout) suggestions.push('哪份样本的平方误差占比最高？');
-  if (j.result.acceptance_sha256 || j.id === 'showcase') suggestions.push('板端 P95 能控制在 1 ms 内吗？');
-  if (j.id === 'showcase') suggestions.unshift('哪一轮超时最多，先排查什么？');
+  const latency = '板端 P95 能控制在 1 ms 内吗？';
+  if (j.id === 'showcase') suggestions.unshift('哪一轮超时最多，先排查什么？', latency);
+  else if (j.result.acceptance_sha256) suggestions.push(latency);
+  function question(q) {
+    return btn(q, () => {
+      if (start.disabled) return;
+      field.value = q;
+      start.click();
+    }, 'soft small');
+  }
+  const visible = j.id === 'showcase' ? 2 : 3;
   const follow = div('chips inquiry-follow');
   function followups(proof) {
     const timing = proof.timing;
@@ -419,20 +428,11 @@ export function review(j) {
       previous,
       output,
       follow,
-      div(
-        'chips',
-        suggestions.map((q) =>
-          btn(
-            q,
-            () => {
-              if (!start.disabled) {
-                field.value = q;
-                start.click();
-              }
-            },
-            'soft small',
-          ),
-        ),
+      div('chips', suggestions.slice(0, visible).map(question)),
+      suggestions.length > visible && h(
+        'details', { class: 'wb-questions' },
+        h('summary', {}, '更多问题', span(String(suggestions.length - visible))),
+        div('chips', suggestions.slice(visible).map(question)),
       ),
       div(
         'row',

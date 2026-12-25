@@ -1,3 +1,4 @@
+import { browserPins, createWorkspace } from './workspace.js';
 import {
   app,
   $,
@@ -50,24 +51,62 @@ const labels = {
   schedules: '同芯调度',
   learning: '量化学习',
 };
-const tools = [
-  ['records/mnist', '实验库', 'book'],
-  ['records/qwen-confirmation', '语言模型验收', 'spark'],
-  ['sweep', '精度实验', 'precision'],
-  ['report', '量化报告', 'report'],
-  ['audio', '音频对比', 'audio'],
+const workspace = createWorkspace({
+  closeDrawer: () => drawer(false),
+  groups: [
+    {
+      title: '实验与分析',
+      glyph: 'precision',
+      items: [
+        ['records/mnist', '实验库', 'book', '复查历史记录与错例', 'MNIST', '/lab#records/mnist'],
+        ['sweep', '精度实验', 'precision', '比较混合精度方案', '分支 搜索', '/lab#sweep'],
+        ['report', '量化报告', 'report', '检查误差和模型大小', '对比 RMSE', '/lab#report'],
+        ['audio', '音频对比', 'audio', '比较录音与处理结果', '声音 WAV', '/lab#audio'],
+      ],
+    },
+    {
+      title: '部署与评测',
+      glyph: 'chip',
+      items: [
+        ['showcase', labels.showcase, 'play', '试算 RK3588 时延预算', '延迟 P95 性能'],
+        ['schedules', labels.schedules, 'layers', '比较多模型的排队时间', 'NPU 核心'],
+        ['diagnostics', labels.diagnostics, 'check', '复查问答和证据', 'AI Ollama vLLM'],
+        ['records/qwen-confirmation', '语言模型验收', 'spark', '核对困惑度和词元一致率',
+          'RKLLM PPL 量化', '/lab#records/qwen-confirmation'],
+      ],
+    },
+  ],
+});
+workspace.restore(browserPins());
+const mainRows = [
+  ['home', labels.home, 'home'],
+  ['jobs', labels.jobs, 'tasks'],
+  ['learning', labels.learning, 'spark'],
+];
+const bottomRows = [
+  ['archive', labels.archive, 'archive'],
+  ['help', labels.help, 'help'],
+  ['environment', labels.environment, 'sliders'],
 ];
 let query = '',
   archiveQuery = '',
   order = 'time',
   reloading = false;
 
+const narrow = matchMedia('(max-width: 940px)');
 function drawer(open) {
-  document.body.classList.toggle('drawer', open);
-  $('scrim').hidden = !open;
-  $('menu')?.setAttribute('aria-expanded', String(open));
-  if (open) $('side').querySelector('a').focus();
+  const visible = narrow.matches && open;
+  const side = $('side');
+  const hadFocus = side.contains(document.activeElement);
+  document.body.classList.toggle('drawer', visible);
+  document.querySelector('.surface').inert = visible;
+  side.inert = narrow.matches && !visible;
+  $('scrim').hidden = !visible;
+  $('menu')?.setAttribute('aria-expanded', String(visible));
+  if (visible) (side.querySelector('[aria-current=page]') || side.querySelector('a')).focus();
+  else if (narrow.matches && hadFocus) $('menu')?.focus({ preventScroll: true });
 }
+narrow.addEventListener('change', () => drawer(false));
 function pickModel() {
   if (app.upload) return;
   $('modelFile').value = '';
@@ -75,65 +114,23 @@ function pickModel() {
 }
 function sidebar() {
   if (!app.home) return;
-  const jobs = app.home.jobs.filter(active).length;
   const current = { project: 'home', compare: 'jobs' }[app.route[0]] || app.route[0];
-  const nav = (key, ic, count) =>
-    h(
-      'a',
-      { href: '#' + key, class: 'nav-item', 'aria-current': current === key ? 'page' : null },
-      icon(ic),
-      labels[key],
-      count > 0 && span(count, 'count'),
-    );
   const status = app.doctor;
-  const ready = status && Object.values(status.images).filter((v) => v.ready).length;
-  $('side').replaceChildren(
-    h(
-      'a',
-      { class: 'brand', href: '#home' },
-      h('img', { src: '/mark.svg', alt: '', width: 35, height: 35 }),
-      span('RKNN'),
-      span('Bridge', 'brand-end'),
-    ),
-    btn('新建项目', pickModel, 'primary new-project', 'plus'),
-    h(
-      'nav',
-      { 'aria-label': '项目管理' },
-      span('工作空间', 'nav-title'),
-      nav('home', 'home'),
-      nav('jobs', 'tasks', jobs),
-      nav('learning', 'spark'),
-      nav('schedules', 'layers'),
-      nav('environment', 'chip'),
-      nav('archive', 'archive', app.home.archive.length),
-    ),
-    h(
-      'nav',
-      { 'aria-label': '诊断与分析' },
-      span('分析工具', 'nav-title'),
-      nav('showcase', 'play'),
-      nav('diagnostics', 'check'),
-      tools.map(([key, label, ic]) =>
-        h('a', { class: 'nav-item', href: '/lab#' + key }, icon(ic), label, icon('open', 14)),
-      ),
-    ),
-    div(
-      'side-bottom',
-      nav('help', 'help'),
-      h(
-        'a',
-        { href: '#environment', class: 'engine' },
-        span('', 'dot ' + (ready ? 'live' : status ? 'off' : 'checking')),
-        div(
-          'grow',
-          h('strong', {}, status ? (ready ? '编译环境可用' : '编译环境待准备') : '正在检查环境'),
-          span(status ? ready + ' / ' + Object.keys(status.images).length + ' 个 SDK 已就绪' : '正在检查 Docker'),
-        ),
-        icon('right', 15),
-      ),
-    ),
-    div('side-version', span('RKNN Bridge'), span('v' + app.home.version, 'mono')),
-  );
+  const ready = status && Object.values(status.images).some((v) => v.ready);
+  const dot = span('', 'dot ' + (ready ? 'live' : status ? 'off' : 'checking'));
+  dot.title = status ? (ready ? '编译环境可用' : '编译环境待准备') : '正在检查 Docker';
+  workspace.mount({
+    current,
+    primary: mainRows,
+    bottom: bottomRows,
+    menu: smallButton('close', '关闭导航', () => drawer(false)),
+    brand: h('a', { class: 'brand', href: '#home', 'aria-label': 'RKNN Bridge · 模型项目' },
+      h('img', { src: '/mark.svg', alt: '', width: 34, height: 34 }),
+      div('brand-letter', h('strong', {}, 'RKNN Bridge'), span('STUDIO', 'brand-sub'))),
+    counts: { jobs: app.home.jobs.filter(active).length, archive: app.home.archive.length },
+    extra: { environment: dot },
+    version: div('side-version', span('开源引擎'), span('v' + app.home.version, 'mono')),
+  });
 }
 function header() {
   const [page] = app.route;
@@ -149,6 +146,7 @@ function header() {
         : page === 'jobs' && app.route[1]
           ? '任务详情'
           : labels[page] || labels.home;
+  menu.setAttribute('aria-controls', 'side');
   const prev = page === 'jobs' || page === 'compare' ? 'jobs' : 'home';
   $('bar').replaceChildren(
     menu,
@@ -167,9 +165,9 @@ function header() {
       'row',
       h(
         'button',
-        { type: 'button', class: 'quick-search', onclick: searchModal, title: '搜索项目 (Ctrl + K)' },
+        { type: 'button', class: 'quick-search', onclick: searchModal, title: '搜索项目和工具 (Ctrl + K)', 'aria-label': '搜索项目和工具' },
         icon('search', 15),
-        '搜索项目',
+        span('搜索项目和工具'),
         h('kbd', {}, 'Ctrl K'),
       ),
       buttonRefresh(),
@@ -190,33 +188,38 @@ function searchModal() {
   const list = div('search-results');
   const input = h('input', {
     type: 'search',
-    placeholder: '按名称或模型指纹搜索',
+    placeholder: '项目名称、模型指纹或工具用途',
     autofocus: true,
-    'aria-label': '搜索项目',
+    'aria-label': '搜索项目和工具',
   });
-  const draw = () => {
-    const results = filterProjects(app.home.projects, input.value);
-    list.replaceChildren(
-      ...results.slice(0, 40).map((p) =>
-        btn(
-          p.name,
-          () => {
-            $('modal').close();
-            go('project/' + p.id);
-          },
-          'link-row',
-          'box',
-        ),
-      ),
-    );
-    if (!results.length) list.append(txt('没有匹配的项目。'));
-  };
+  function draw() {
+    const matches = filterProjects(app.home.projects, input.value);
+    const tools = workspace.find(input.value);
+    const links = [...mainRows, ...bottomRows].filter(([key, label]) =>
+      (key + ' ' + label).includes(input.value.trim().toLowerCase()));
+    list.replaceChildren();
+    if (matches.length) {
+      list.append(span('模型项目', 'hint'));
+      for (const item of matches.slice(0, 40)) {
+        list.append(link('#project/' + item.id, item.name, 'link-row', 'box'));
+      }
+    }
+    if (tools.length || links.length) {
+      list.append(span('工具与页面', 'hint'));
+      for (const { href, label, glyph } of tools) list.append(link(href, label, 'link-row', glyph));
+      for (const [key, label, glyph] of links) list.append(link('#' + key, label, 'link-row', glyph));
+    }
+    if (!list.childElementCount) list.append(txt('没有匹配的项目或工具。'));
+  }
+  list.onclick = (event) => { if (event.target.closest('a')) $('modal').close(); };
   input.oninput = draw;
   input.onkeydown = (e) => {
-    if (e.key === 'Enter') list.querySelector('button')?.click();
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter') list.querySelector('a')?.click();
+    if (e.key === 'ArrowDown') { e.preventDefault(); list.querySelector('a')?.focus(); }
   };
   draw();
-  modal('搜索项目', div('stack', input, list));
+  modal('搜索项目和工具', div('stack', input, list));
   input.focus();
 }
 async function checkEnvironment() {
@@ -291,12 +294,12 @@ async function create(file, kind = 'image') {
 }
 function dropZone() {
   const box = div(
-    'dropzone',
+    'dropzone' + (app.home.projects.length ? '' : ' wb-hero'),
     div('tile', icon('upload', 19)),
     div(
       'drop-copy',
       h('h2', {}, '导入 ONNX 模型'),
-      txt('拖入包含权重的单文件 ONNX，最大 ' + size(app.home.limits.model) + '。请仅导入可信模型。'),
+      txt('拖入包含权重的可信 ONNX 文件，最大 ' + size(app.home.limits.model) + '。'),
     ),
     div(
       'row drop-actions',
@@ -500,6 +503,7 @@ function home(archived = false) {
       archived
         ? '归档保留数据。永久删除才会释放磁盘空间。'
         : null,
+      !archived && btn('全部工具', workspace.directory, 'outline small', 'menu'),
     ),
     app.home.unreadable > 0 &&
       txt('有 ' + app.home.unreadable + ' 个项目无法读取，请检查工作目录权限或恢复项目备份。', 'error-text'),
@@ -508,7 +512,7 @@ function home(archived = false) {
     !archived &&
       h(
         'details',
-        { class: 'project-examples' },
+        { class: 'project-examples', open: !rows.length },
         h('summary', {}, '示例与实机记录'),
         gallery(),
         link('#showcase/spatial', '512 × 512 大张量性能复测', 'text-link', 'precision'),
@@ -758,6 +762,7 @@ async function route() {
   const rev = ++app.revision;
   app.route = (location.hash.slice(1) || 'home').split('/');
   const [name, id, sub] = app.route;
+  document.body.dataset.page = name;
   drawer(false);
   sidebar();
   header();
@@ -822,6 +827,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') drawer(false);
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && app.home && !$('modal').open) {
     e.preventDefault();
+    drawer(false);
     searchModal();
   }
 });

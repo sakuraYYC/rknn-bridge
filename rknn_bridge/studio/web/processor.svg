@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 510 300" fill="none">
+  <defs>
+    <linearGradient id="board" x1="0" y1="0" x2="1" y2=".7">
+      <stop stop-color="#fff"/><stop offset=".45" stop-color="#e8efff"/><stop offset="1" stop-color="#c1ceff"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#bacbe9"/><stop offset=".03" stop-color="#ecf2ff"/><stop offset=".46" stop-color="#bac7ec"/>
+      <stop offset=".5" stop-color="#91a5d5"/><stop offset=".55" stop-color="#aabbe2"/><stop offset="1" stop-color="#8598ce"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#415cde"/><stop offset=".04" stop-color="#6d8cff"/>
+      <stop offset=".46" stop-color="#3f5de3"/><stop offset=".51" stop-color="#283ea4"/>
+      <stop offset=".66" stop-color="#263eaf"/><stop offset=".97" stop-color="#405ee3"/><stop offset="1" stop-color="#3c49cc"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2=".84" y2=".96">
+      <stop stop-color="#a3c3ff"/><stop offset=".49" stop-color="#5c82fc"/><stop offset="1" stop-color="#3c48d2"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".9" y2=".3">
+      <stop stop-color="#fff" stop-opacity=".65"/><stop offset=".45" stop-color="#fff" stop-opacity=".1"/>
+      <stop offset=".52" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="wire" gradientUnits="userSpaceOnUse" x1="0" x2="240">
+      <stop stop-color="#7996df" stop-opacity=".05"/><stop offset=".45" stop-color="#859aef"/><stop offset="1" stop-color="#4a6ee0" stop-opacity=".45"/>
+    </linearGradient>
+    <linearGradient id="pins"><stop stop-color="#88a4ed"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#6986d8"/></linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#5865bd" stop-opacity=".44"/><stop offset="1" stop-color="#7384d8" stop-opacity="0"/>
+    </radialGradient>
+    <path id="block" d="M-10-66Q0-72 10-66L112-9Q127 0 112 9L10 66Q0 72-10 66L-112 9Q-127 0-112-9Z"/>
+    <path id="flank" d="M-119.5 0v11q0 4 7.5 9L-10 77Q0 83 10 77L112 20Q119.5 15 119.5 11V0L0 60Z"/>
+    <g id="pin" stroke="url(#pins)" stroke-width="4" stroke-linecap="round"><path d="M0 0v8l-6 3.4"/></g>
+    <g id="pair">
+      <use xlink:href="#pin"/><use xlink:href="#pin" x="8" y="4.47"/>
+      <use xlink:href="#pin" x="16" y="8.94"/><use xlink:href="#pin" x="24" y="13.41"/>
+    </g>
+    <g id="rack">
+      <use xlink:href="#pair"/><use xlink:href="#pair" x="32" y="17.88"/>
+      <use xlink:href="#pair" x="64" y="35.76"/>
+    </g>
+    <g id="wires" stroke="url(#wire)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M5 175l90-51h42l91 51M22 217l125-71h34M0 241l140-78h35l32-18M48 249l118-66h58M128 272l112-63"/>
+      <path d="M71 62l125 70v24M13 76l131 74M104 40l75 42h40l28 16M0 101l40 22h25l28 16M19 128l41 23"/>
+      <g fill="white" stroke="#91a6f5"><circle cx="95" cy="124" r="3.5"/><circle cx="106" cy="199" r="3.5"/><circle cx="179" cy="82" r="3.5"/>
+        <circle cx="155" cy="257" r="3.5"/><circle cx="65" cy="123" r="3.5"/></g>
+      <path d="M95 124h23m-14 76 25-14" stroke="#657ee9" stroke-width="2.3"/>
+    </g>
+    <pattern id="cells" width="13" height="13" patternUnits="userSpaceOnUse">
+      <rect x="1" y="1" width="10" height="10" rx="2" fill="#fff" fill-opacity=".14"/>
+    </pattern>
+    <g id="layer">
+      <use xlink:href="#flank" fill="url(#edge)"/>
+      <use xlink:href="#block" fill="url(#board)" stroke="#fdfdff" stroke-width="1.7"/>
+      <use xlink:href="#block" transform="scale(.87)" stroke="#9aaef1" stroke-width="1.2"/>
+      <use xlink:href="#block" transform="scale(.7)" fill="#899eef" fill-opacity=".3" stroke="#748de0" stroke-width="1.1"/>
+    </g>
+  </defs>
+  <use xlink:href="#wires"/><use xlink:href="#wires" transform="translate(510 315) scale(-1)"/>
+  <ellipse cx="258" cy="198" rx="172" ry="98" fill="url(#shade)"/>
+  <g transform="translate(255,185)">
+    <use xlink:href="#layer"/>
+    <use xlink:href="#rack" x="-100" y="16"/>
+    <use xlink:href="#rack" transform="scale(-1 1) translate(-100,16)"/>
+  </g>
+  <g transform="translate(255,151) scale(.95)">
+    <use xlink:href="#flank" fill="url(#side)"/>
+    <use xlink:href="#block" fill="#93aaff" stroke="#e5eaff" stroke-width="1.8"/>
+    <use xlink:href="#block" transform="scale(.92)" fill="#6380e7" stroke="#dfe9ff" stroke-width="1.4"/>
+    <g stroke="white" stroke-width="1.5"><path d="M-104 19l11 6M-90 27l5 2.8M83 31l18-10"/></g>
+  </g>
+  <g transform="translate(255,117) scale(.89)">
+    <use xlink:href="#layer"/>
+  </g>
+  <g transform="translate(255,92) scale(.79)">
+    <use xlink:href="#flank" fill="url(#side)" transform="scale(1 1.14)"/>
+    <use xlink:href="#block" fill="url(#face)" stroke="#eaf1ff" stroke-width="2"/>
+    <rect x="-73" y="-73" width="146" height="146" rx="12" transform="matrix(.71 .397 -.71 .397 0 0)" fill="url(#cells)" stroke="white" stroke-opacity=".34" stroke-width="1.5"/>
+    <use xlink:href="#block" transform="scale(.96)" fill="url(#glass)"/>
+    <use xlink:href="#block" transform="scale(.62)" fill="#3c52dc" stroke="#c0d7ff" stroke-width="1.2"/>
+    <use xlink:href="#block" transform="scale(.56)" fill="#455fe3"/>
+    <g transform="matrix(.8 .447 -.8 .447 0 0)" stroke="#fff" stroke-width="6.5" stroke-linecap="round">
+      <path d="M-23-6v12M-11-16v32M0-10v20M12-21v42M24-7V7"/>
+    </g>
+  </g>
+  <path d="M146 118v35M364 118v35M255 155v17" stroke="#647ee8" stroke-dasharray="2 4"/>
+  <g fill="#5873e4" stroke="#f4f7ff" stroke-width="2"><circle cx="146" cy="121" r="4"/><circle cx="364" cy="121" r="4"/><circle cx="255" cy="171" r="4"/></g>
+</svg>

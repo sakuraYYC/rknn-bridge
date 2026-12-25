@@ -89,6 +89,9 @@ def exercise(url, executable, temp, sdk, require_probe):
     assert b"RKNN Bridge" in request("", raw=True) and b"studioHome" in request("lab", raw=True)
     for asset in (
         "studio.js",
+        "workspace.js",
+        "workspace.css",
+        "processor.svg",
         "project.js",
         "samples.js",
         "config.js",
