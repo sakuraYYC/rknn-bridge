@@ -18,7 +18,7 @@ from ..lab_server import _Problem
 from .bundle import artifact_path, build_bundle
 from .compare import compare
 from .files import MAX_MODEL, MAX_SAMPLE, MAX_SOURCES, MIB, space
-from .health import diagnose, targets
+from .health import EnvironmentProbe, diagnose, targets
 from .workspace import Workspace
 
 WEB = Path(__file__).with_name("web")
@@ -34,6 +34,9 @@ STATIC = {
     "/project.js": ("project.js", "text/javascript"),
     "/samples.js": ("samples.js", "text/javascript"),
     "/config.js": ("config.js", "text/javascript"),
+    "/recipes.js": ("recipes.js", "text/javascript"),
+    "/maintenance.js": ("maintenance.js", "text/javascript"),
+    "/readiness.js": ("readiness.js", "text/javascript"),
     "/edge.js": ("edge.js", "text/javascript"),
     "/fleet.js": ("fleet.js", "text/javascript"),
     "/fieldwork.js": ("fieldwork.js", "text/javascript"),
@@ -57,9 +60,12 @@ READ_WAIT = 3.0
 class StudioServer(ThreadingHTTPServer):
     workspace = None
     learning = None
+    maintenance = None
 
     def server_close(self):
         super().server_close()
+        if self.maintenance:
+            self.maintenance.close()
         if self.learning:
             self.learning.close()
             self.learning = None
@@ -172,6 +178,8 @@ class Handler(lab_server._Handler):
                 return self.server.learning.store.checked(version)
             case ["learning", "review", version, scope]:
                 return self.server.learning.store.review(version, scope)
+            case ["workspace"]:
+                return self.server.maintenance.overview()
             case ["home"]:
                 return {
                     **space.catalog(),
@@ -185,6 +193,10 @@ class Handler(lab_server._Handler):
                 }
             case ["projects", pid]:
                 return space.project(pid)
+            case ["projects", pid, "recipes"]:
+                from .recipe_book import recipes
+
+                return recipes(space, pid)
             case ["schedules"] | ["schedules", _] | ["schedules", _, "files", _]:
                 return self._schedules(parts)
             case ["showcase"]:
@@ -301,14 +313,17 @@ class Handler(lab_server._Handler):
                     return local_models.activate(self.server, data)
                 finally:
                     self.server.question_slot.release()
+            case ["workspace", action]:
+                return self.server.maintenance.operate(action, self._read_json(2048))
             case ["doctor"]:
                 self._read_json()
-                if not self.server.doctor.acquire(blocking=False):
-                    raise _Problem(429, "正在检查环境，请稍后再试。")
-                try:
-                    return diagnose()
-                finally:
-                    self.server.doctor.release()
+                return self.server.doctor()
+            case ["projects", pid, "recipes"]:
+                from .recipe_book import recipes
+
+                return recipes(space, pid, self._read_json(2 * MIB))
+            case ["projects", pid, "preflight"]:
+                return space.preflight(pid, self._read_json(2 * MIB), self.server.doctor)
             case ["projects", pid, "jobs"]:
                 return space.submit(pid, self._read_json(2 * MIB))
             case ["projects", pid, "preset"]:
@@ -619,13 +634,15 @@ class Handler(lab_server._Handler):
 
 def create_server(workspace=None, port=0, **options):
     from ..learning.service import Learning
+    from .maintenance import Maintenance
     server = lab_server.create_server(port, handler_class=Handler, server_class=StudioServer, **options)
     try:
         server.workspace = Workspace(workspace)
+        server.maintenance = Maintenance(server)
         server.learning = Learning(server.workspace)
         server.token = secrets.token_urlsafe(32)
         server.ingress = threading.BoundedSemaphore(3)
-        server.doctor = threading.BoundedSemaphore(1)
+        server.doctor = EnvironmentProbe(diagnose)
         server.edge_slot = threading.BoundedSemaphore(1)
     except Exception:
         server.server_close()

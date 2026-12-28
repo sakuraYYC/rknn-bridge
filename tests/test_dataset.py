@@ -99,18 +99,31 @@ def test_empty_and_missing_sources(tmp_path):
 def test_publish_retries_transient_windows_lock(tmp_path, monkeypatch, sustained):
     src = image_file(tmp_path / "source.png")
     dest = tmp_path / "result"
+    from time import sleep
+
     original = Path.rename
-    attempts = []
+    attempts, delays, collisions = [], [], []
 
     def rename(path, target):
         if target == dest:
             attempts.append(path)
             if sustained or len(attempts) == 1:
                 raise OSError(13, "access denied", str(path), 5)
-        return original(path, target)
+        try:
+            return original(path, target)
+        except PermissionError as exc:
+            if target == dest and exc.winerror in (5, 32, 33):
+                collisions.append(exc.winerror)
+            raise
+
+    def pause(delay):
+        delays.append(delay)
+        # A real scanner can hold the source independently of the injected error.
+        if not sustained:
+            sleep(delay)
 
     monkeypatch.setattr(Path, "rename", rename)
-    monkeypatch.setattr("rknn_bridge.dataset.time.sleep", lambda _: None)
+    monkeypatch.setattr("rknn_bridge.dataset.time.sleep", pause)
     if sustained:
         with pytest.raises(PermissionError):
             create_dataset(src, dest)
@@ -118,7 +131,8 @@ def test_publish_retries_transient_windows_lock(tmp_path, monkeypatch, sustained
         assert len(attempts) == 5
     else:
         assert create_dataset(src, dest).is_file()
-        assert len(attempts) == 2
+        assert len(attempts) == 2 + len(collisions)
+    assert delays == [0.025 * 2**i for i in range(len(attempts) - 1)]
 
 
 def test_concurrent_publish_only_one_wins(tmp_path):

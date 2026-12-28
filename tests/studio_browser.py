@@ -8,6 +8,8 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
+from onnx import TensorProto, helper
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
@@ -15,6 +17,60 @@ from rknn_bridge.demo import make_model
 from rknn_bridge.studio import health
 from rknn_bridge.studio.bundle import verify_bundle
 from rknn_bridge.studio.http import create_server
+
+
+def label_comparison(page, url):
+    """Same counts, different order and labels. Exercise real file matching and preview."""
+    page.goto(url + "#home")
+    x = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 2])
+    y = helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 2])
+    graph = helper.make_graph([helper.make_node("Relu", ["x"], ["y"])], "g", [x], [y])
+    blob = helper.make_model(graph, ir_version=7, opset_imports=[helper.make_opsetid("", 11)])
+
+    def upload(label, name, data):
+        page.get_by_label(label, exact=True).set_input_files(
+            {"name": name, "buffer": data, "mimeType": "application/octet-stream"}
+        )
+
+    def click(name):
+        page.get_by_role("button", name=name, exact=True).first.click()
+
+    upload("选择 ONNX 模型", "分类对照.onnx", blob.SerializeToString())
+    expect(page.locator("h1")).to_have_text("分类对照")
+    page.locator('.stepper a[href$="/data"]').click()
+    inputs = []
+    for n in range(3):
+        raw = BytesIO()
+        np.save(raw, np.array([[n + 1.0, 8.0 - n]], dtype=np.float32))
+        inputs.append({"name": f"{n}.npy", "buffer": raw.getvalue(), "mimeType": "application/octet-stream"})
+    page.get_by_label("选择样本文件", exact=True).set_input_files(inputs)
+    expect(page.locator(".recipe-side")).to_contain_text("3 份")
+    first = "source,split,label\n0.npy,验证,0\n1.npy,验证,1\n2.npy,留出,1\n"
+    second = "source,split,label\n1.npy,验证,1\n0.npy,验证,1\n2.npy,留出,1\n"
+    upload("选择固定划分清单", "first.csv", first.encode())
+    expect(page.locator(".recipe-side")).to_contain_text("使用固定分组")
+    click("保存与载入")
+    click("保存当前配方")
+    expect(page.locator(".rb-entry")).to_have_count(1)
+    page.keyboard.press("Escape")
+    with page.expect_response(lambda res: res.url.endswith("/match")) as matched:
+        upload("选择固定划分清单", "second.csv", second.encode())
+    assert matched.value.ok
+    click("保存与载入")
+    click("查看并载入")
+    expect(page.locator(".rb-diff")).to_have_count(2)
+    for summary in ("验证清单 · 2 处变化", "样本标签 · 1 处变化"):
+        page.locator(".rb-book summary").filter(has_text=summary).click()
+    expect(page.locator(".rb-samples").first).to_contain_text("#2 → #1")
+    labels = page.locator(".rb-samples").last
+    expect(labels).to_contain_text("0.npy")
+    expect(labels).to_contain_text("类别 1 → 类别 0")
+    click("载入到转换设置")
+    expect(page.locator("#modal")).not_to_be_visible()
+    click("保存与载入")
+    click("查看并载入")
+    expect(page.locator(".rb-feedback")).to_contain_text("当前启用的设置一致")
+    page.keyboard.press("Escape")
 
 
 def exercise(browser, url, learner):
@@ -219,7 +275,43 @@ def exercise(browser, url, learner):
     page.keyboard.press("Escape")
     mobile()
     step("config")
-    expect(loc(".run-actions .primary")).to_be_disabled()
+    expect(loc(".run-actions .primary")).to_have_text("运行前检查")
+    click("运行前检查")
+    expect(loc(".pf-body")).to_contain_text("32 份独立输入", timeout=30000)
+    expect(loc(".pf-body")).to_contain_text("需处理")
+    with page.expect_download() as exported:
+        click("导出检查 JSON")
+    report = json.loads(exported.value.path().read_bytes())
+    assert report["dataset"]["unique"] == 32 and report["compilations"] == 0 and not report["ready"]
+    mobile()
+    page.keyboard.press("Escape")
+
+    # Saved recipes live with the project, independently of the page's local draft.
+    click("保存与载入")
+    page.get_by_label("配方名称").fill("现场记录 · 验收一")
+    click("保存当前配方")
+    expect(loc(".rb-entry")).to_contain_text("现场记录 · 验收一")
+    page.keyboard.press("Escape")
+    page.evaluate("localStorage.clear()")
+    page.reload()
+    click("保存与载入")
+    click("查看并载入")
+    expect(loc(".rb-compare").first).to_contain_text("6 次")
+    expect(loc(".rb-feedback")).to_contain_text("当前启用的设置一致")
+    page.keyboard.press("Escape")
+    page.get_by_text("搜索范围与资源上限", exact=True).click()
+    page.get_by_label("候选分组", exact=False).first.fill("head/boxes*\nhead/scores*")
+    page.get_by_label("最多 FP16 组数", exact=False).first.fill("2")
+    click("保存与载入")
+    click("查看并载入")
+    expect(loc(".rb-diff")).to_have_count(2)
+    expect(loc(".rb-compare").first).to_contain_text("FP16 组数上限")
+    loc(".rb-book summary").filter(has_text="候选分组").click()
+    expect(loc(".rb-samples")).to_contain_text("head/boxes*")
+    mobile()
+    click("载入到转换设置")
+    expect(loc("#modal")).not_to_be_visible()
+    expect(page.get_by_label("候选分组", exact=False).first).to_have_value("")
     click("仅生成配方")
     expect(loc(".detail-layout")).to_contain_text("已生成配方", timeout=45000)
     click("样本如何划分？")
@@ -243,6 +335,30 @@ def exercise(browser, url, learner):
         click("下载复现包")
         click("下载 ZIP")
     assert verify_bundle(downloaded.value.path())["passed"]
+
+    # Backup includes finished jobs and the saved recipe. Restore must not switch
+    # the current workspace or silently submit a job for the copied project.
+    task_url = page.url
+    page.goto(url + "#environment/workspace")
+    expect(loc(".wm-blank")).to_be_visible()
+    click("检查工作区")
+    expect(loc(".wm-report")).to_contain_text("工作区检查通过")
+    expect(loc(".wm-report")).to_contain_text("配方 1")
+    click("创建备份")
+    click("取消")
+    expect(loc(".wm-backup")).to_have_count(0)
+    click("创建备份")
+    click("确认创建")
+    expect(loc(".wm-backup")).to_have_count(1, timeout=30000)
+    click("校验")
+    expect(loc(".wm-report")).to_contain_text("备份校验通过", timeout=30000)
+    click("恢复副本")
+    click("确认恢复")
+    expect(loc(".wm-report")).to_contain_text("已恢复到新工作区", timeout=30000)
+    expect(loc(".wm-report")).to_contain_text("recovered")
+    mobile()
+    page.goto(task_url)
+    expect(loc(".detail-layout")).to_contain_text("已生成配方")
     with page.expect_download() as exported:
         page.get_by_role("link", name="转换模板", exact=True).click()
     preset = exported.value.path().read_bytes()
@@ -424,6 +540,7 @@ def exercise(browser, url, learner):
     expect(page.get_by_label("编译预算", exact=False).first).to_have_value("8")
     expect(page.get_by_label("搜索策略", exact=False).first).to_have_value("sensitivity_only")
     expect(page.get_by_label("最多 FP16 组数", exact=False).first).to_have_value("2")
+    label_comparison(page, url)
     assert not errors, errors
     page.close()
 
@@ -451,7 +568,7 @@ def main():
         finally:
             server.shutdown()
             thread.join(5)
-    print("Studio imports, splits, preview, worker, trace, answers, downloads, archive and mobile views OK")
+    print("Studio recipes, preflight, imports, worker, answers, backup, restore, archive and mobile views OK")
 
 
 if __name__ == "__main__":

@@ -1649,3 +1649,83 @@ def test_service_rebinding_invalidates_followups_and_prevents_fallback(client, m
     client.call(ask, {"question":"继续","assistant":{"mode":"selected","conversation":row["conversation"]}}, expected=422)
     client.call("assistant/serving", {"action":"disconnect","binding":server.vllm.binding})
     client.call(ask, {"question":"继续","assistant":opts}, expected=422)
+
+
+def test_simultaneous_page_refreshes_share_one_environment_probe(client, monkeypatch):
+    entered = threading.Event()
+    joined = threading.Event()
+    calls = []
+
+    def fake():
+        calls.append(len(calls))
+        entered.set()
+        assert joined.wait(4)
+        return {"run": len(calls)}
+
+    monkeypatch.setattr(client.server.doctor, "probe", fake)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(client.call, "doctor", {})
+        assert entered.wait(4)
+        pending = client.server.doctor.current
+        result = pending.result
+
+        def follower(*args, **kwargs):
+            joined.set()
+            return result(*args, **kwargs)
+
+        monkeypatch.setattr(pending, "result", follower)
+        second = pool.submit(client.call, "doctor", {})
+        assert first.result() == second.result() == {"run": 1}
+    assert client.call("doctor", {}) == {"run": 2}
+
+
+def test_environment_probe_does_not_cache_failure(client, monkeypatch):
+    def broken():
+        raise ValueError("not ready")
+
+    monkeypatch.setattr(client.server.doctor, "probe", broken)
+    client.call("doctor", {}, expected=422)
+    monkeypatch.setattr(client.server.doctor, "probe", lambda: {"ok": True})
+    assert client.call("doctor", {}) == {"ok": True}
+
+
+def test_workspace_maintenance_accepts_only_confirmed_and_local_records(client):
+    item = client.call("demo", {})
+    before = client.call("workspace")
+    assert not before["backups"]
+    client.call("workspace/backup", {}, expected=422)
+    client.call("workspace/backup", {"confirm": "include-project-data", "path": "outside"}, expected=422)
+    client.call("workspace/backup", {"confirm": "include-project-data"}, headers={}, expected=403)
+    check = client.call("workspace/check", {})
+    assert check["ok"] and check["counts"]["projects"] == 1
+    app = client.server.workspace
+    app.pins[item["id"]] = 1
+    client.call("workspace/backup", {"confirm": "include-project-data"}, expected=422)
+    app.pins.clear()
+    report = client.call("workspace/backup", {"confirm": "include-project-data"})
+    row = client.call("workspace")["backups"][0]
+    request = {"id": row["id"], "sha256": report["sha256"]}
+    assert client.call("workspace/verify", request)["verified"]
+    for changes in [dict(id=".."), dict(sha256="b" * 64), dict(output="user-directory")]:
+        client.call("workspace/restore", dict(request, **changes), expected=422)
+    recovered = client.call("workspace/restore", request)
+    assert recovered["counts"]["projects"] == 1
+    assert (app.root / "recovered" / recovered["copy"] / "projects" / item["id"]).exists()
+    assert client.call("projects/" + item["id"])["name"] == item["name"]
+    assert client.call("workspace")["last"]["operation"] == "restore"
+    with client.server.maintenance.gate:
+        client.call("workspace/check", {}, expected=422)
+
+
+def test_project_recipe_api_is_session_bound_and_never_starts_a_job(client):
+    p = client.call("demo", {"kind": "image"})
+    url = "projects/" + p["id"] + "/recipes"
+    assert client.call(url)["entries"] == []
+    save = {"op": "save", "book": 0, "revision": p["revision"], "name": "首次计划", "action": "plan", "config": {}}
+    client.call(url, save, headers={"Content-Type": "application/json"}, expected=403)
+    record = client.call(url, save)
+    item = record["entries"][0]
+    client.call(url, save, expected=422)
+    config = client.call(url, {"op": "load", "revision": p["revision"], "book": 1, "id": item["id"]})
+    assert config["config"]["target"] == "rk3588" and config["action"] == "plan"
+    assert client.call("projects/" + p["id"])["jobs"] == []

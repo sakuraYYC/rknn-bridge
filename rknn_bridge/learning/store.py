@@ -7,7 +7,17 @@ from pathlib import Path
 
 from ..deployment import directory
 from ..json_input import canonical_digest, read_json
-from ..studio.files import ID, MIB, Lease, atomic, default_workspace, local, now, space
+from ..studio.files import (
+    ID,
+    MIB,
+    Lease,
+    atomic,
+    default_workspace,
+    local,
+    native_path,
+    now,
+    space,
+)
 from . import corpus, evaluation, head, insights, models, rounds, runtime, samples
 
 DEFAULTS = {"collect": False, "auto_train": False, "minimum": 8}
@@ -171,7 +181,7 @@ class Store:
     def __init__(self, root, binding=models.LEGACY):
         self.binding = binding
         self.spec = binding.spec
-        self.root = Path(root).absolute()
+        self.root = native_path(root)
         local(self.root.parent, self.root.name, exists=False)
         self.index = local(self.root, "catalog.json", exists=False)
 

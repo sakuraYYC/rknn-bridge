@@ -25,6 +25,8 @@ import {
   modes,
   actions,
 } from './ui.js';
+import { recipeBook } from './recipes.js';
+import { preflight } from './readiness.js';
 import { getDraft, profile, store, selectTarget, configure, path, submit, loadPreset } from './config.js';
 import { samples, splitCounts } from './samples.js';
 import { projectJobs } from './results.js';
@@ -213,7 +215,7 @@ function summaryPanel(p, d, tab, update) {
   if (guide || (cpu && !canRun)) compile.disabled = true;
   return div(
     'summary card stack',
-    div('row between', h('h2', {}, '当前配方'), icon('sliders', 19)),
+    div('row between', h('h2', {}, '当前配方'), btn('保存与载入', () => recipeBook(p, d), 'text-link small')),
     target,
     mode,
     div(
@@ -250,8 +252,8 @@ function summaryPanel(p, d, tab, update) {
     ),
     guide &&
       note(
-        'warn',
-        '当前 SDK 不可用，仍可离线生成配方。',
+        'info',
+        '本机 SDK 未就绪，可先检查数据或试跑。',
         link('#environment', '准备编译环境', 'text-link', 'arrow'),
       ),
     cpu &&
@@ -278,7 +280,8 @@ function summaryPanel(p, d, tab, update) {
     desktop && d.requiresLabels && !d.labels && txt('请在样本页重新载入标签。', 'error-text'),
     div(
       'stack run-actions',
-      primary,
+      guide ? btn('运行前检查', () => preflight(p, d), 'primary', 'check') : primary,
+      desktop && !guide && btn('运行前检查', () => preflight(p, d), 'outline', 'check'),
       (desktop || (tab === 'model' && p.demo)) &&
         !cpu &&
         canRun &&

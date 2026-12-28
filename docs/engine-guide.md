@@ -31,7 +31,7 @@ python -m rknn_bridge studio --open
 
 ## 让本地模型用实测误差选分支
 
-如果测完所有单组后只够再编译一次，先试哪两个分支？0.11.0 用 PTQ、单组误差和算子摘要做输入，用双组的实际收益打标签。支持本机 GGUF 输出层 LoRA、独立排序层和 Ollama 向量接口。可自动采集数值摘要和训练候选，由用户选择是否启用。问答模型单独配置。
+如果测完所有单组后只够再编译一次，先试哪两个分支？引擎用 PTQ、单组误差和算子摘要做输入，用双组的实际收益打标签。支持本机 GGUF 输出层 LoRA、独立排序层和 Ollama 向量接口。可自动采集数值摘要和训练候选，由用户选择是否启用。问答模型单独配置。
 
 **同预算下的分支选择。** 冻结首轮后，用 Toolkit2 2.5.0 编译 28 张新的合成 ONNX 图，每条路线各编译 168 次。敏感度策略命中高收益双组 **5/28**，DeepSeek R1 Distill Qwen 1.5B 命中 **17/28**，TinyLlama 1.1B 命中 16/28，Qwen3 8B 命中 15/28。DeepSeek 的预算内最低误差在 21 张图上改善、3 张持平、4 张变差，主机比对照多用约 12 秒。这里测量分支选择，不能推出分类准确率或板端提速。
 
@@ -324,4 +324,4 @@ python -I -X utf8 tests/studio_questions.py
 
 在 RK3588 上还验证了动态高宽固定为 16×16 和校准量化。量化测试使用合成样本，检查清单读取、校准和产物导出。上述测试均在开发机上执行。发布后可在 GitHub Actions 手动触发双代编译测试，下载同一个示例分别面向 RK3588 和 RV1126 的产物。[真实 SDK 测试工作流](../.github/workflows/sdk-smoke.yml)
 
-维护者可在 GitHub Actions 中手动运行发布构建。推送与包版本一致的 `vX.Y.Z` 标签时，工作流会测试安装包与 Windows 探针，并将 wheel、Windows x64 完整版、探针精简包和 SHA256SUMS 附在 Release 草稿中。[发布工作流](../.github/workflows/release.yml)
+维护者可在 GitHub Actions 中手动运行发布构建。推送与包版本一致的 `vX.Y.Z` 标签时，工作流会测试安装包与 Windows 探针，并将 wheel、Windows x64 完整版、探针精简包和 SHA256SUMS 附在 Release 草稿中。桌面版使用 `studio-vX.Y.Z`。同一工作流核对版本并测试公开引擎，生成可下载的构建产物。正式发行页另行汇总桌面版、同步套件、Python wheel、验证摘要与校验清单。[发布工作流](../.github/workflows/release.yml)

@@ -474,3 +474,83 @@ def test_restart_does_not_replay_budget_or_expose_partial_artifacts(tmp_path):
         with pytest.raises(ValueError, match="没有可用结果"):
             restored.jobs.result(folder.name)
         assert not restored.jobs.active()
+
+
+def test_preflight_reuses_verified_tensors_and_never_uses_compiler_budget(workspace, monkeypatch):
+    from rknn_bridge.studio import readiness
+
+    p = workspace.create(demo=True)
+    request = dict(revision=p["revision"], action="tune", config=dict(CONFIG, rmse={"edges": 4}))
+    monkeypatch.setattr(readiness, "diagnose", lambda: {
+        "images": {"toolkit2": {"ready": False, "detail": "no image"}}, "onnxruntime": True
+    })
+    report = workspace.preflight(p["id"], request)
+    assert not report["ready"] and report["compilations"] == 0
+    assert [v["key"] for v in report["checks"] if not v["ok"]] == ["runtime"]
+    assert report["dataset"]["splits"]["calibration"]["count"] == 16
+    assert report["dataset"]["unique"] == 32 and not report["dataset"]["reused"]
+    assert "holdout" not in report["quality"]
+    assert str(workspace.root) not in json.dumps(report)
+    assert not workspace.jobs.view() and not workspace.preparing and not any(workspace.pins.values())
+    second = workspace.preflight(p["id"], dict(request, action="plan", config=CONFIG))
+    assert second["ready"] and second["dataset"]["reused"]
+    assert second["dataset"]["sha256"] == report["dataset"]["sha256"]
+    job = workspace.submit(p["id"], dict(request, action="plan", config=CONFIG))
+    result = wait(workspace, job)
+    assert result["status"] == "finished"
+    assert result["result"]["dataset"]["sha256"] == report["dataset"]["sha256"]
+    assert result["config_sha256"] == second["config_sha256"]
+
+
+def test_preflight_catches_equal_tensors_and_no_cross_group_reuse(workspace):
+    p = imported(workspace)
+    pid = p["id"]
+    first = upload(workspace, pid, "red.png", picture("red"))
+    second = upload(workspace, pid, "red.bmp", picture("red", "BMP"))
+    body = dict(revision=second["revision"], action="plan", config=dict(CONFIG, holdout=0, validation=1))
+    report = workspace.preflight(pid, body)
+    assert not report["ready"] and report["checks"][-1]["key"] == "data"
+    assert "重复输入" in report["checks"][-1]["detail"]
+    blue = upload(workspace, pid, "blue.png", picture("blue"))
+    with pytest.raises(ValueError, match="刷新"):
+        workspace.preflight(pid, body)
+    body.update(revision=blue["revision"])
+    fixed = {
+        "calibration": [first["sample"]["sha256"]],
+        "validation": [second["sample"]["sha256"]],
+        "holdout": [],
+    }
+    failed = workspace.preflight(pid, dict(body, config={"media": MEDIA, "mode": "ptq", "fixed": fixed}))
+    assert not failed["ready"] and "固定清单" in failed["checks"][-1]["detail"]
+    passed = workspace.preflight(pid, body)
+    assert passed["ready"] and passed["dataset"]["duplicates"] == 1
+    dup = passed["quality"]["duplicates"][0]
+    assert {dup["id"], dup["same_as"]} == {first["sample"]["id"], second["sample"]["id"]}
+
+
+def test_preflight_reports_range_gaps_and_isolates_holdout(workspace):
+    p = imported(workspace)
+    pid = p["id"]
+    rows = [upload(workspace, pid, name + ".png", picture(name)) for name in ("black", "white", "red")]
+    ids = [r["sample"]["sha256"] for r in rows]
+    fixed = {"calibration": [ids[0]], "validation": [ids[1]], "holdout": [ids[2]]}
+    config = dict(mode="ptq", media=dict(MEDIA, mode="stretch"), fixed=fixed)
+    report = workspace.preflight(pid, dict(revision=rows[-1]["revision"], action="plan", config=config))
+    assert report["ready"], report["checks"]
+    quality = report["quality"]
+    assert quality["calibration"]["constant"] == 1
+    assert quality["validation_outside"] == {"count": 1, "examples": [rows[1]["sample"]["id"]]}
+    assert rows[2]["sample"]["id"] not in json.dumps(quality)
+    assert rows[2]["sample"]["name"] not in json.dumps(report)
+
+
+def test_failed_preflight_releases_the_pin(workspace):
+    project = imported(workspace)
+    pid = project["id"]
+    request = dict(revision=project["revision"], action="plan", config={"mode": "ptq"})
+    first = workspace.preflight(pid, request)
+    assert not first["ready"] and first["checks"][0]["key"] == "config"
+    (workspace.projects / pid / "model.onnx").write_bytes(b"changed")
+    broken = workspace.preflight(pid, dict(request, config={}))
+    assert not broken["ready"] and broken["checks"][-1]["key"] == "model"
+    assert not workspace.preparing and not any(workspace.pins.values())

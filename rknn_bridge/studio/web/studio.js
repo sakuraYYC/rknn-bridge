@@ -1,4 +1,5 @@
 import { browserPins, createWorkspace } from './workspace.js';
+import { maintenancePage } from './maintenance.js';
 import {
   app,
   $,
@@ -506,7 +507,7 @@ function home(archived = false) {
       !archived && btn('全部工具', workspace.directory, 'outline small', 'menu'),
     ),
     app.home.unreadable > 0 &&
-      txt('有 ' + app.home.unreadable + ' 个项目无法读取，请检查工作目录权限或恢复项目备份。', 'error-text'),
+      link('#environment/workspace', '有 ' + app.home.unreadable + ' 条记录无法读取，检查工作区', 'error-text'),
     !archived && dropZone(),
     list,
     !archived &&
@@ -614,6 +615,7 @@ function assistantControls() {
   );
 }
 function environment() {
+  if (app.route[1] === 'workspace') return maintenancePage();
   const d = app.doctor;
   const check = btn('重新检查', checkEnvironment, 'outline', 'refresh');
   const target = (family, example) => {
@@ -639,7 +641,7 @@ function environment() {
     );
   };
   render(
-    head('运行环境', '检查本机依赖。只有手动执行准备命令时才会尝试构建缺失的镜像。', check),
+    head('运行环境', '检查本机依赖，管理工作区和备份。', link('#environment/workspace', '工作区维护', 'outline', 'archive'), check),
     d
       ? div(
           'stack',

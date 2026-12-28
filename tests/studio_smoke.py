@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.request
 import zlib
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -161,7 +162,13 @@ def exercise(url, executable, temp, sdk, require_probe):
         config = {"target": "rk3588", "mode": "ptq", "media": media, "validation": 8, "holdout": 8}
         if action in ("evaluate", "tune"):
             config["rmse"] = {"edges": 5, "luma/result": 0.05}
-        row = api(route + "/jobs", {"action": action, "config": config, "revision": item["revision"]})
+        request_data = {"action": action, "config": config, "revision": item["revision"]}
+        if action == "plan":
+            ready = api(route + "/preflight", request_data)
+            assert ready["ready"] and ready["compilations"] == 0 and ready["dataset"]["unique"] == 32
+            book = api(route + "/recipes", dict(request_data, op="save", name="本地示例", book=0))
+            assert book["entries"][0]["config_sha256"] == ready["config_sha256"]
+        row = api(route + "/jobs", request_data)
         ids[action] = row["id"]
         key = "jobs/" + row["id"]
         deadline = time.monotonic() + 240
@@ -195,6 +202,15 @@ def exercise(url, executable, temp, sdk, require_probe):
         )
         assert verified["passed"] and verified["external_hash_verified"] and verified["extracted"]
         print(action, verdict, verified["files"], row["result"].get("validation", {}).get("rmse", {}))
+        if action == "baseline":
+            report = api("workspace/check", {})
+            assert report["ok"] and report["counts"]["recipes"] == 1
+            saved = api("workspace/backup", {"confirm": "include-project-data"})
+            archive = Path(api("workspace")["backups"][0]["path"])
+            target = temp / "restored"
+            check = json.loads(run("workspace", "restore", archive, "--sha256", saved["sha256"], "--output", target))
+            assert check["verified"] and check["counts"] == report["counts"]
+            assert json.loads(run("workspace", "check", "--workspace", target))["ok"]
         if action == "tune":
             study = temp / action / "study.json"
             assert len(api(key + "/files/audit.zip", raw=True)) > 1000
@@ -222,6 +238,24 @@ def exercise(url, executable, temp, sdk, require_probe):
         print("field", batch["batch"], row["verdict"], batch["rmse"])
 
 
+@contextmanager
+def smoke_workspace():
+    # Windows can retain a child process's working directory briefly after exit.
+    # Retry only sharing/access violations and still fail on a persistent leak.
+    scratch = tempfile.TemporaryDirectory(prefix="Bridge smoke ")
+    try:
+        yield scratch.name
+    finally:
+        for attempt in range(8):
+            try:
+                scratch.cleanup()
+                break
+            except OSError as exc:
+                if getattr(exc, "winerror", None) not in {5, 32, 33} or attempt == 7:
+                    raise
+                time.sleep(0.04 * 2**attempt)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("program", type=Path, nargs="?", default=shutil.which("rknn-bridge"))
@@ -231,7 +265,7 @@ def main():
     if args.program is None:
         parser.error("Install rknn-bridge or specify its CLI path.")
     executable = str(args.program.resolve(strict=True))
-    with tempfile.TemporaryDirectory(prefix="Bridge smoke ") as wd:
+    with smoke_workspace() as wd:
         temp = Path(wd)
         env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH" and not k.startswith("RKNN_")}
         env["PYTHONUTF8"] = "1"

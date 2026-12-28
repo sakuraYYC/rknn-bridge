@@ -1,6 +1,6 @@
 # 混合精度量化排查
 
-在开源引擎 0.11.0 中运行 `rknn-bridge studio --open`，或打开 Windows 引擎包里的 `rknn-bridge.exe`。以下链接使用默认端口。回放读取保存的记录，重新测量板端指标需要对应设备。
+安装开源引擎后运行 `rknn-bridge studio --open`，或打开 Windows 引擎包里的 `rknn-bridge.exe`。以下链接使用默认端口。回放读取保存的记录，重新测量板端指标需要对应设备。
 
 ## 核对板端时延
 

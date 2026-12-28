@@ -5,6 +5,8 @@ import platform
 import re
 import shutil
 import subprocess
+import threading
+from concurrent.futures import Future
 
 from .. import __version__
 from ..profiles import INT8_ONLY, PROFILES
@@ -14,6 +16,34 @@ from ..quantization import (
     available_granularities,
     available_modes,
 )
+
+
+class EnvironmentProbe:
+    """Join simultaneous local image checks, without caching completed diagnoses."""
+
+    def __init__(self, probe):
+        self.probe = probe
+        self.lock = threading.Lock()
+        self.current = None
+
+    def __call__(self):
+        with self.lock:
+            owner = self.current is None
+            if owner:
+                self.current = Future()
+            pending = self.current
+        if not owner:
+            return pending.result(timeout=30)
+        try:
+            result = self.probe()
+            pending.set_result(result)
+            return result
+        except Exception as exc:
+            pending.set_exception(exc)
+            raise
+        finally:
+            with self.lock:
+                self.current = None
 
 
 def targets():

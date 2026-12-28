@@ -1,11 +1,11 @@
-# RKNN Bridge 0.11.0 · Windows x64
+# RKNN Bridge 1.0.0 · Windows x64
 
-本页介绍公开引擎的 Windows 构建。如需使用训练工坊、专用助手、设备同步或独立桌面窗口，请看 [Studio 0.18.0 下载与启动](desktop.md)。
+本页介绍公开引擎的 Windows 构建。如需使用训练工坊、专用助手、设备同步或独立桌面窗口，请看 [Studio 1.0.0 下载与启动](desktop.md)。
 
 ## 完整版，解压后双击
 
-1. 从 [Host tests](https://github.com/sakuraYYC/rknn-bridge/actions/workflows/tests.yml) 的 main 成功构建下载 `rknn-bridge-windows-x64`。先解开 GitHub 打包的外层 ZIP。应能看到 `rknn-bridge-0.11.0-windows-x64.zip`、同名的 `.zip.sha256` 和 Python wheel。若下载的是发布构建，使用随包的 `SHA256SUMS`。
-2. 在 PowerShell 执行 `Get-FileHash .\rknn-bridge-0.11.0-windows-x64.zip -Algorithm SHA256`，对照所下载清单中同名文件的哈希。此版本没有 Windows 代码签名。请检查上传者、构建来源和文件完整性。
+1. 从 [Host tests](https://github.com/sakuraYYC/rknn-bridge/actions/workflows/tests.yml) 的 main 成功构建下载 `rknn-bridge-windows-x64`。先解开 GitHub 打包的外层 ZIP。应能看到 `rknn-bridge-1.0.0-windows-x64.zip`、同名的 `.zip.sha256` 和 Python wheel。[Build release wheel](https://github.com/sakuraYYC/rknn-bridge/actions/workflows/release.yml) 工作流生成的 `release-assets` 使用随包的 `SHA256SUMS`。
+2. 在 PowerShell 执行 `Get-FileHash .\rknn-bridge-1.0.0-windows-x64.zip -Algorithm SHA256`，对照所下载清单中同名文件的哈希。此版本没有 Windows 代码签名。请检查上传者、构建来源和文件完整性。
 3. 将内层 ZIP 全部解压到本机普通目录，保留 `_internal` 文件夹，双击 `rknn-bridge.exe`。使用期间保留控制台窗口。没有自动打开浏览器时访问 [127.0.0.1:8766](http://127.0.0.1:8766/)。结束服务按 Ctrl+C。
 4. 点击「创建图像示例」和「先在 CPU 上试跑」。再到「实机回放」看双输出、512 × 512 大张量与同芯调度。已有实测可离线查看，不需要额外安装 Python。
 
@@ -19,16 +19,16 @@
 .\rknn-bridge.exe doctor --require-sdk rk3588
 ```
 
-工作区默认位于 `%LOCALAPPDATA%\RKNN Bridge\Studio`。升级时先停止服务，建议备份工作区，再把新版解压到另一个目录。用 `.\rknn-bridge.exe studio --port 0 --open` 可自动分配空闲端口。需要本地 DeepSeek、Qwen 等问答模型时，先启动本机 Ollama，到「运行环境」选择模型并试问。
+工作区默认位于 `%LOCALAPPDATA%\RKNN Bridge\Studio`。升级前用「运行环境 → 工作区维护」创建[备份](workspaces.md)，再退出旧版，将新版解压到另一个目录。用 `.\rknn-bridge.exe studio --port 0 --open` 可自动分配空闲端口。需要本地 DeepSeek、Qwen 等问答模型时，先启动本机 Ollama，到「运行环境」选择模型并试问。
 
 详见 [Studio 使用指南](https://github.com/sakuraYYC/rknn-bridge/blob/main/docs/studio.md)。完整版附带 C++ 音频探针、ONNX Runtime 和 PDF 文本解析功能。模型权重、Docker、厂商 SDK 及开发板系统由使用者准备。
 
 ## 精简包，已有 Python 时使用
 
-发布构建另有 `rknn-voice-lab-0.11.0-windows-x64.zip`。完整解压后在目录中打开 PowerShell。需要 Python 3.10 或以上，首次安装时 pip 可能需要联网下载 Python 依赖。
+上述 `release-assets` 内另有 `rknn-voice-lab-1.0.0-windows-x64.zip`。完整解压后在目录中打开 PowerShell。需要 Python 3.10 或以上，首次安装时 pip 可能需要联网下载 Python 依赖。
 
 ```powershell
-python -m pip install "./rknn_bridge-0.11.0-py3-none-any.whl[experiment,pdf]"
+python -m pip install "./rknn_bridge-1.0.0-py3-none-any.whl[experiment,pdf]"
 python -m rknn_bridge studio --probe ./rknn-audio-probe.exe --open
 ```
 

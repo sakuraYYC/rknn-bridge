@@ -6,6 +6,7 @@ import threading
 from contextlib import contextmanager
 from pathlib import Path
 
+from ..dataset import _publish
 from ..json_input import canonical_digest
 from .files import (
     ID,
@@ -15,6 +16,7 @@ from .files import (
     default_workspace,
     display_name,
     local,
+    native_path,
     now,
     state,
 )
@@ -26,23 +28,12 @@ class Workspace:
     def __init__(self, directory=None):
         self.root = Path(directory or default_workspace()).expanduser().resolve()
         self.display_path = str(self.root)
-        # The receipt directory adds a full SHA-256 filename. Support deep data
-        # directories without requiring a machine-wide LongPathsEnabled change.
-        if (
-            os.name == "nt"
-            and not self.display_path.startswith("\\\\?\\")
-            and len(self.display_path) > 64
-        ):
-            path = (
-                "UNC\\" + self.display_path[2:]
-                if self.display_path.startswith("\\\\")
-                else self.display_path
-            )
-            self.root = Path("\\\\?\\" + path)
+        self.root = native_path(self.root)
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.lease = Lease(self.root)
         self.lock = threading.RLock()
         self.pins = {}
+        self.preparing = set()
         try:
             self.projects = local(self.root, "projects", exists=False)
             self.archive = local(self.root, "archive", exists=False)
@@ -68,7 +59,7 @@ class Workspace:
             result = {
                 "projects": [],
                 "archive": [],
-                "unreadable": self.jobs.unreadable,
+                "unreadable": 0,
                 "workspace": self.display_path,
                 "workspace_id": canonical_digest(self.display_path)[:16],
                 "free": shutil.disk_usage(self.root).free,
@@ -81,6 +72,8 @@ class Workspace:
                     try:
                         data = summary(state(child(parent, item.name)))
                         result[label].append(data)
+                        if label == "projects":
+                            result["unreadable"] += self.jobs.unreadable.get(item.name, 0)
                     except (OSError, ValueError, KeyError, TypeError, AttributeError):
                         result["unreadable"] += 1
                 result[label].sort(key=lambda row: row["changed"], reverse=True)
@@ -114,7 +107,12 @@ class Workspace:
             record = state(folder)
             row = add_sample(folder, record, filename, stream, size)
             if row:
-                atomic(folder / "project.json", record)
+                try:
+                    atomic(folder / "project.json", record)
+                except (OSError, ValueError, TypeError):
+                    # Only the file created by this import is safe to roll back.
+                    local(folder, "sources", row["id"] + row["suffix"]).unlink()
+                    raise
             return {"added": bool(row), "sample": row, "revision": record["revision"]}
 
     def edit(self, pid, data):
@@ -139,11 +137,20 @@ class Workspace:
                 if os.path.lexists(destination):
                     raise ValueError("此编号的项目已存在。")
                 record.update(changed=now(), revision=record["revision"] + 1)
-                atomic(folder / "project.json", record)
-                folder.rename(destination)
+                # Reserve the destination and retry transient Windows sharing
+                # violations. A failed move must not consume the caller's revision.
+                if archived and not local(folder, "jobs").is_dir():
+                    raise ValueError("任务目录不完整，请先检查工作区。")
+                _publish(folder, destination)
+                try:
+                    atomic(destination / "project.json", record)
+                except (OSError, ValueError, TypeError):
+                    _publish(destination, folder)
+                    raise
                 if archived:
                     self.jobs.load(destination)
                 else:
+                    self.jobs.unreadable.pop(pid, None)
                     self.jobs.index = {k: v for k, v in self.jobs.index.items() if v["project"] != pid}
             elif op == "purge":
                 if data.get("confirm") != record["name"] or folder.resolve() != self.archive / pid:
@@ -154,8 +161,28 @@ class Workspace:
                 raise ValueError("不支持的项目操作。")
             return summary(record)
 
+    def preflight(self, pid, data, probe=None):
+        from .readiness import inspect_request
+
+        with self.lock:
+            root = child(self.projects, pid)
+            project = self.editable(root, data.get("revision"))
+            self.idle(pid)
+            if self.preparing:
+                raise ValueError("正在检查另一个配方，请等待本次检查完成。")
+            self.preparing.add(pid)
+            self.pins[pid] = self.pins.get(pid, 0) + 1
+        try:
+            return inspect_request(root, project, data, probe)
+        finally:
+            with self.lock:
+                self.pins[pid] -= 1
+                self.preparing.discard(pid)
+
     def submit(self, pid, data):
         with self.lock:
+            if pid in self.preparing:
+                raise ValueError("正在检查配方，请等待检查完成。")
             root = child(self.projects, pid)
             project = self.editable(root, data.get("revision"))
             return self.jobs.add(root, project, data.get("action"), data.get("config"))

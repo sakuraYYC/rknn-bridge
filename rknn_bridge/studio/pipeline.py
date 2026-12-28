@@ -179,6 +179,22 @@ def _compile(action, plan, samples, task, data, config, progress):
     raise ValueError("未知的 SDK 操作。")
 
 
+def conversion_plan(model, folder, config):
+    """Resolve the same conversion inputs during preflight and actual execution."""
+    manifest = folder / "calibration.txt" if config["mode"] != "none" else None
+    sdk = {
+        key: config[key]
+        for key in ("algorithm", "granularity", "dtype", "keep_layers", "quantize_layers")
+    }
+    for k in ("mean", "std"):
+        if config[k] is not None:
+            sdk[k] = json.dumps(config[k])
+    plan, samples = make_plan(
+        model, config["target"], shape_args(config), manifest, mode=config["mode"], **sdk
+    )
+    return plan, samples, manifest
+
+
 def execute(project_root, task, progress):
     project, job = state(project_root), state(task, "job")
     action = job["action"]
@@ -193,17 +209,7 @@ def execute(project_root, task, progress):
     config, ports = checked(project, action, job["config"])
     folder, dataset = prepare(project_root, project, config, ports, progress)
     progress("plan", "生成可重放的转换配方")
-    manifest = folder / "calibration.txt" if config["mode"] != "none" else None
-    sdk = {
-        key: config[key]
-        for key in ("algorithm", "granularity", "dtype", "keep_layers", "quantize_layers")
-    }
-    for k in ("mean", "std"):
-        if config[k] is not None:
-            sdk[k] = json.dumps(config[k])
-    plan, samples = make_plan(
-        model, config["target"], shape_args(config), manifest, mode=config["mode"], **sdk
-    )
+    plan, samples, manifest = conversion_plan(model, folder, config)
     dest = task / "exports"
     dest.mkdir()
     # Listing is a compiler query. Its downloadable recipe is the unmodified PTQ starting point.

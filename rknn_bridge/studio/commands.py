@@ -26,6 +26,9 @@ def register(sub):
         "--knowledge-dir", type=Path, default=os.environ.get("RKNN_LAB_KNOWLEDGE_DIR") or None
     )
     studio.add_argument("--library", type=Path, default=os.environ.get("RKNN_LAB_LIBRARY") or None)
+    from . import maintenance
+
+    maintenance.register(command("workspace", "检查、备份、校验和恢复本机工作区"))
     doctor = command("doctor", "检查本机依赖、Linux Docker 和已准备的工具包镜像")
     doctor.add_argument("--json", action="store_true", help="以 JSON 输出检查结果")
     group = doctor.add_mutually_exclusive_group()
@@ -38,6 +41,10 @@ def register(sub):
 
 
 def run(args):
+    if args.command == "workspace":
+        from .maintenance import run as maintain
+
+        return maintain(args)
     if args.command == "studio":
         from .http import serve
 

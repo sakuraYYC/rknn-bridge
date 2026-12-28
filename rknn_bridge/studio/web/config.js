@@ -839,7 +839,7 @@ export function configure(p, d, update) {
         'ghost',
         'refresh',
       ),
-      txt('浏览器会保存设置草稿。固定清单与标签只保留在本页会话和已提交的任务中。', 'hint'),
+      txt('浏览器草稿不含标签和固定清单。需长期保留时请选择「保存与载入」。', 'hint'),
     ),
   );
 }

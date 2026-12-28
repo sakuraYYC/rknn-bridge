@@ -12,10 +12,11 @@ import time
 from collections import deque
 from pathlib import Path
 
+from ..dataset import _publish
 from ..deployment import directory
 from ..fingerprints import file_digest
 from ..json_input import canonical_digest, read_json
-from .files import ID, atomic, child, local, new_id, now, state, verify_file
+from .files import ID, SHA, atomic, child, local, new_id, now, state, verify_file
 from .projects import source_digest
 from .settings import ACTIONS, checked
 
@@ -92,13 +93,23 @@ def _tail(output, destination, project, publish=None):
     destination.write_text(_redact(blocks, project), encoding="utf8")
 
 
+def _log_tail(path, limit=12000):
+    # One UTF-8 code point takes at most four bytes. Old or interrupted workers
+    # can leave partial characters or much longer traces than the current cap.
+    with path.open("rb") as stream:
+        stream.seek(max(0, stream.seek(0, os.SEEK_END) - 4 * limit))
+        return stream.read(4 * limit).decode("utf8", "replace")[-limit:]
+
+
 def _failure(task, code):
-    if (task / "error.json").is_file():
+    if local(task, "error.json", exists=False).is_file():
         message = read_json(task / "error.json")["error"]
+        if not isinstance(message, str):
+            raise ValueError("任务错误记录损坏。")
     else:
         message = f"工作进程意外退出（{code}），请检查可用内存和日志。"
-    if code == 1 and (task / "compiler.log").is_file():
-        trace = (task / "compiler.log").read_text(encoding="utf-8").lower()
+    if code == 1 and local(task, "compiler.log", exists=False).is_file():
+        trace = _log_tail(task / "compiler.log", 32000).lower()
         for signal, tip in (
             ("no sdk layer matches", "层名与本次编译不匹配。请重新读取 SDK 候选层。"),
             ("no space left", "容器存储空间不足，请检查 Docker 和项目所在磁盘。"),
@@ -121,6 +132,26 @@ def _snapshot(task, result):
     }
 
 
+def status_record(task, *, archival=False):
+    """Validate fields used by the queue and catalog before indexing a receipt."""
+    item = state(task, "status")
+    json.dumps(item, ensure_ascii=False, allow_nan=False).encode()
+    if (
+        item["project"] != task.parent.parent.name
+        or (item.get("action") not in (*ACTIONS, "ingest")
+            and not (archival and item.get("action") == "generation"))
+        or type(item.get("created")) not in (int, float)
+        or not isinstance(item.get("target"), str)
+        or any(not isinstance(item.get(k, ""), str) for k in ("mode", "phase", "note", "verdict"))
+        or any(type(item.get(k, 0)) not in (int, float) for k in ("started", "done"))
+        or item.get("status") not in ACTIVE | {"finished", "cancelled", "failed", "interrupted"}
+        or "parent" in item and not ID.fullmatch(item["parent"])
+        or "config_sha256" in item and not SHA.fullmatch(item["config_sha256"])
+    ):
+        raise ValueError("任务来源无效。")
+    return item
+
+
 class Jobs:
     def __init__(self, projects, lock):
         self.projects = projects
@@ -132,38 +163,27 @@ class Jobs:
         self.learning_events = None
         self.priority_pool = None
         self.priority_store = None
-        self.unreadable = 0
+        self.unreadable = {}
         for project in projects.iterdir():
             if not ID.fullmatch(project.name):
                 continue
             try:
                 self.load(child(projects, project.name))
             except (ValueError, OSError, KeyError, TypeError, AttributeError):
-                self.unreadable += 1
+                self.unreadable[project.name] = 1
         self.thread = threading.Thread(target=self._loop, name="rknn-studio-fifo", daemon=True)
         self.thread.start()
 
     def load(self, project):
         state(project)
+        self.unreadable[project.name] = 0
         for folder in local(project, "jobs").iterdir():
             if not ID.fullmatch(folder.name):
                 continue
             try:
                 task = child(folder.parent, folder.name)
-                item = state(task, "status")
-                json.dumps(item, ensure_ascii=False, allow_nan=False).encode()
-                if (
-                    item["project"] != project.name
-                    or item.get("action") not in (*ACTIONS, "ingest")
-                    or type(item.get("created")) not in (int, float)
-                    or not isinstance(item.get("target"), str)
-                    or not isinstance(item.get("mode", ""), str)
-                    or any(type(item.get(k, 0)) not in (int, float) for k in ("started", "done"))
-                    or not isinstance(item.get("note", ""), str)
-                    or item.get("status")
-                    not in ACTIVE | {"finished", "cancelled", "failed", "interrupted"}
-                    or item["id"] in self.index
-                ):
+                item = status_record(task)
+                if item["id"] in self.index:
                     raise ValueError("任务来源无效。")
                 if item["status"] in ACTIVE:
                     if item["status"] != "queued" and item["action"] not in ("plan", "baseline"):
@@ -177,7 +197,7 @@ class Jobs:
                     )
                 self.index[item["id"]] = item
             except (ValueError, OSError, KeyError, TypeError, AttributeError):
-                self.unreadable += 1
+                self.unreadable[project.name] += 1
 
     def _update(self, task, item, **changes):
         updated = dict(item, **changes)
@@ -227,7 +247,7 @@ class Jobs:
         with directory(folder) as stage:
             if inputs is not None:
                 status["parent"] = config["parent"]
-                inputs.rename(stage / "inputs")
+                _publish(inputs, stage / "inputs")
             atomic(stage / "job.json", {**status, "sources": source_digest(project), "config": config})
             atomic(stage / "status.json", status)
         self.index[jid] = status
@@ -257,11 +277,14 @@ class Jobs:
             if item["id"] in rejected:
                 item["field_failed"] = True
             if item["status"] == "running":
-                task, _ = self.lookup(item["id"])
                 try:
+                    task, _ = self.lookup(item["id"])
                     progress = read_json(local(task, "progress.json"))
-                    item.update(phase=progress["phase"], note=progress["note"])
-                except (OSError, ValueError, KeyError):
+                    if all(isinstance(progress[k], str) for k in ("phase", "note")):
+                        progress["note"].encode()
+                        progress["phase"].encode()
+                        item.update(phase=progress["phase"], note=progress["note"])
+                except (OSError, ValueError, KeyError, TypeError):
                     pass
         return sorted(values, key=lambda s: s["created"], reverse=True)
 
@@ -294,7 +317,7 @@ class Jobs:
         if item["status"] == "finished":
             answer["result"] = self.result(jid)[1]
         if item["status"] not in ACTIVE and local(task, "compiler.log", exists=False).is_file():
-            answer["log"] = (task / "compiler.log").read_text(encoding="utf8")[-12000:]
+            answer["log"] = _log_tail(task / "compiler.log")
         return answer
 
     def tail(self, jid):
@@ -302,7 +325,7 @@ class Jobs:
         source, text = self.live
         if item["status"] not in ACTIVE:
             log = local(task, "compiler.log", exists=False)
-            return log.read_text(encoding="utf8")[-12000:] if log.is_file() else ""
+            return _log_tail(log) if log.is_file() else ""
         return text if source == jid else ""
 
     def _loop(self):
@@ -338,6 +361,7 @@ class Jobs:
             except Exception as exc:
                 # One unreadable run must not starve the remaining queue.
                 with self.lock:
+                    self.live = (None, "")
                     if jid in self.index:
                         item = self.index[jid]
                         item.update(
@@ -407,6 +431,10 @@ class Jobs:
         with self.lock:
             self.closing = True
             for item in self.active():
-                self.cancel(item["id"])
+                try:
+                    self.cancel(item["id"])
+                except (OSError, ValueError):
+                    # A removed directory must not prevent shutdown or requeue work.
+                    item.update(status="cancelled", note="任务目录不可用，已停止。", done=now())
             self.pending.put(None)
         self.thread.join()

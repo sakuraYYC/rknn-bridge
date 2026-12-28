@@ -49,6 +49,18 @@ def default_workspace():
     return Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share") / "rknn-bridge/studio"
 
 
+def native_path(directory):
+    """Use extended paths for deep Windows receipts without resolving away links."""
+    path = Path(directory).absolute()
+    raw = str(path)
+    if os.name != "nt" or raw.startswith("\\\\?\\") or len(raw) <= 64:
+        return path
+    # Extended paths do not normalise "..". Reject ambiguous paths before prefixing.
+    if ".." in path.parts:
+        raise ValueError("请使用不含上级目录标记的完整工作区路径。")
+    return Path("\\\\?\\" + ("UNC\\" + raw[2:] if raw.startswith("\\\\") else raw))
+
+
 def local(root, *segments, exists=True):
     """Only resolve children of a managed directory. Reject links and Windows junctions."""
     path = Path(root)

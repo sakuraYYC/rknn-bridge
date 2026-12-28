@@ -550,7 +550,7 @@ function labels(p, d, update) {
           ),
       ),
       d.requiresLabels && !d.labels && note('warn', '样本已变更或页面已重新打开，请重新载入标签。'),
-      txt('标签只随任务保存在项目中，不写入浏览器草稿。', 'hint'),
+      txt('标签随已保存的项目配方或任务保留，不写入浏览器草稿。', 'hint'),
     ),
     d.requiresLabels,
   );
